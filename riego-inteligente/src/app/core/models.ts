@@ -39,6 +39,8 @@ export interface Settings {
   soilSensor?: SoilSensorConfig;
   /** false hasta que el usuario elige ubicación (GPS o búsqueda): dispara el aviso de primer arranque. */
   locationSet: boolean;
+  /** Cómo llamarte en las frases del widget de la pantalla de inicio ("Tic tac, Camila."). Opcional. */
+  userName?: string;
 }
 
 export interface DmcConfig {

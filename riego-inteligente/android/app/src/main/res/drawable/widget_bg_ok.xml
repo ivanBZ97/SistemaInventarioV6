@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run widget:art` (src/app/ui/lawn-hero/widget-art.ts). No editar a mano. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#3497e8" android:endColor="#1f6fc6" />
+    <corners android:radius="@dimen/widget_radius" />
+</shape>

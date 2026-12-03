@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "cap:sync": "npm run build && cap sync android",
-    "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug"
+    "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "widget:art": "esbuild scripts/widget-art.mjs --bundle --platform=node --format=esm --outfile=.test-dist/widget-art.mjs --log-level=warning && node .test-dist/widget-art.mjs"
   },
   "dependencies": {
     "@angular/common": "^20.3.0",

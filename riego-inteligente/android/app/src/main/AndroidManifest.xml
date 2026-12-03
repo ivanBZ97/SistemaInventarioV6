@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
+        android:name=".RiegoApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -23,6 +24,19 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Widget de la pantalla de inicio: cuánto regar hoy y el ánimo del pasto -->
+        <receiver
+            android:name=".widget.RiegoWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/riego_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

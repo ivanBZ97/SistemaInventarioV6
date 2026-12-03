@@ -152,6 +152,28 @@ test('ajustes: guardar sin tocar nada conserva todo; la hora del aviso se guarda
   await app.close();
 });
 
+test('ajustes: el nombre para las frases del widget se guarda limpio; en la web se explica cómo agregarlo', async () => {
+  const app = await open('/settings', { height: 5600 });
+  const { page } = app;
+  const section = page.locator('app-widget-section');
+  assert.match(
+    await section.innerText(),
+    /Solo en el teléfono\. Mantén presionado un espacio libre de la pantalla de inicio → Widgets → Riego Inteligente\./,
+  );
+  assert.equal(await section.getByText('Agregar a la pantalla de inicio').count(), 0); // solo donde Android lo permite
+
+  await page.locator('ion-input[label="Tu nombre (opcional)"] input').fill('  Camila ');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await app.settle();
+  assert.equal((await app.stored('settings')).userName, 'Camila');
+
+  await page.locator('ion-input[label="Tu nombre (opcional)"] input').fill(' ');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await app.settle();
+  assert.equal('userName' in (await app.stored('settings')), false); // sin nombre: «Tic tac.»
+  await app.close();
+});
+
 test('ajustes: la calculadora del balde propone la tasa y una latitud vacía no se guarda', async () => {
   const app = await open('/settings', { height: 5200 });
   const { page, data } = app;

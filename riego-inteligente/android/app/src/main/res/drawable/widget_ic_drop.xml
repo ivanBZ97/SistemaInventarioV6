@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run widget:art` (src/app/ui/lawn-hero/widget-art.ts). No editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group>
+        <group android:translateX="-34" android:translateY="-26">
+            <path android:pathData="M265.12 60.12a12 12 0 0 0-18.23 0C215.23 97.15 112 225.17 112 320c0 88.37 55.64 144 144 144s144-55.63 144-144c0-94.83-103.23-222.85-134.88-259.88M272 412a12 12 0 0 1-11.34-16 11.89 11.89 0 0 1 11.41-8A60.06 60.06 0 0 0 332 328.07a11.89 11.89 0 0 1 8-11.41A12 12 0 0 1 356 328a84.09 84.09 0 0 1-84 84"
+                android:fillColor="#ffffff" />
+        </group>
+        <path android:pathData="M288 392 a98 98 0 1 0 196 0 a98 98 0 1 0 -196 0 Z"
+            android:fillColor="#e3365f"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path android:pathData="M386 338 v58"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path android:pathData="M369 444 a17 17 0 1 0 34 0 a17 17 0 1 0 -34 0 Z"
+            android:fillColor="#ffffff" />
+    </group>
+</vector>

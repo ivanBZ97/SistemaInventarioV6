@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Widget de la pantalla de inicio (tamaño normal): el número y la frase arriba, el pasto asomándose desde abajo.
+    Es un RemoteViews: solo admite FrameLayout, LinearLayout, TextView e ImageView. RiegoWidget.java fija el fondo,
+    los textos y el pasto; lo escrito aquí es la vista previa del selector de widgets.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_water"
+    android:clipToOutline="true"
+    android:contentDescription="@string/widget_preview_label">
+
+    <ImageView
+        android:id="@+id/widget_mascot"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/widget_mascot_height"
+        android:layout_gravity="bottom|center_horizontal"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_mascot_thirsty" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="10dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="10dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_ic_drop" />
+
+            <TextView
+                android:id="@+id/widget_value"
+                style="@style/WidgetValue"
+                android:text="@string/widget_preview_value" />
+
+            <TextView
+                android:id="@+id/widget_unit"
+                style="@style/WidgetUnit"
+                android:text="@string/widget_preview_unit" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_phrase"
+            style="@style/WidgetPhrase"
+            android:text="@string/widget_preview_phrase" />
+    </LinearLayout>
+</FrameLayout>

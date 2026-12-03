@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Widget de la pantalla de inicio, ancho (p. ej. 4 × 2): el número y la frase a la izquierda y el pasto a la derecha.
+    Mismos ids que widget_riego.xml: RiegoWidget.java los llena igual.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_water"
+    android:clipToOutline="true"
+    android:contentDescription="@string/widget_preview_label">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical|start"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="4dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_icon"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="5dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_ic_drop" />
+
+                <TextView
+                    android:id="@+id/widget_value"
+                    style="@style/WidgetValue"
+                    android:text="@string/widget_preview_value" />
+
+                <TextView
+                    android:id="@+id/widget_unit"
+                    style="@style/WidgetUnit"
+                    android:text="@string/widget_preview_unit" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_phrase"
+                style="@style/WidgetPhrase"
+                android:gravity="start"
+                android:text="@string/widget_preview_phrase" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/widget_mascot"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/widget_mascot_height_wide"
+            android:layout_gravity="bottom"
+            android:layout_marginEnd="14dp"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_mascot_thirsty" />
+    </LinearLayout>
+</FrameLayout>

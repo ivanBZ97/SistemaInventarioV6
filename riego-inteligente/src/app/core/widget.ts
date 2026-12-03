@@ -1,0 +1,263 @@
+// Widget de la pantalla de inicio (Android): qué muestra cada día. Como el de una racha, va un número grande (los
+// minutos de riego, los días que faltan o la probabilidad de lluvia), una frase del pasto con tu nombre ("Tic tac,
+// Camila.") y el pasto mascota con su ánimo. Funciones puras: las usan la app y el worker en segundo plano, y el
+// widget nativo (android/.../widget) solo dibuja lo que reciba.
+import type { Evaluation, ISODate, Settings, WaterState } from './models';
+import type { NextIrrigation } from './irrigation-core';
+import { humidityPct, minutesFor } from './irrigation-core';
+import { addDays, diffDays, weekdayEs } from './dates';
+import { decimal } from './format';
+import { type Mood, lawnMood } from './lawn-mood';
+
+/** Color de fondo según lo que pide el pasto: regar, pronto, todo bien, lluvia o sin datos frescos. */
+export type WidgetTone = 'water' | 'soon' | 'ok' | 'rain' | 'idle';
+export type WidgetIcon = 'drop' | 'rain' | 'calendar' | 'clock' | 'moon';
+/** El ánimo del pasto mascota o, sin datos frescos, dormido. */
+export type WidgetMascot = Mood | 'sleep';
+
+/** Lo que muestra el widget un día. */
+export interface WidgetFrame {
+  /** Día al que corresponde ('' en el de reserva, que sirve cualquier día). */
+  date: ISODate;
+  tone: WidgetTone;
+  icon: WidgetIcon;
+  /** El número grande ("16") y su unidad ("min"). */
+  value: string;
+  unit: string;
+  /** Lo que dice el pasto ("Tic tac, Camila."). */
+  phrase: string;
+  mascot: WidgetMascot;
+  /** Lo mismo en palabras, para el lector de pantalla. */
+  label: string;
+}
+
+/** Lo que la app y el worker le entregan al widget (JSON). */
+export interface WidgetData {
+  /** Versión del formato: el widget ignora otras. */
+  v: 1;
+  /** Instante del cálculo (ms): de lo que escriben la app y el worker, el widget usa lo más nuevo. */
+  at: number;
+  /**
+   * Hoy y, si se puede prever, mañana: si nadie actualiza el widget después de medianoche (teléfono en reposo),
+   * no queda mostrando lo de ayer.
+   */
+  frames: WidgetFrame[];
+  /** Para cuando ninguno corresponde a hoy (datos de hace días): el pasto dormido pide abrir la app. */
+  idle: WidgetFrame;
+}
+
+export const WIDGET_DATA_VERSION = 1;
+
+export interface WidgetInput {
+  evaluation: Evaluation | null;
+  next: NextIrrigation | null;
+  state: Pick<WaterState, 'snoozedDate' | 'resetDate' | 'source'>;
+  settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin'>;
+  today: ISODate;
+  now: Date;
+}
+
+// ───────────── Frases ─────────────
+
+/** `{n}` se reemplaza por ", Nombre" (o nada si no se indicó): "Tic tac{n}." → "Tic tac, Camila." */
+const LINES = {
+  waterMorning: ['Hoy me toca agua{n}.', '¿Me riegas hoy{n}?', 'Tengo sed{n}.'],
+  waterLate: ['Tic tac{n}.'],
+  wilted: ['¡Agua, por favor{n}!', 'Me estoy secando{n}.'],
+  seed: ['La semilla tiene sed{n}.'],
+  snoozed: ['Mañana sin falta{n}.'],
+  measured: ['Ya me llovió{n}.', 'Hoy me regó la lluvia{n}.'],
+  raining: ['¡Qué rica la lluvia{n}!', 'Está lloviendo{n}.'],
+  rainToday: ['Hoy riega el cielo{n}.', 'Viene lluvia{n}.'],
+  rainTomorrow: ['Mañana llueve{n}.', 'Esperemos la lluvia{n}.'],
+  soon: ['Mañana me toca{n}.', 'Mañana tendré sed{n}.'],
+  watered: ['¡Qué rico{n}!', '¡Gracias por el agua{n}!'],
+  okFar: ['Todo verde{n}.', 'Estoy feliz{n}.'],
+  idle: ['Toca para despertarme{n}.'],
+} as const;
+
+/** Desde esta hora, si aún no se riega, el pasto apura: "Tic tac". */
+export const WATER_LATE_HOUR = 12;
+
+/** Nombre para las frases: el primero que se escribió, sin espacios de más (máx. 16 letras). */
+export function widgetName(settings: Pick<Settings, 'userName'>): string {
+  return (settings.userName ?? '').trim().replace(/\s+/g, ' ').slice(0, 16).trim();
+}
+
+/** Una frase de la lista: cambia de un día a otro, pero no durante el día (el widget se redibuja seguido). */
+function line(list: readonly string[], date: ISODate, name: string): string {
+  const i = date ? Math.abs(diffDays(date, '2000-01-01')) % list.length : 0;
+  return list[i].replace('{n}', name ? `, ${name}` : '');
+}
+
+// ───────────── Cuadros ─────────────
+
+const mm = (v: number) => decimal(v, v >= 10 ? 0 : 1);
+const pct = (v: number) => String(Math.round(v));
+const days = (n: number) => (n === 1 ? 'día' : 'días');
+
+function idleFrame(name: string): WidgetFrame {
+  return {
+    date: '',
+    tone: 'idle',
+    icon: 'moon',
+    value: 'Zzz',
+    unit: '',
+    phrase: line(LINES.idle, '', name),
+    mascot: 'sleep',
+    label: 'Sin datos recientes del riego. Toca para abrir la app.',
+  };
+}
+
+function waterFrame(date: ISODate, minutes: number, mood: Mood, lines: readonly string[], name: string, label: string): WidgetFrame {
+  return { date, tone: 'water', icon: 'drop', value: String(minutes), unit: 'min', phrase: line(lines, date, name), mascot: mood, label };
+}
+
+/** Días hasta el próximo riego: mañana ("1 día", naranja) o más adelante (azul, "Hasta el sábado"). */
+function waitFrame(date: ISODate, daysAhead: number, nextDate: ISODate, mood: Mood, name: string, watered: boolean): WidgetFrame {
+  const soon = daysAhead <= 1;
+  const lines = watered ? LINES.watered : soon ? LINES.soon : null;
+  const phrase = lines
+    ? line(lines, date, name)
+    : daysAhead <= 6
+      ? `Hasta el ${weekdayEs(nextDate)}${name ? `, ${name}` : ''}.`
+      : line(LINES.okFar, date, name);
+  return {
+    date,
+    tone: soon ? 'soon' : 'ok',
+    icon: 'calendar',
+    value: String(Math.max(1, daysAhead)),
+    unit: days(Math.max(1, daysAhead)),
+    phrase,
+    mascot: mood,
+    label: soon ? 'Próximo riego: mañana.' : `Próximo riego en ${daysAhead} días, el ${weekdayEs(nextDate)}.`,
+  };
+}
+
+/** Lluvia: la que ya cayó (mm) o la probabilidad de que llueva lo suficiente (%). */
+function rainFrame(ev: Evaluation, mood: Mood, name: string): WidgetFrame {
+  const base = { date: ev.date, tone: 'rain' as const, icon: 'rain' as const, mascot: mood };
+  const measured = ev.rainMeasuredMm ?? 0;
+  if (ev.rainingNow) {
+    return {
+      ...base,
+      value: mm(measured),
+      unit: 'mm',
+      phrase: line(LINES.raining, ev.date, name),
+      label: `Está lloviendo: ${mm(measured)} milímetros hasta ahora.`,
+    };
+  }
+  if (ev.rainBlockReason === 'measured') {
+    return {
+      ...base,
+      value: mm(measured),
+      unit: 'mm',
+      phrase: line(LINES.measured, ev.date, name),
+      label: `Riego en pausa: hoy ya llovieron ${mm(measured)} milímetros.`,
+    };
+  }
+  if (ev.rainBlockReason === 'tomorrow') {
+    const p = pct(ev.rainTomorrowCoverProbPct ?? ev.rainTomorrowProbPct);
+    return {
+      ...base,
+      value: p,
+      unit: '%',
+      phrase: line(LINES.rainTomorrow, ev.date, name),
+      label: `Hoy no riegues: mañana llueve, con ${p} % de probabilidad de que alcance.`,
+    };
+  }
+  const p = pct(ev.rainUsefulProbPct ?? ev.rainProbPct);
+  return {
+    ...base,
+    value: p,
+    unit: '%',
+    phrase: line(LINES.rainToday, ev.date, name),
+    label: `Riego en pausa: ${p} % de probabilidad de lluvia hoy.`,
+  };
+}
+
+function todayFrame(input: WidgetInput, name: string): WidgetFrame {
+  const { evaluation: ev, next, state, now } = input;
+  if (!ev) return { ...idleFrame(name), date: input.today };
+  const mood = lawnMood(ev.humidityPct, ev.status);
+  if (ev.rainingNow || ev.status === 'paused_rain') return rainFrame(ev, mood, name);
+  if (ev.status === 'irrigate') {
+    const label = `Hoy toca regar: ${ev.minutes} minutos.`;
+    if (state.snoozedDate === ev.date) {
+      return {
+        date: ev.date,
+        tone: 'soon',
+        icon: 'clock',
+        value: String(ev.minutes),
+        unit: 'min',
+        phrase: line(LINES.snoozed, ev.date, name),
+        mascot: mood,
+        label: `Riego pospuesto para mañana: ${ev.minutes} minutos.`,
+      };
+    }
+    const lines =
+      ev.overseed === 'full'
+        ? LINES.seed
+        : mood === 'wilted'
+          ? LINES.wilted
+          : now.getHours() >= WATER_LATE_HOUR
+            ? LINES.waterLate
+            : LINES.waterMorning;
+    return waterFrame(ev.date, ev.minutes, mood, lines, name, label);
+  }
+  // Ya se regó hoy (o se ajustó la humedad a mano): el pasto agradece.
+  const watered = state.resetDate === ev.date && state.source === 'manual';
+  const daysAhead = next ? diffDays(next.date, ev.date) : null;
+  if (!next || daysAhead === null || daysAhead < 1) return { ...idleFrame(name), date: ev.date };
+  return waitFrame(ev.date, daysAhead, next.date, mood, name, watered);
+}
+
+/**
+ * Mañana, con el pronóstico de hoy: si hoy toca regar (y no se pospuso), mañana también, con el déficit que
+ * quedaría sin riego (si se riega, la app lo recalcula todo); si no, lo que diga la proyección del próximo riego.
+ */
+function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
+  const { evaluation: ev, next, state, settings } = input;
+  if (!ev || !next) return null;
+  const date = addDays(ev.date, 1);
+  if (ev.status === 'irrigate' && state.snoozedDate !== ev.date) {
+    const minutes = minutesFor(ev.projectedDeficitMm, settings.sprinklerRateMmMin);
+    const mood = lawnMood(humidityPct(ev.projectedDeficitMm), 'irrigate');
+    return waterFrame(
+      date,
+      minutes,
+      mood,
+      mood === 'wilted' ? LINES.wilted : LINES.waterMorning,
+      name,
+      `Hoy toca regar: ${minutes} minutos.`,
+    );
+  }
+  const day = next.timeline.find((d) => d.date === date);
+  if (!day) return null;
+  const mood = lawnMood(humidityPct(day.deficitMm), day.irrigate ? 'irrigate' : 'ok');
+  if (next.date === date) {
+    return waterFrame(
+      date,
+      next.minutes,
+      mood,
+      mood === 'wilted' ? LINES.wilted : LINES.waterMorning,
+      name,
+      `Hoy toca regar: ${next.minutes} minutos.`,
+    );
+  }
+  const daysAhead = diffDays(next.date, date);
+  return daysAhead >= 1 ? waitFrame(date, daysAhead, next.date, mood, name, false) : null;
+}
+
+/** Lo que se le entrega al widget: hoy, mañana (si se puede prever) y el cuadro de reserva. */
+export function widgetData(input: WidgetInput): WidgetData {
+  const name = widgetName(input.settings);
+  const today = todayFrame(input, name);
+  const tomorrow = tomorrowFrame(input, name);
+  return {
+    v: WIDGET_DATA_VERSION,
+    at: input.now.getTime(),
+    frames: tomorrow ? [today, tomorrow] : [today],
+    idle: idleFrame(name),
+  };
+}

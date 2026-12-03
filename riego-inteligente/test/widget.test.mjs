@@ -1,0 +1,195 @@
+// Widget de la pantalla de inicio: qué muestra cada día (con el motor real) y su arte para Android.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as c from '../src/app/core/irrigation-core.ts';
+import * as w from '../src/app/core/widget.ts';
+import * as art from '../src/app/ui/lawn-hero/widget-art.ts';
+
+process.env.TZ = 'America/Santiago';
+
+// Jueves 26 de noviembre de 2026: Kc 0,8 y ET0 5 → el pasto consume 4 mm al día. Umbral 8 mm, aspersor 0,6 mm/min.
+const TODAY = '2026-11-26';
+const wx = (date, o = {}) => ({ date, et0Mm: 5, precipitationMm: 0, precipitationProbMax: 0, tempMaxC: 28, windMaxKmh: 10, ...o });
+const days = (n, o = () => ({})) => Array.from({ length: n }, (_, i) => wx(c.addDays(TODAY, i), o(i)));
+const S = { ...c.DEFAULT_SETTINGS, userName: 'Camila' };
+const st = (o = {}) => ({ deficitMm: 2, asOf: TODAY, source: 'model', ...o });
+const at = (hour) => new Date(`${TODAY}T${String(hour).padStart(2, '0')}:00:00`);
+
+/** Lo que recibe el widget, calculado con el motor real (como en la app y el worker). */
+function data(state, weather, { hour = 8, settings = S } = {}) {
+  return w.widgetData({
+    evaluation: c.evaluate(state, weather, settings, TODAY),
+    next: c.forecastNextIrrigation(state, weather, settings, TODAY),
+    state,
+    settings,
+    today: TODAY,
+    now: at(hour),
+  });
+}
+
+// ───────────── Qué muestra ─────────────
+
+test('hay que regar: fondo rojo, gota con aviso, los minutos y el pasto con sed; por la tarde, "Tic tac"', () => {
+  const morning = data(st({ deficitMm: 9.6 }), days(7));
+  const [today, tomorrow] = morning.frames;
+  assert.deepEqual(
+    { date: today.date, tone: today.tone, icon: today.icon, value: today.value, unit: today.unit, mascot: today.mascot },
+    { date: TODAY, tone: 'water', icon: 'drop', value: '16', unit: 'min', mascot: 'thirsty' },
+  );
+  assert.ok(['Hoy me toca agua, Camila.', '¿Me riegas hoy, Camila?', 'Tengo sed, Camila.'].includes(today.phrase), today.phrase);
+  assert.equal(today.label, 'Hoy toca regar: 16 minutos.');
+  // La frase es la misma todo el día (el widget se redibuja cada rato) y cambia de un día a otro.
+  assert.equal(data(st({ deficitMm: 9.6 }), days(7), { hour: 11 }).frames[0].phrase, today.phrase);
+  // Mañana, si no se riega, sigue la sed con el consumo de hoy encima: 13,6 mm → 23 min.
+  assert.deepEqual([tomorrow.date, tomorrow.tone, tomorrow.value], ['2026-11-27', 'water', '23']);
+
+  const late = data(st({ deficitMm: 9.6 }), days(7), { hour: 15 }).frames[0];
+  assert.equal(late.phrase, 'Tic tac, Camila.');
+  const anon = data(st({ deficitMm: 9.6 }), days(7), { hour: 15, settings: { ...S, userName: '  ' } }).frames[0];
+  assert.equal(anon.phrase, 'Tic tac.');
+});
+
+test('muy seco: el pasto marchito pide agua; pospuesto: naranjo con reloj', () => {
+  const dry = data(st({ deficitMm: 13 }), days(7)).frames[0];
+  assert.equal(dry.mascot, 'wilted');
+  assert.ok(['¡Agua, por favor, Camila!', 'Me estoy secando, Camila.'].includes(dry.phrase), dry.phrase);
+
+  const snoozed = data(st({ deficitMm: 9.6, snoozedDate: TODAY }), days(7)).frames;
+  assert.deepEqual(
+    [snoozed[0].tone, snoozed[0].icon, snoozed[0].value, snoozed[0].phrase],
+    ['soon', 'clock', '16', 'Mañana sin falta, Camila.'],
+  );
+  // Pospuesto hoy: el próximo riego es mañana.
+  assert.deepEqual([snoozed[1].tone, snoozed[1].icon], ['water', 'drop']);
+});
+
+test('todo bien: azul, los días que faltan y "Hasta el sábado"; un día antes, naranjo', () => {
+  const { frames } = data(st(), days(7));
+  // 2 mm hoy, 6 mañana, 10 el sábado (≥ 8): se riega el sábado 28.
+  assert.deepEqual(
+    { tone: frames[0].tone, icon: frames[0].icon, value: frames[0].value, unit: frames[0].unit, phrase: frames[0].phrase },
+    { tone: 'ok', icon: 'calendar', value: '2', unit: 'días', phrase: 'Hasta el sábado, Camila.' },
+  );
+  assert.equal(frames[0].mascot, 'happy');
+  assert.equal(frames[0].label, 'Próximo riego en 2 días, el sábado.');
+  // Mañana (viernes) ya falta un día.
+  assert.deepEqual([frames[1].date, frames[1].tone, frames[1].value, frames[1].unit], ['2026-11-27', 'soon', '1', 'día']);
+  assert.ok(['Mañana me toca, Camila.', 'Mañana tendré sed, Camila.'].includes(frames[1].phrase));
+  assert.equal(frames[1].label, 'Próximo riego: mañana.');
+});
+
+test('recién regado, el pasto agradece', () => {
+  const today = data(st({ deficitMm: 0, source: 'manual', resetDate: TODAY }), days(7)).frames[0];
+  assert.equal(today.tone, 'ok');
+  assert.ok(['¡Qué rico, Camila!', '¡Gracias por el agua, Camila!'].includes(today.phrase), today.phrase);
+});
+
+test('lluvia: probabilidad de hoy o de mañana, o los mm ya caídos', () => {
+  const members = (wet, mm = 9) => [...Array(100 - wet).fill(0), ...Array(wet).fill(mm)];
+  const forecast = data(
+    st({ deficitMm: 9.6 }),
+    days(7, (i) => (i === 0 ? { precipitationMm: 6, precipitationProbMax: 90, rainMembers: members(60) } : {})),
+  ).frames[0];
+  assert.deepEqual([forecast.tone, forecast.icon, forecast.value, forecast.unit], ['rain', 'rain', '60', '%']);
+  assert.ok(['Hoy riega el cielo, Camila.', 'Viene lluvia, Camila.'].includes(forecast.phrase));
+  assert.equal(forecast.label, 'Riego en pausa: 60 % de probabilidad de lluvia hoy.');
+
+  const tomorrow = data(
+    st({ deficitMm: 8.5 }),
+    // Día fresco (2,4 mm de consumo): mañana empieza con 10,9 mm y hacen falta 8,6 mm de lluvia; el 80 % de los
+    // escenarios da 14.
+    days(7, (i) =>
+      i === 0 ? { et0Mm: 3 } : i === 1 ? { precipitationMm: 14, precipitationProbMax: 90, rainMembers: members(80, 14) } : {},
+    ),
+  ).frames[0];
+  assert.deepEqual([tomorrow.tone, tomorrow.value, tomorrow.unit], ['rain', '80', '%']);
+  assert.equal(tomorrow.label, 'Hoy no riegues: mañana llueve, con 80 % de probabilidad de que alcance.');
+  assert.ok(['Mañana llueve, Camila.', 'Esperemos la lluvia, Camila.'].includes(tomorrow.phrase));
+
+  const live = {
+    date: TODAY,
+    mm: 12.4,
+    sinceMs: at(0).getTime(),
+    lastAtMs: at(7).getTime(),
+    lastHourMm: 0,
+    rainingNow: false,
+    hourly: [],
+    steps: [],
+  };
+  const measured = data(
+    st({ deficitMm: 18 }),
+    days(7, (i) => (i === 0 ? { live } : {})),
+  ).frames[0];
+  assert.deepEqual([measured.tone, measured.value, measured.unit], ['rain', '12', 'mm']);
+  assert.equal(measured.label, 'Riego en pausa: hoy ya llovieron 12 milímetros.');
+});
+
+test('lloviendo ahora: fondo de lluvia aunque no haga falta regar', () => {
+  const live = {
+    date: TODAY,
+    mm: 3.2,
+    sinceMs: at(0).getTime(),
+    lastAtMs: at(7).getTime(),
+    lastHourMm: 1.5,
+    rainingNow: true,
+    hourly: [],
+    steps: [],
+  };
+  const f = data(
+    st(),
+    days(7, (i) => (i === 0 ? { live } : {})),
+  ).frames[0];
+  assert.deepEqual([f.tone, f.value, f.unit], ['rain', '3,2', 'mm']);
+  assert.ok(['¡Qué rica la lluvia, Camila!', 'Está lloviendo, Camila.'].includes(f.phrase));
+});
+
+test('sin clima: el pasto duerme y pide abrir la app; el cuadro de reserva sirve cualquier día', () => {
+  const d = w.widgetData({ evaluation: null, next: null, state: st(), settings: S, today: TODAY, now: at(9) });
+  assert.equal(d.frames.length, 1);
+  assert.deepEqual([d.frames[0].date, d.frames[0].tone, d.frames[0].mascot, d.frames[0].value], [TODAY, 'idle', 'sleep', 'Zzz']);
+  assert.equal(d.frames[0].phrase, 'Toca para despertarme, Camila.');
+  assert.equal(d.idle.date, '');
+  assert.equal(d.v, w.WIDGET_DATA_VERSION);
+  assert.equal(d.at, at(9).getTime());
+});
+
+test('el nombre se limpia y se acorta', () => {
+  assert.equal(w.widgetName({ userName: '  Ana   María ' }), 'Ana María');
+  assert.equal(w.widgetName({ userName: 'Maximiliano Andrés' }), 'Maximiliano Andr');
+  assert.equal(w.widgetName({}), '');
+});
+
+// ───────────── Arte ─────────────
+
+test('los dibujos de Android están al día con el generador (npm run widget:art)', () => {
+  const files = art.widgetDrawables();
+  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length);
+  for (const [file, xml] of Object.entries(files)) {
+    let current = null;
+    try {
+      current = readFileSync(join(process.cwd(), 'android/app/src/main/res', file), 'utf8');
+    } catch {
+      /* falta el archivo */
+    }
+    assert.equal(current, xml, `${file} está desactualizado: corre npm run widget:art`);
+  }
+});
+
+test('la mascota del widget: recorte común a todos los ánimos y trazados que entiende Android', () => {
+  const v = art.MASCOT_VIEW;
+  // Simétrico respecto del centro del cuerpo y con el cuerpo cortado bajo la boca.
+  assert.equal(v.x + v.w / 2, 160);
+  assert.ok(v.y > 20 && v.y < 60 && v.y + v.h === 182, JSON.stringify(v));
+  for (const mood of art.WIDGET_MASCOTS) {
+    const xml = art.mascotVector(mood);
+    assert.match(xml, new RegExp(`android:viewportWidth="${v.w}"`));
+    // Solo comandos y números que el PathParser de Android acepta (sin notación exponencial).
+    for (const [, d] of xml.matchAll(/android:pathData="([^"]+)"/g)) assert.match(d, /^[MLHVCSQTAZmlhvcsqtaz\d\s.,-]+$/);
+    assert.ok(!xml.includes('NaN') && !xml.includes('e-'), mood);
+  }
+  // El SVG de la maqueta usa la misma geometría.
+  assert.match(art.mascotSvg('happy'), new RegExp(`viewBox="${v.x} ${v.y} ${v.w} ${v.h}"`));
+  assert.match(art.backgroundShape('water'), /android:startColor="#e3365f" android:endColor="#b8164b"/);
+});

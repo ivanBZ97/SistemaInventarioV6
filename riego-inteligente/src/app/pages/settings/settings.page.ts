@@ -7,6 +7,7 @@ import { NotificationsSectionComponent } from './sections/notifications-section.
 import { SensorSectionComponent } from './sections/sensor-section.component';
 import { StationSectionComponent } from './sections/station-section.component';
 import { StatusSectionComponent } from './sections/status-section.component';
+import { WidgetSectionComponent } from './sections/widget-section.component';
 
 /**
  * Ajustes. Cada sección edita el borrador compartido (`SettingsForm`), que se aplica completo con «Guardar
@@ -28,6 +29,7 @@ import { StatusSectionComponent } from './sections/status-section.component';
     SensorSectionComponent,
     StationSectionComponent,
     StatusSectionComponent,
+    WidgetSectionComponent,
   ],
   providers: [SettingsForm],
   templateUrl: './settings.page.html',

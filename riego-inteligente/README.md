@@ -16,6 +16,8 @@ No tiene servidor: todos los datos y claves quedan en el teléfono.
 - **Lluvia medida casi en tiempo real** por la estación más cercana, con estación de respaldo si deja de publicar.
 - **Sensor de suelo**: su lectura calibrada puede reemplazar al cálculo; se guarda un historial de un año.
 - **Próximo riego** proyectado con el pronóstico, modo **Resiembra** y resumen de agua de los últimos 30 días.
+- **Widget de la pantalla de inicio**: los minutos de riego de hoy en grande, una frase del pasto con tu nombre
+  ("Tic tac, Camila.") y el pasto mascota con su ánimo; se mantiene al día con la app cerrada.
 
 ## Arquitectura
 
@@ -37,16 +39,18 @@ riego-inteligente/
 │   │   ├── soil-sensor.ts               # calibración del sensor y cuándo reemplaza al balance
 │   │   ├── sensor-history.ts            # historial de mediciones
 │   │   ├── runner-protocol.ts           # contrato app ↔ worker (eventos, claves, tipos)
+│   │   ├── widget.ts                    # qué muestra el widget hoy y mañana (frases, número, color, ánimo)
 │   │   ├── storage-keys.ts              # claves del almacenamiento local
 │   │   └── *.service.ts                 # servicios Angular: motor, clima, avisos, worker, ubicación, sensor
 │   ├── pages/
 │   │   ├── dashboard/          # panel: dashboard.view.ts (textos y cifras, puro) + página
 │   │   ├── settings/           # settings-form.ts (borrador) + una sección por componente
 │   │   └── sensor/             # historial del sensor: sensor-chart.ts (geometría, pura) + página
-│   └── ui/                     # pasto ilustrado, snackbar, estilos y helpers compartidos
+│   └── ui/                     # pasto ilustrado (y su versión para el widget), snackbar, estilos y helpers
+├── scripts/widget-art.mjs      # genera los dibujos del widget para Android (npm run widget:art)
 ├── test/                       # pruebas unitarias (node:test) de todo lo puro
 ├── e2e/                        # pruebas de extremo a extremo (Playwright) sobre la app compilada
-└── android/                    # proyecto nativo
+└── android/                    # proyecto nativo (el widget está en java/cl/riego/inteligente/widget/)
 ```
 
 Principios:
@@ -99,6 +103,31 @@ mensaje "✅ Hoy no hace falta regar" que sobrescribe cualquier alerta obsoleta.
 notificaciones creadas por el worker dependen de que el tipo de acción esté registrado (la app lo registra
 al abrirse); si no aparecieran, el toque abre el Dashboard, que tiene las mismas acciones.
 
+## Widget de la pantalla de inicio
+
+**Agregarlo:** Ajustes → **Widget** → "Agregar a la pantalla de inicio" (si el launcher lo permite), o mantener
+presionado un espacio libre de la pantalla de inicio → Widgets → Riego Inteligente → **Riego de hoy**. Se puede
+estirar: alto, el pasto se asoma desde abajo; ancho, queda a la derecha del texto. Un toque abre la app. En
+Ajustes → Widget → "Tu nombre (opcional)" se elige cómo te llama el pasto.
+
+| Color        | Cuándo                                     | Número grande                         |
+| ------------ | ------------------------------------------ | ------------------------------------- |
+| Frambuesa    | hoy toca regar ("Tic tac" desde las 12:00) | minutos de riego                      |
+| Naranja      | el riego es mañana, o se pospuso           | 1 día / minutos pospuestos            |
+| Azul         | todo bien                                  | días hasta el próximo riego           |
+| Gris azulado | riego en pausa por lluvia                  | probabilidad (%) o lluvia medida (mm) |
+| Azul noche   | sin datos recientes: el pasto duerme       | Zzz                                   |
+
+Cómo se actualiza: `widgetData()` (`core/widget.ts`, puro) arma lo que se ve hoy y mañana. La app se lo entrega al
+widget en cada cálculo del balance (plugin propio `RiegoWidget`, `widget.service.ts`) y el worker lo deja en su
+almacén cada ~15 min (`RUNNER_KV.widget`); Android redibuja apenas cambia esa clave (`RiegoApplication`). El widget
+usa lo más reciente y elige el cuadro de la fecha de hoy, así que a medianoche pasa solo al de mañana (se redibuja
+cada 30 min); si no hay datos de hoy, muestra al pasto durmiendo.
+
+Los dibujos (pasto en sus cinco ánimos, fondos e iconos) son VectorDrawables generados con la misma geometría del
+pasto ilustrado de la app: `npm run widget:art` los reescribe en `android/app/src/main/res/drawable/widget_*.xml` y
+una prueba avisa si quedaron desactualizados. Los iconos vienen de Ionicons (MIT).
+
 ## Desarrollo
 
 Requisitos: Node 22, JDK 21 y Android SDK (Android Studio o `cmdline-tools`, con `ANDROID_HOME` definido).
@@ -131,8 +160,9 @@ alias `androiddebugkey`): así cada APK compilado en GitHub se instala encima de
 Para publicar en Play Store se usaría otra clave, privada.
 
 Si se regenera el proyecto nativo (`npx cap add android`) hay que volver a aplicar: los permisos del manifiesto
-(abajo), el `flatDir` del background-runner y los bloques `signingConfigs.debug` y `versionCode` de
-`android/app/build.gradle`.
+(abajo), el `flatDir` del background-runner, los bloques `signingConfigs.debug` y `versionCode` de
+`android/app/build.gradle` y el widget (`RiegoApplication`, el paquete `widget/` con sus recursos `widget_*`, el
+`receiver` y `android:name` del manifiesto, y `registerPlugin` en `MainActivity`).
 
 ### Permisos (`android/app/src/main/AndroidManifest.xml`, ya incluidos)
 
@@ -255,9 +285,9 @@ todo) en un gráfico en escalones con los niveles de calibración y los riegos, 
 
 ## Privacidad y seguridad
 
-- No hay servidor ni analítica: el estado, el historial y las claves (token de la DMC, clave de INIA, Access
-  Secret de Tuya) se guardan solo en el almacenamiento privado de la app (Capacitor Preferences). Android puede
-  incluirlo en la copia de seguridad de la cuenta de Google del teléfono (`allowBackup`).
+- No hay servidor ni analítica: el estado, el historial, tu nombre para el widget y las claves (token de la DMC,
+  clave de INIA, Access Secret de Tuya) se guardan solo en el almacenamiento privado de la app (Capacitor
+  Preferences). Android puede incluirlo en la copia de seguridad de la cuenta de Google del teléfono (`allowBackup`).
 - Las claves viajan únicamente al servicio al que pertenecen, por HTTPS. Los diagnósticos que se pueden copiar
   ocultan usuario y token (`redact`).
 - A los ensambles de Open-Meteo y a SoilGrids se les envía la ubicación redondeada a dos decimales (~1 km): sus

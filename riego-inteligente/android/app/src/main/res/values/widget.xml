@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget de la pantalla de inicio (widget/RiegoWidget.java). -->
+<resources>
+    <string name="widget_name">Riego de hoy</string>
+    <string name="widget_description">Cuánto regar hoy y cómo está tu pasto</string>
+    <!-- Antes de que la app calcule por primera vez -->
+    <string name="widget_idle_phrase">Toca para despertarme.</string>
+    <string name="widget_idle_label">Sin datos recientes del riego. Toca para abrir la app.</string>
+    <!-- Vista previa en el selector de widgets (Android 12+) -->
+    <string name="widget_preview_value">16</string>
+    <string name="widget_preview_unit">min</string>
+    <string name="widget_preview_phrase">Tic tac.</string>
+    <string name="widget_preview_label">Hoy toca regar: 16 minutos.</string>
+
+    <!-- Esquinas: en Android 12+ las del sistema (values-v31) -->
+    <dimen name="widget_radius">22dp</dimen>
+    <!-- Alto del pasto (Android 12+ lo ajusta al tamaño del widget) -->
+    <dimen name="widget_mascot_height">80dp</dimen>
+    <dimen name="widget_mascot_height_wide">100dp</dimen>
+
+    <style name="WidgetValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">34sp</item>
+        <item name="android:textColor">#ffffff</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:shadowColor">#33000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">3</item>
+    </style>
+
+    <style name="WidgetUnit">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">#ffffff</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:shadowColor">#33000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">3</item>
+    </style>
+
+    <style name="WidgetPhrase">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">#ebffffff</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:shadowColor">#40000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">4</item>
+    </style>
+</resources>

@@ -38,7 +38,7 @@ export default tseslint.config(
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
   },
   {
-    files: ['test/**/*.mjs', 'e2e/**/*.mjs', '*.mjs'],
+    files: ['test/**/*.mjs', 'e2e/**/*.mjs', 'scripts/**/*.mjs', '*.mjs'],
     extends: [eslint.configs.recommended, prettier],
     languageOptions: {
       globals: {

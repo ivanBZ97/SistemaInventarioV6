@@ -4,6 +4,7 @@ import { IrrigationEngineService } from './core/irrigation-engine.service';
 import { NotificationService } from './core/notification.service';
 import { BackgroundService } from './core/background.service';
 import { UpdateService } from './core/update.service';
+import { WidgetService } from './core/widget.service';
 
 @Component({
   selector: 'app-root',
@@ -15,6 +16,7 @@ export class AppComponent implements OnInit {
   private notifications = inject(NotificationService);
   private background = inject(BackgroundService);
   private updates = inject(UpdateService);
+  private widget = inject(WidgetService);
 
   /**
    * Arranque: el balance (es lo que se ve) y, con él listo, los avisos y el worker. Cada paso es independiente:
@@ -22,6 +24,8 @@ export class AppComponent implements OnInit {
    */
   async ngOnInit(): Promise<void> {
     void this.updates.check();
+    // El widget de la pantalla de inicio recibe cada cálculo del balance, empezando por el primero.
+    this.widget.start();
     // Los avisos se preparan en paralelo: si la app se abrió desde el botón "Ya regué" de un aviso, esa acción
     // debe tener quien la reciba cuanto antes (el motor la pone en fila detrás del primer cálculo).
     const notificationsReady = this.step('preparar los avisos', () => this.notifications.init());

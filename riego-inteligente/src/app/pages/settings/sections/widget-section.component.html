@@ -1,0 +1,27 @@
+<h2 class="section md-title-small">Widget</h2>
+<div class="card">
+  <div class="row">
+    <div class="li-icon"><ion-icon name="apps-outline" /></div>
+    <div class="li-text">
+      <span class="md-body-large">Widget en la pantalla de inicio</span>
+      <span class="md-body-medium md-variant" data-testid="widget-status">{{ statusText() }}</span>
+    </div>
+  </div>
+  <div class="field">
+    <ion-input
+      fill="outline"
+      label="Tu nombre (opcional)"
+      labelPlacement="floating"
+      autocapitalize="words"
+      [maxlength]="16"
+      helperText="El pasto te habla por tu nombre: «Tic tac, Camila.»"
+      [value]="form.userName()"
+      (ionInput)="form.userName.set(text($event))"
+    />
+  </div>
+  @if (canPin()) {
+    <div class="chips">
+      <button type="button" class="chip" (click)="pin()"><ion-icon name="add-outline" />Agregar a la pantalla de inicio</button>
+    </div>
+  }
+</div>

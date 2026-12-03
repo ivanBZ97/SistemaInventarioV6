@@ -112,6 +112,10 @@ export class SettingsForm {
   readonly morningTime = signal(DEFAULT_MORNING_TIME);
   readonly quietOk = signal(false);
 
+  // ───────────── Widget ─────────────
+  /** Cómo te llama el pasto en el widget ("Tic tac, Camila."). */
+  readonly userName = signal('');
+
   /** Ajustes en uso (los últimos guardados). */
   get saved(): Settings {
     return this.engine.snapshot()?.settings ?? DEFAULT_SETTINGS;
@@ -150,6 +154,7 @@ export class SettingsForm {
     }
     this.morningTime.set(s.morningTime ?? DEFAULT_MORNING_TIME);
     this.quietOk.set(!!s.quietOkAlerts);
+    this.userName.set(s.userName ?? '');
   }
 
   /** Fija la ubicación del jardín (GPS o búsqueda). La altura se vuelve a conocer con el próximo pronóstico. */
@@ -188,6 +193,7 @@ export class SettingsForm {
       soilSensor: this.sensor(),
       morningTime: this.morningTime(),
       quietOkAlerts: this.quietOk(),
+      userName: this.userName().trim() || undefined,
     });
     this.snackbar.show('Ajustes guardados');
   }

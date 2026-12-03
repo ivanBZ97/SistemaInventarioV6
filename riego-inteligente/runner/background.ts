@@ -4,7 +4,9 @@
 import {
   ACTION_TYPE_ID,
   applyRainOverrides,
+  evaluate,
   exposureFactor,
+  forecastNextIrrigation,
   morningTimeOf,
   planNotifications,
   reconcileObservedEt0,
@@ -19,6 +21,7 @@ import { type DmcStore, backgroundStationMaxAgeMs, loadStationData, storeChanged
 import { type TuyaToken, readTuyaSoil } from '../src/app/core/tuya';
 import { applySensorReading } from '../src/app/core/soil-sensor';
 import { RUNNER_HISTORY_KEEP_DAYS, type SensorSample, mergeSamples } from '../src/app/core/sensor-history';
+import { widgetData } from '../src/app/core/widget';
 import { RUNNER_EVENT, RUNNER_KV, type RunnerSensorHistory, type RunnerSnapshot } from '../src/app/core/runner-protocol';
 import type { DailyWeather, DmcConfig, ISODate, RunnerStatus, Settings, WaterState } from '../src/app/core/models';
 
@@ -159,6 +162,30 @@ async function withSensor(state: WaterState, settings: Settings, today: ISODate,
   return applySensorReading(state, cfg, { soilPct: cached.soilPct, at: cached.updatedAt }, baseThreshold(settings), today, now);
 }
 
+// ───────────── Widget de la pantalla de inicio ─────────────
+
+/**
+ * Deja lo que debe mostrar el widget. Android lo redibuja apenas cambia esta clave (RiegoWidget.watchRunner): así se
+ * mantiene al día con la app cerrada. Un error aquí nunca impide los avisos.
+ */
+function saveWidget(state: WaterState, weather: DailyWeather[], settings: Settings, today: ISODate): void {
+  try {
+    kvSet(
+      RUNNER_KV.widget,
+      widgetData({
+        evaluation: evaluate(state, weather, settings, today),
+        next: forecastNextIrrigation(state, weather, settings, today),
+        state,
+        settings,
+        today,
+        now: new Date(),
+      }),
+    );
+  } catch {
+    /* el widget queda con lo anterior */
+  }
+}
+
 // ───────────── Evaluación periódica ─────────────
 
 /**
@@ -201,6 +228,7 @@ async function refreshIrrigation(): Promise<void> {
   const rain = reconcileObservedRain(snap.state, snap.history ?? [], Object.fromEntries(observed), snap.rainOverrides);
   const reconciled = reconcileObservedEt0(rain.state, rain.history, Object.fromEntries(dmc?.et0 ?? []), exposureFactor(settings)).state;
   const state = await withSensor(reconciled, settings, today, Date.now()).catch(() => reconciled);
+  saveWidget(state, weather, settings, today);
 
   const { notifications, morningFor } = planNotifications({ state, settings, weather, now: new Date() });
   if (notifications.length) {

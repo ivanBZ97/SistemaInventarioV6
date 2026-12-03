@@ -29,6 +29,8 @@ export const RUNNER_KV = {
   tuyaToken: 'tuyaToken',
   /** Escenarios de lluvia de los ensambles (se piden cada 3 h). */
   ensemble: 'ensemble',
+  /** Lo que muestra el widget de la pantalla de inicio (lo lee widget/WidgetFrames.java con esta misma clave). */
+  widget: 'widget',
 } as const;
 
 /** Lo que la app le entrega al worker para evaluar con la app cerrada. */

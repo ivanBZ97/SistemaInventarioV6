@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run widget:art` (src/app/ui/lawn-hero/widget-art.ts). No editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="88dp"
+    android:height="68.5dp"
+    android:viewportWidth="176"
+    android:viewportHeight="137">
+    <group android:translateX="-72" android:translateY="-45">
+        <group>
+            <group android:translateX="110" android:translateY="129.28" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q -11 -24.2 -12 -44 Q -1 -24.2 7 0 Z"
+                    android:fillColor="#2d9157" />
+            </group>
+            <group android:translateX="126" android:translateY="120.29" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q -8.5 -34.1 -7 -62 Q 1.5 -34.1 7 0 Z"
+                    android:fillColor="#5cc485" />
+            </group>
+            <group android:translateX="143" android:translateY="115.48" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q -6.5 -41.8 -3 -76 Q 3.5 -41.8 7 0 Z"
+                    android:fillColor="#2d9157" />
+            </group>
+            <group android:translateX="160" android:translateY="114" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q -5 -47.3 0 -86 Q 5 -47.3 7 0 Z"
+                    android:fillColor="#5cc485" />
+            </group>
+            <group android:translateX="177" android:translateY="115.48" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q -3.5 -40.7 3 -74 Q 6.5 -40.7 7 0 Z"
+                    android:fillColor="#2d9157" />
+            </group>
+            <group android:translateX="194" android:translateY="120.29" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q -1.5 -33 7 -60 Q 8.5 -33 7 0 Z"
+                    android:fillColor="#5cc485" />
+            </group>
+            <group android:translateX="210" android:translateY="129.28" android:scaleY="0.75">
+                <path android:pathData="M -7 0 Q 1 -23.1 12 -42 Q 11 -23.1 7 0 Z"
+                    android:fillColor="#2d9157" />
+            </group>
+            <path android:pathData="M94 150 a66 44 0 1 0 132 0 a66 44 0 1 0 -132 0 Z"
+                android:fillColor="#47ad70" />
+            <path android:pathData="M118 128 a14 6 0 1 0 28 0 a14 6 0 1 0 -28 0 Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.22" />
+            <group android:scaleX="1.35" android:scaleY="1.35" android:pivotX="160" android:pivotY="154">
+                <path android:pathData="M133.5 148 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0 Z"
+                    android:fillColor="#173a26" />
+                <path android:pathData="M177.5 148 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0 Z"
+                    android:fillColor="#173a26" />
+                <path android:pathData="M150 162 Q160 168 170 162"
+                    android:strokeColor="#173a26"
+                    android:strokeWidth="3.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+        </group>
+    </group>
+</vector>
