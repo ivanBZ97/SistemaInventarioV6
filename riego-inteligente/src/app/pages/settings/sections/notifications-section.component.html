@@ -46,6 +46,17 @@
       aria-label="Recordarme anotar el riego"
     />
   </div>
+  <div class="row">
+    <div class="li-text">
+      <span class="md-body-large">Avisarme de heladas y calor extremo</span>
+      <span class="md-body-medium md-variant">A las 20:00 del día anterior</span>
+    </div>
+    <ion-toggle
+      [checked]="form.weatherAlerts()"
+      (ionChange)="form.weatherAlerts.set(checked($event))"
+      aria-label="Avisarme de heladas y calor extremo"
+    />
+  </div>
   <div class="divider inset"></div>
   <button type="button" class="row link" (click)="askPermission()" [disabled]="allowed().notifications">
     <div class="li-icon tint-sun"><ion-icon name="notifications-outline" /></div>

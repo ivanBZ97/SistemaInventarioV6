@@ -116,6 +116,7 @@ export class SettingsForm {
   readonly quietOk = signal(false);
   /** Preguntar a las 20:30 si se regó, cuando tocaba y no se anotó nada. */
   readonly logReminder = signal(true);
+  readonly weatherAlerts = signal(true);
 
   // ───────────── Widget ─────────────
   /** Cómo te llama el pasto en el widget ("Tic tac, Camila."). */
@@ -159,6 +160,7 @@ export class SettingsForm {
     this.morningTime.set(s.morningTime ?? DEFAULT_MORNING_TIME);
     this.quietOk.set(!!s.quietOkAlerts);
     this.logReminder.set(s.logReminder !== false);
+    this.weatherAlerts.set(s.weatherAlerts !== false);
     this.userName.set(s.userName ?? '');
   }
 
@@ -201,6 +203,7 @@ export class SettingsForm {
       morningTime: this.morningTime(),
       quietOkAlerts: this.quietOk(),
       logReminder: this.logReminder() ? undefined : false,
+      weatherAlerts: this.weatherAlerts() ? undefined : false,
       userName: this.userName().trim() || undefined,
     });
     this.snackbar.show('Ajustes guardados');

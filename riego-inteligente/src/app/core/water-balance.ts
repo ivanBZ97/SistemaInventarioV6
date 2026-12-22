@@ -288,8 +288,8 @@ function withDayStarts(ledger: Ledger): Ledger {
   return { state: current, history: days, irrigations };
 }
 
-/** Días atrás que se piden al pronóstico: siempre los dos últimos y, a lo más, un mes. */
-export const MIN_PAST_DAYS = 2;
+/** Días atrás que se piden al pronóstico: siempre los cinco últimos (el riesgo de hongos usa su promedio) y, a lo más, un mes. */
+export const MIN_PAST_DAYS = 5;
 export const MAX_PAST_DAYS = HISTORY_DAYS;
 
 /**

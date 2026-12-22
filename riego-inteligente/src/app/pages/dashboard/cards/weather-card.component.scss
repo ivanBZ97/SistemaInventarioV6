@@ -1,0 +1,52 @@
+.hours {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 3px;
+  padding: 0 16px;
+}
+// Más alta, mejor hora: se entiende también sin distinguir los colores.
+.hour {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font: 600 12px/16px var(--md-font);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  i {
+    border-radius: 6px;
+  }
+  &.good i {
+    height: 48px;
+    background: var(--md-primary);
+  }
+  &.fair i {
+    height: 28px;
+    background: var(--md-warning);
+  }
+  &.bad i {
+    height: 10px;
+    background: var(--md-outline-variant);
+  }
+  &.past {
+    opacity: 0.4;
+  }
+  &.sel {
+    color: var(--md-on-surface);
+    font-weight: 900;
+    i {
+      box-shadow:
+        0 0 0 2px var(--md-surface-container-low, var(--md-surface)),
+        0 0 0 4px var(--md-on-surface);
+    }
+  }
+}
+.read {
+  margin: 10px 16px 4px;
+}

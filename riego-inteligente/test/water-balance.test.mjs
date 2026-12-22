@@ -61,14 +61,17 @@ test('la lluvia que cayó sin abrir la app se descuenta: se pide el clima desde 
   assert.equal(b.pastDaysFor(from, TODAY), 7);
   assert.match(forecastUrl(-33.73, -70.77, 7), /&past_days=7&/);
   // Un pronóstico reciente que solo trae los dos últimos días ya no sirve.
-  const saved = (days) => ({ days, elevationM: 450, fetchedAt: new Date(at(0)).toISOString() });
+  const hourly = { tempC: [], rhPct: [], windKmh: [] };
+  const saved = (days) => ({ days: days.map((d) => ({ ...d, hourly })), elevationM: 450, fetchedAt: new Date(at(0)).toISOString() });
   assert.equal(forecastIsFresh(saved(weather(-2)), from, at(0, 9)), false);
   assert.equal(forecastIsFresh(saved(weather(-7)), from, at(0, 9)), true);
   assert.equal(forecastIsFresh(saved(weather(-7)), from, at(0, 12)), false); // más de 3 h
+  // Guardado por una versión anterior, sin el clima por hora: se vuelve a pedir.
+  assert.equal(forecastIsFresh({ ...saved([]), days: weather(-7) }, from, at(0, 9)), false);
   // 3 → 15 mm en tres días; hace cuatro llovieron 15 mm (12 útiles) → 7; y tres días más → 19.
   near(settle(ledger, { weather: weather(-7, { [-4]: 15 }) }).state.deficitMm, 19);
-  // Con lo normal (abierta ayer) se piden dos días, como siempre; tras meses, un mes.
-  assert.equal(b.pastDaysFor(D(-1), TODAY), 2);
+  // Con lo normal (abierta ayer) se piden cinco días (los del riesgo de hongos); tras meses, un mes.
+  assert.equal(b.pastDaysFor(D(-1), TODAY), 5);
   assert.equal(b.pastDaysFor(D(-90), TODAY), 30);
   assert.equal(forecastIsFresh(saved(weather(-30)), D(-90), at(0, 9)), true);
 });

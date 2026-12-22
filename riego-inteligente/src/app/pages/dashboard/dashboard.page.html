@@ -110,6 +110,11 @@
         <app-forecast-card [snap]="s" />
       }
 
+      @if (lawnWeather(); as w) {
+        <h2 class="section md-title-medium">El clima para tu pasto</h2>
+        <app-weather-card [view]="w" />
+      }
+
       <!-- Hoy -->
       @if (tiles().length) {
         <h2 class="section md-title-medium">Hoy en tu jardín</h2>

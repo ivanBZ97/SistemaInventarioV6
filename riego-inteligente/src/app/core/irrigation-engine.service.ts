@@ -42,6 +42,7 @@ import type {
   CareKind,
   CareTask,
   ChartDay,
+  DailyWeather,
   DayRecord,
   Evaluation,
   IrrigationEvent,
@@ -63,6 +64,8 @@ export interface Snapshot {
   evaluation: Evaluation | null;
   /** Próximo riego estimado con el pronóstico. */
   next: NextIrrigation | null;
+  /** El clima con que se calculó: los días pasados que hicieron falta, hoy y el pronóstico. */
+  weather: DailyWeather[];
   /** Lluvia corregida por el usuario, por día. */
   rainOverrides: RainOverrides;
   chart: ChartDay[];
@@ -465,6 +468,7 @@ export class IrrigationEngineService {
       state,
       today,
       evaluation: days.length ? evaluate(state, days, settings, today) : null,
+      weather: days,
       rainOverrides,
       next: days.length ? forecastNextIrrigation(state, days, settings, today) : null,
       chart: buildChart(today, history, days, irrigations, factor),

@@ -40,6 +40,7 @@ import { fmt } from '../../core/format';
 import { IrrigationEngineService } from '../../core/irrigation-engine.service';
 import { CARE_KINDS, careView } from '../../core/lawn-care';
 import { lawnMessages } from '../../core/lawn-mood';
+import { lawnWeatherView } from '../../core/lawn-weather';
 import { LocationService } from '../../core/location.service';
 import type { CareKind, OverseedArea } from '../../core/models';
 import { deficitOf, humidityOf, thresholdOf } from '../../core/soil-status';
@@ -63,6 +64,7 @@ import { AdjustSheetComponent } from './adjust-sheet/adjust-sheet.component';
 import { BalanceCardComponent } from './cards/balance-card.component';
 import { ForecastCardComponent } from './cards/forecast-card.component';
 import { RainCardComponent } from './cards/rain-card.component';
+import { WeatherCardComponent } from './cards/weather-card.component';
 import {
   dataSources,
   deficitWhileWatering,
@@ -115,6 +117,7 @@ const LIVE_REFRESH_MS = 10 * 60_000;
     SkyBackdropComponent,
     SoilTankComponent,
     WateringBarComponent,
+    WeatherCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.page.html',
@@ -199,6 +202,10 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   // ───────────── Tarjetas ─────────────
   readonly live = computed(() => liveRainView(this.snap(), this.now()));
+  readonly lawnWeather = computed(() => {
+    const s = this.snap();
+    return s && lawnWeatherView(s.weather, s.today, this.now());
+  });
   readonly tiles = computed(() => todayTiles(this.snap()?.evaluation));
   readonly tomorrow = computed(() => tomorrowView(this.snap()?.evaluation));
   readonly sensorTag = computed(() => sensorTag(this.snap(), this.now()));

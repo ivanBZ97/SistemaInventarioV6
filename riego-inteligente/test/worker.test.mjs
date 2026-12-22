@@ -46,7 +46,13 @@ function network({ rain = {}, offline = false } = {}) {
       temperature_2m_max: row(() => 27),
       wind_speed_10m_max: row(() => 10),
     };
-    return { ok: true, status: 200, json: async () => ({ elevation: 450, daily }) };
+    const hourly = {
+      time: time.map((d) => `${d}T08:00`),
+      temperature_2m: row(() => 15),
+      relative_humidity_2m: row(() => 60),
+      wind_speed_10m: row(() => 5),
+    };
+    return { ok: true, status: 200, json: async () => ({ elevation: 450, daily, hourly }) };
   };
   return calls;
 }

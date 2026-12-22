@@ -11,6 +11,17 @@ const isoDate = (ms) => new Date(ms - 3 * HOUR).toISOString().slice(0, 10);
 export const day = (n) => isoDate(NOW + n * DAY);
 export const TODAY = day(0);
 
+/** Un día despejado de primavera: fresco y sin viento temprano; brisa y calor en la tarde. */
+const hourly = (max) => {
+  const warm = (h) => Math.max(0, Math.sin(((h - 7) / 16) * Math.PI));
+  const hours = Array.from({ length: 24 }, (_, h) => h);
+  return {
+    tempC: hours.map((h) => Math.round(10 + (max - 10) * warm(h))),
+    rhPct: hours.map((h) => Math.round(82 - 45 * warm(h))),
+    windKmh: hours.map((h) => Math.round(3 + 15 * warm(h - 2))),
+  };
+};
+
 /** Lo que la app tiene guardado al abrirse (claves de Capacitor Preferences). */
 export function seed() {
   const weather = (n, extra = {}) => ({
@@ -19,10 +30,14 @@ export function seed() {
     precipitationMm: 0,
     precipitationProbMax: 5,
     tempMaxC: 27 + n,
+    tempMinC: 9 + n,
     windMaxKmh: 14,
+    hourly: hourly(27 + n),
     ...extra,
   });
   const days = [
+    weather(-4),
+    weather(-3),
     weather(-2),
     weather(-1),
     weather(0),

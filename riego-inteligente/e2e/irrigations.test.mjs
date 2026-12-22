@@ -130,7 +130,8 @@ test('tras una semana sin abrir la app se cuenta la lluvia que cayó y el défic
       tempMaxC: 29,
       windMaxKmh: 12,
     });
-    data.weatherCache.modelDays = [-8, -7, -6, -5, -4, -3].map(past).concat(data.weatherCache.modelDays);
+    const recent = data.weatherCache.modelDays.filter((d) => d.date >= day(-2));
+    data.weatherCache.modelDays = [-8, -7, -6, -5, -4, -3].map(past).concat(recent);
     return data;
   };
   const rained = await open('/dashboard', { data: away(30) });

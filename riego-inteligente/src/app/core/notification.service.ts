@@ -61,6 +61,14 @@ export class NotificationService {
       vibration: true,
     });
     await LocalNotifications.createChannel({
+      id: CHANNEL.weather,
+      name: 'Heladas y calor extremo',
+      description: 'Aviso a las 20:00 del día anterior',
+      importance: 3,
+      visibility: 1,
+      vibration: true,
+    });
+    await LocalNotifications.createChannel({
       id: CHANNEL.timer,
       name: 'Cronómetro de riego',
       description: 'Cuándo cambiar de parte y cuándo cerrar la llave',

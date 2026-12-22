@@ -29,6 +29,8 @@ export interface Settings {
   quietOkAlerts?: boolean;
   /** false: sin el recordatorio de las 20:30 para anotar el riego (sin dato: activado). */
   logReminder?: boolean;
+  /** false: sin el aviso de la noche anterior a una helada o a un calor extremo (sin dato: activado). */
+  weatherAlerts?: boolean;
   /** true: al regar con el cronómetro, avisar cuándo pasar a la siguiente parte del pasto (riego a mano). */
   waterByParts?: boolean;
   /** true = la app actualiza sola la ubicación si te mueves (> 10 km). */
@@ -179,6 +181,13 @@ export interface StationStatus {
   error?: string;
 }
 
+/** 24 valores por serie: el índice h es el dato a las h:00 (null si ningún modelo lo trae). */
+export interface HourlyWeather {
+  tempC: (number | null)[];
+  rhPct: (number | null)[];
+  windKmh: (number | null)[];
+}
+
 export interface DailyWeather {
   date: ISODate;
   et0Mm: number;
@@ -186,7 +195,11 @@ export interface DailyWeather {
   precipitationMm: number;
   precipitationProbMax: number;
   tempMaxC: number;
+  /** Mínima a 2 m (falta en los pronósticos guardados por versiones anteriores). */
+  tempMinC?: number;
   windMaxKmh: number;
+  /** Temperatura, humedad del aire y viento a cada hora local (ver lawn-weather.ts). */
+  hourly?: HourlyWeather;
   /** Solo hoy: lluvia ya medida por la estación (ver `dayRain`). */
   live?: LiveRain;
   /** Lluvia pronosticada por hora local (24 valores, mediana de los modelos): permite separar lo que falta del día. */
@@ -302,7 +315,7 @@ export interface PlannedNotification {
   date: ISODate;
   mm?: number;
   /** Canal de Android (ver `CHANNEL` en alerts.ts). */
-  channelId: 'riego-matutino' | 'riego-resiembra' | 'riego-info' | 'riego-registro';
+  channelId: 'riego-matutino' | 'riego-resiembra' | 'riego-info' | 'riego-registro' | 'riego-clima';
   title: string;
   body: string;
   at: Date;

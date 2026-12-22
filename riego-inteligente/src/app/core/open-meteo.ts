@@ -1,7 +1,7 @@
-import type { DailyWeather, ISODate } from './models';
+import type { DailyWeather, HourlyWeather, ISODate } from './models';
 import { addDays, diffDays, toISODate } from './dates';
 import { fetchWithTimeout } from './http';
-import { MAX_PAST_DAYS, pastDaysFor } from './water-balance';
+import { MAX_PAST_DAYS, MIN_PAST_DAYS, pastDaysFor } from './water-balance';
 
 export const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 
@@ -9,12 +9,12 @@ export const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 export const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'] as const;
 
 /** `pastDays`: días pasados que se piden además del pronóstico (los que falten en el balance; ver `pastDaysFor`). */
-export function forecastUrl(lat: number, lon: number, pastDays = 2): string {
+export function forecastUrl(lat: number, lon: number, pastDays = MIN_PAST_DAYS): string {
   return (
     `${OPEN_METEO_URL}?latitude=${lat}&longitude=${lon}` +
     '&daily=et0_fao_evapotranspiration,precipitation_sum,precipitation_probability_max,' +
-    'temperature_2m_max,wind_speed_10m_max' +
-    `&hourly=precipitation&timezone=auto&past_days=${pastDays}` +
+    'temperature_2m_max,temperature_2m_min,wind_speed_10m_max' +
+    `&hourly=precipitation,temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto&past_days=${pastDays}` +
     `&models=${MODELS.join(',')}`
   );
 }
@@ -60,13 +60,16 @@ export function parseForecast(json: OpenMeteoResponse): DailyWeather[] {
   const d = json.daily;
   if (!d?.time) throw new Error('Respuesta de Open-Meteo sin datos diarios');
   const hourly = hourlyRainByDay(json.hourly);
+  const byHour = hourlyWeatherByDay(json.hourly);
   const et0 = seriesOf(d, 'et0_fao_evapotranspiration');
   const rain = seriesOf(d, 'precipitation_sum');
   const prob = seriesOf(d, 'precipitation_probability_max');
   const tmax = seriesOf(d, 'temperature_2m_max');
+  const tmin = seriesOf(d, 'temperature_2m_min');
   const wind = seriesOf(d, 'wind_speed_10m_max');
   return d.time.map((date, i) => {
     const rains = rain.map((s) => s[i]).filter((x): x is number => typeof x === 'number');
+    const tempMinC = mean(tmin.map((s) => s[i]));
     const proxy = rains.length ? (100 * rains.filter((x) => x >= 1).length) / rains.length : 0;
     return {
       date,
@@ -75,6 +78,8 @@ export function parseForecast(json: OpenMeteoResponse): DailyWeather[] {
       precipitationProbMax: mean(prob.map((s) => s[i])) ?? proxy,
       tempMaxC: mean(tmax.map((s) => s[i])) ?? 0,
       windMaxKmh: mean(wind.map((s) => s[i])) ?? 0,
+      ...(tempMinC !== null ? { tempMinC } : {}),
+      ...(byHour.has(date) ? { hourly: byHour.get(date) } : {}),
       ...(hourly.has(date) ? { hourlyRainMm: hourly.get(date) } : {}),
     };
   });
@@ -104,6 +109,31 @@ function hourlyRainByDay(h: OpenMeteoResponse['hourly']): Map<string, number[]> 
   return out;
 }
 
+/** Temperatura, humedad del aire y viento de cada hora (promedio de los modelos), por día. */
+function hourlyWeatherByDay(h: OpenMeteoResponse['hourly']): Map<string, HourlyWeather> {
+  const out = new Map<string, HourlyWeather>();
+  if (!h?.time) return out;
+  const temp = seriesOf(h, 'temperature_2m');
+  const rh = seriesOf(h, 'relative_humidity_2m');
+  const wind = seriesOf(h, 'wind_speed_10m');
+  if (!temp.length || !rh.length || !wind.length) return out;
+  const at = (series: Series[], i: number, digits: number) => {
+    const v = mean(series.map((s) => s[i]));
+    return v === null ? null : Number(v.toFixed(digits));
+  };
+  const empty = () => new Array<number | null>(24).fill(null);
+  h.time.forEach((t, i) => {
+    const date = t.slice(0, 10);
+    const hour = Number(t.slice(11, 13));
+    const day = out.get(date) ?? { tempC: empty(), rhPct: empty(), windKmh: empty() };
+    day.tempC[hour] = at(temp, i, 1);
+    day.rhPct[hour] = at(rh, i, 0);
+    day.windKmh[hour] = at(wind, i, 0);
+    out.set(date, day);
+  });
+  return out;
+}
+
 /** Pronóstico tal como lo entregan los modelos, con la hora en que se pidió. */
 export interface ModelForecast {
   days: DailyWeather[];
@@ -114,9 +144,9 @@ export interface ModelForecast {
 /** El pronóstico cambia poco: se pide cada 3 h. */
 export const MODEL_MAX_AGE_MS = 3 * 3_600_000;
 
-/** ¿Sirve el pronóstico guardado? Tiene menos de 3 h y llega hasta el primer día que falta en el balance (`from`). */
+/** ¿Sirve el pronóstico guardado? Tiene menos de 3 h, trae el clima por hora (los de versiones anteriores, no) y llega hasta el primer día que falta en el balance (`from`). */
 export function forecastIsFresh(saved: ModelForecast, from: ISODate, now: number): boolean {
-  return now - Date.parse(saved.fetchedAt) < MODEL_MAX_AGE_MS && forecastReaches(saved, from);
+  return now - Date.parse(saved.fetchedAt) < MODEL_MAX_AGE_MS && saved.days.some((d) => d.hourly) && forecastReaches(saved, from);
 }
 
 function forecastReaches({ days, fetchedAt }: ModelForecast, from: ISODate): boolean {
