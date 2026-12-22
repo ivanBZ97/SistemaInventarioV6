@@ -103,6 +103,15 @@ test('lista de riegos: agua y costo por mes; borrar uno se puede deshacer', asyn
   );
   await app.undo();
   assert.equal((await app.stored('irrigations')).length, 3);
+
+  // El que faltaba se anota aquí mismo; el cronómetro solo está en el panel.
+  await app.page.getByRole('button', { name: 'Anotar un riego' }).click();
+  await app.page.getByRole('radio', { name: 'Ayer', exact: true }).click();
+  await app.settle();
+  assert.equal(await app.page.getByRole('tab', { name: 'Regar ahora' }).count(), 0);
+  await app.page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await app.settle();
+  assert.equal((await app.stored('irrigations')).at(-1).date, day(-1));
   await app.close();
 });
 

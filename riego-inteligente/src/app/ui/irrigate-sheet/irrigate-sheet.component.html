@@ -8,28 +8,32 @@
 >
   <ng-template>
     <ion-content class="sheet">
-      <div class="segments" role="tablist" aria-label="Riego">
-        <button
-          type="button"
-          class="segment"
-          role="tab"
-          [class.on]="mode() === 'log'"
-          [attr.aria-selected]="mode() === 'log'"
-          (click)="setMode('log')"
-        >
-          Ya regué
-        </button>
-        <button
-          type="button"
-          class="segment"
-          role="tab"
-          [class.on]="mode() === 'water'"
-          [attr.aria-selected]="mode() === 'water'"
-          (click)="setMode('water')"
-        >
-          Regar ahora
-        </button>
-      </div>
+      @if (canWater()) {
+        <div class="segments" role="tablist" aria-label="Riego">
+          <button
+            type="button"
+            class="segment"
+            role="tab"
+            [class.on]="mode() === 'log'"
+            [attr.aria-selected]="mode() === 'log'"
+            (click)="setMode('log')"
+          >
+            Ya regué
+          </button>
+          <button
+            type="button"
+            class="segment"
+            role="tab"
+            [class.on]="mode() === 'water'"
+            [attr.aria-selected]="mode() === 'water'"
+            (click)="setMode('water')"
+          >
+            Regar ahora
+          </button>
+        </div>
+      } @else {
+        <h2 class="md-headline-small">Anotar un riego</h2>
+      }
 
       @if (mode() === 'log') {
         <p class="md-body-medium md-variant">¿Qué día regaste y cuántos minutos?</p>

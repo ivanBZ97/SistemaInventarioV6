@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { IonButton, IonContent, IonModal, IonRange, IonToggle } from '@ionic/angular/standalone';
 import { type ISODate, toISODate } from '../../core/dates';
 import { fmt } from '../../core/format';
@@ -35,6 +35,8 @@ export class IrrigateSheetComponent {
   private changes = inject(BalanceChangesService);
   private watering = inject(WateringService);
 
+  /** Ofrecer también «Regar ahora»: solo en el panel, que es donde se ve el cronómetro. */
+  readonly canWater = input(true);
   /** Se anotó un riego de hoy: el panel lo celebra con el aspersor. */
   readonly loggedToday = output<void>();
 

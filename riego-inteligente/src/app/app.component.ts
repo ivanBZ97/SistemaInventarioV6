@@ -49,7 +49,7 @@ export class AppComponent implements OnInit {
 
   /** Al volver a primer plano: riego en curso, balance, avisos y worker al día. */
   private async onResume(): Promise<void> {
-    await this.watering.check();
+    await this.step('retomar el riego en curso', () => this.watering.check());
     await this.engine.refresh();
     await this.background.collectMeasured();
     await this.changes.sync();
