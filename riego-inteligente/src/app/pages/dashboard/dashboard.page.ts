@@ -14,6 +14,7 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
+  partlySunnyOutline,
   checkmarkOutline,
   chevronForwardOutline,
   cloudOfflineOutline,
@@ -46,6 +47,7 @@ import type { CareKind, OverseedArea } from '../../core/models';
 import { deficitOf, humidityOf, thresholdOf } from '../../core/soil-status';
 import { APK_URL } from '../../core/update';
 import { UpdateService } from '../../core/update.service';
+import { wateringRate } from '../../core/zones';
 import { BalanceChangesService } from '../../ui/balance-changes.service';
 import { CareSheetComponent } from '../../ui/care-sheet/care-sheet.component';
 import { GardenService } from '../../ui/garden.service';
@@ -149,6 +151,7 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   constructor() {
     addIcons({
+      partlySunnyOutline,
       checkmarkOutline,
       chevronForwardOutline,
       cloudOfflineOutline,
@@ -191,7 +194,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   /** Déficit de ahora: mientras se riega, baja. */
   private readonly deficit = computed(() => {
     const s = this.snap();
-    return deficitWhileWatering(deficitOf(s), this.watering.timer(), this.now(), s?.settings.sprinklerRateMmMin ?? 0);
+    return deficitWhileWatering(deficitOf(s), this.watering.timer(), this.now(), s ? wateringRate(s.settings) : 0);
   });
   readonly humidity = computed(() => humidityOf(this.snap(), this.deficit()));
   readonly humidityNote = computed(() => humidityNote(this.snap()));

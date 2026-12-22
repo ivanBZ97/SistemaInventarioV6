@@ -12,9 +12,11 @@ import {
   missingOn,
   recommendedMinutes,
 } from '../../core/irrigation-log';
-import { HAND_PARTS, partLength } from '../../core/watering-timer';
+import { HAND_PARTS, durationText, partsOf } from '../../core/watering-timer';
+import { zoneText } from '../../core/zones';
 import { BalanceChangesService } from '../balance-changes.service';
 import { DayPickerComponent } from '../day-picker/day-picker.component';
+import { GluePipe } from '../glue.pipe';
 import { inputChecked, inputNumber } from '../ion-events';
 import { WateringService } from '../watering-bar/watering.service';
 
@@ -26,7 +28,7 @@ const DEFAULT_MINUTES = 10;
 /** Hoja inferior de riego: anotar uno hecho o empezar uno con el cronómetro. */
 @Component({
   selector: 'app-irrigate-sheet',
-  imports: [DayPickerComponent, IonButton, IonContent, IonModal, IonRange, IonToggle],
+  imports: [DayPickerComponent, GluePipe, IonButton, IonContent, IonModal, IonRange, IonToggle],
   templateUrl: './irrigate-sheet.component.html',
   styleUrls: ['../sheet.scss', './irrigate-sheet.component.scss'],
 })
@@ -68,7 +70,12 @@ export class IrrigateSheetComponent {
   readonly options = computed(() => irrigationOptions(this.recommended(), this.isToday()));
   readonly preview = computed(() => irrigationPreview(this.snap(), this.date(), this.minutes(), this.full()));
   readonly already = computed(() => alreadyWatered(this.snap(), this.date()));
-  readonly partLength = computed(() => partLength(this.minutes(), HAND_PARTS));
+  readonly partLength = computed(() => durationText(this.minutes() / HAND_PARTS));
+  /** "Sol 8 min · Sombra 4 min", si el pasto tiene zonas. */
+  readonly zones = computed(() => {
+    const snap = this.snap();
+    return snap && zoneText(snap.settings, this.minutes());
+  });
 
   open(mode: IrrigateMode): void {
     this.setMode(mode);
@@ -121,7 +128,7 @@ export class IrrigateSheetComponent {
     const missing = missingOn(this.snap(), this.today());
     await this.watering.start({
       targetMin: this.minutes(),
-      parts: byParts ? HAND_PARTS : 1,
+      ...partsOf(this.snap()?.settings ?? {}, byParts),
       ...(this.full() && missing !== null ? { mm: missing } : {}),
     });
   }

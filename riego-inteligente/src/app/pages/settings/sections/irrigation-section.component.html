@@ -88,25 +88,89 @@
   </div>
   <div class="chips plain" role="radiogroup" aria-label="Sol sobre el pasto">
     @for (e of exposures; track e.id) {
-      <button
-        type="button"
-        class="chip"
-        role="radio"
-        [class.on]="form.exposure() === e.id"
-        [attr.aria-checked]="form.exposure() === e.id"
-        (click)="form.exposure.set(e.id)"
-      >
-        @if (form.exposure() === e.id) {
+      @let on = !form.zones().length && form.exposure() === e.id;
+      <button type="button" class="chip" role="radio" [class.on]="on" [attr.aria-checked]="on" (click)="setExposure(e.id)">
+        @if (on) {
           <ion-icon name="checkmark-outline" />
         }
         {{ e.label }}
       </button>
     }
+    <button
+      type="button"
+      class="chip"
+      role="radio"
+      [class.on]="form.zones().length"
+      [attr.aria-checked]="form.zones().length > 0"
+      (click)="useZones()"
+    >
+      @if (form.zones().length) {
+        <ion-icon name="checkmark-outline" />
+      }
+      Distinto por zonas
+    </button>
   </div>
-  <p class="intro md-body-small md-variant">
-    Si una parte del pasto está al sol y otra a la sombra, deja «Pleno sol»: la app riega todo por igual y así no le falta agua a la parte
-    más expuesta.
-  </p>
+  @for (z of form.zones(); track $index; let i = $index) {
+    <div class="zone" role="group" [attr.aria-label]="'Zona ' + (i + 1)">
+      <div class="field two">
+        <ion-input
+          fill="outline"
+          [label]="'Zona ' + (i + 1)"
+          labelPlacement="floating"
+          [placeholder]="zoneName[z.exposure]"
+          [maxlength]="20"
+          [value]="z.name"
+          (ionInput)="updateZone(i, { name: text($event) })"
+        />
+        <ion-input
+          fill="outline"
+          type="number"
+          inputmode="decimal"
+          label="Tamaño"
+          labelPlacement="floating"
+          [value]="z.areaM2"
+          (ionInput)="updateZone(i, { areaM2: number($event) })"
+        >
+          <span slot="end" class="md-body-medium md-variant">m²</span>
+        </ion-input>
+      </div>
+      <div class="chips plain" role="radiogroup" [attr.aria-label]="'Sol de la zona ' + (i + 1)">
+        @for (e of exposures; track e.id) {
+          <button
+            type="button"
+            class="chip"
+            role="radio"
+            [class.on]="z.exposure === e.id"
+            [attr.aria-checked]="z.exposure === e.id"
+            (click)="updateZone(i, { exposure: e.id })"
+          >
+            {{ zoneName[e.id] }}
+          </button>
+        }
+        @if (form.zones().length > minZones) {
+          <button type="button" class="chip" (click)="removeZone(i)" [attr.aria-label]="'Quitar la zona ' + (i + 1)">
+            <ion-icon name="trash-outline" />Quitar
+          </button>
+        }
+      </div>
+    </div>
+  }
+  @if (form.zones().length) {
+    @if (form.zones().length < maxZones) {
+      <div class="chips">
+        <button type="button" class="chip" (click)="addZone()"><ion-icon name="add-outline" />Agregar otra zona</button>
+      </div>
+    }
+    <p class="intro md-body-medium" data-test="zones">{{ zonesNote() }}</p>
+    <p class="intro md-body-small md-variant">
+      Para regar a mano, una zona tras otra: el cronómetro te avisa cuándo pasar a la siguiente. Sol: 6 h o más de sol directo en verano;
+      media sombra: 3 a 6 h; sombra: menos de 3 h.
+    </p>
+  } @else {
+    <p class="intro md-body-small md-variant">
+      Si una parte del pasto está al sol y otra a la sombra, elige «Distinto por zonas»: cada una recibe solo el agua que necesita.
+    </p>
+  }
 
   <div class="divider"></div>
   <div class="field">

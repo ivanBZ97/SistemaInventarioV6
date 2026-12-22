@@ -76,7 +76,16 @@
         <p class="md-body-medium sheet-note warn">{{ note }}</p>
       }
 
-      @if (mode() === 'water') {
+      @if (zones(); as text) {
+        <div class="parts">
+          <div class="parts-text">
+            <span class="md-body-large">{{ text | glue }}</span>
+            <span class="md-body-medium md-variant">{{
+              mode() === 'water' ? 'En ese orden: te aviso cuándo pasar a la siguiente' : 'Lo que toca a cada zona'
+            }}</span>
+          </div>
+        </div>
+      } @else if (mode() === 'water') {
         <div class="parts">
           <div class="parts-text">
             <span class="md-body-large">Avisarme para cambiar de parte</span>

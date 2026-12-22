@@ -1,12 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { IonIcon, IonInput, IonRange, IonToggle } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { checkmarkOutline, earthOutline, sunnyOutline, timerOutline, waterOutline } from 'ionicons/icons';
-import { EXPOSURE_FACTOR, THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, minutesFor, rateFromBucket } from '../../../core/irrigation-core';
+import { addOutline, checkmarkOutline, earthOutline, sunnyOutline, timerOutline, trashOutline, waterOutline } from 'ionicons/icons';
+import { THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, rateFromBucket } from '../../../core/irrigation-core';
 import { ROOT_DEPTH_CM, TEXTURES, TURF_P, autoThreshold, detectSoil, soilOf, totalAvailableWater } from '../../../core/soil-water';
 import { decimal } from '../../../core/format';
-import type { Exposure, LawnStage, SoilTexture } from '../../../core/models';
-import { inputChecked, inputNumber, inputPositive } from '../../../ui/ion-events';
+import type { Exposure, LawnStage, LawnZone, SoilTexture } from '../../../core/models';
+import { EXPOSURE_FACTOR, EXPOSURE_NAME, MAX_ZONES, MIN_ZONES } from '../../../core/zones';
+import { inputChecked, inputNumber, inputPositive, inputText } from '../../../ui/ion-events';
 import { SnackbarService } from '../../../ui/snackbar.service';
 import { SettingsForm } from '../settings-form';
 
@@ -107,9 +108,54 @@ export class IrrigationSectionComponent {
   // ───────────── Sol sobre el pasto ─────────────
 
   readonly exposureText = computed(() => {
+    if (this.form.zones().length) return 'Cada zona se riega por separado, con sus propios minutos.';
     const e = EXPOSURES.find((x) => x.id === this.form.exposure()) ?? EXPOSURES[0];
     const factor = EXPOSURE_FACTOR[e.id];
     return factor === 1 ? e.text : `${e.text} El consumo calculado se multiplica por ${decimal(factor, 2)}.`;
+  });
+
+  readonly text = inputText;
+  readonly zoneName = EXPOSURE_NAME;
+  readonly minZones = MIN_ZONES;
+  readonly maxZones = MAX_ZONES;
+
+  /** Todo el pasto igual, con este sol. */
+  setExposure(exposure: Exposure): void {
+    this.form.zones.set([]);
+    this.form.exposure.set(exposure);
+  }
+
+  /** Por zonas: se parte con una al sol y otra a la sombra, cada una de la mitad del pasto. */
+  useZones(): void {
+    if (this.form.zones().length) return;
+    const half = Math.round((this.form.area() ?? 20) / 2);
+    this.form.zones.set([this.newZone('sun', half), this.newZone('shade', half)]);
+  }
+
+  addZone(): void {
+    this.form.zones.update((zones) => [...zones, this.newZone('partial', 5)]);
+  }
+
+  removeZone(index: number): void {
+    this.form.zones.update((zones) => zones.filter((_, i) => i !== index));
+  }
+
+  updateZone(index: number, change: Partial<LawnZone>): void {
+    this.form.zones.update((zones) => zones.map((z, i) => (i === index ? { ...z, ...change } : z)));
+  }
+
+  private newZone(exposure: Exposure, areaM2: number): LawnZone {
+    return { name: '', exposure, areaM2 };
+  }
+
+  /** "Suman 24 m². En un riego normal: Sol 8 min · Sombra 4 min." */
+  readonly zonesNote = computed(() => {
+    const total = this.form.zones().reduce((sum, z) => sum + (z.areaM2 || 0), 0);
+    const area = this.form.area();
+    const differs = area !== null && Math.abs(area - total) >= 1;
+    const size = `Suman ${decimal(total)} m²${differs ? ` y tu pasto tiene ${decimal(area)}: se usa la proporción` : ''}.`;
+    const minutes = this.form.zoneMinutes();
+    return minutes ? `${size} En un riego normal: ${minutes}.` : size;
   });
 
   // ───────────── Calculadora "con un balde" ─────────────
@@ -127,11 +173,11 @@ export class IrrigationSectionComponent {
     const rate = this.bucketRate();
     if (rate === null) return `Caudal: ${flow}. Ingresa la superficie del pasto (arriba) para calcular la tasa.`;
     const threshold = this.form.effectiveThreshold();
-    return `Caudal: ${flow} en ${this.form.area()} m² = ${decimal(rate, 2)} mm/min. Un riego de ${decimal(threshold)} mm serían unos ${minutesFor(threshold, rate)} min en total.`;
+    return `Caudal: ${flow} en ${this.form.area()} m² = ${decimal(rate, 2)} mm/min. Un riego de ${decimal(threshold)} mm serían unos ${this.form.minutesFor(threshold, rate)} min en total.`;
   });
 
   constructor() {
-    addIcons({ checkmarkOutline, earthOutline, sunnyOutline, timerOutline, waterOutline });
+    addIcons({ addOutline, checkmarkOutline, earthOutline, sunnyOutline, timerOutline, trashOutline, waterOutline });
   }
 
   useBucketRate(rate: number): void {

@@ -6,6 +6,7 @@ import { litersFor, minutesFor, round1 } from './irrigation-core';
 import type { Snapshot } from './irrigation-engine.service';
 import type { IrrigationEvent, Settings } from './models';
 import { pastDeficit } from './water-balance';
+import { wateringArea, wateringRate } from './zones';
 
 // ───────────── Anotar un riego ─────────────
 
@@ -84,7 +85,7 @@ export function missingOn(snap: Snapshot | null, date: ISODate): number | null {
 /** Minutos que reponen lo que faltaba ese día; null si no faltaba nada o no se sabe. */
 export function recommendedMinutes(snap: Snapshot | null, date: ISODate): number | null {
   const missing = missingOn(snap, date);
-  const minutes = snap && missing !== null ? minutesFor(missing, snap.settings.sprinklerRateMmMin) : 0;
+  const minutes = snap && missing !== null ? minutesFor(missing, wateringRate(snap.settings)) : 0;
   return minutes > 0 ? minutes : null;
 }
 
@@ -96,8 +97,8 @@ export interface IrrigationPreview {
 /** Cuánta agua es el riego que se va a anotar y cómo queda el suelo. */
 export function irrigationPreview(snap: Snapshot | null, date: ISODate, minutes: number, full: boolean): IrrigationPreview {
   const missing = missingOn(snap, date);
-  const mm = full && missing !== null ? missing : minutes * (snap?.settings.sprinklerRateMmMin ?? 0);
-  const liters = litersFor(mm, snap?.settings.lawnAreaM2);
+  const mm = full && missing !== null ? missing : minutes * (snap ? wateringRate(snap.settings) : 0);
+  const liters = litersFor(mm, snap ? wateringArea(snap.settings) : undefined);
   const water = `≈ ${fmt(mm)} mm de agua${liters ? ` · ${fmt(liters, 0)} L` : ''}`;
   if (missing === null) return { water, left: 'Queda en el registro; de ese día no hay datos para corregir el cálculo.' };
   const left = Math.max(0, missing - mm);
@@ -178,22 +179,22 @@ export interface IrrigationMonth {
   rows: IrrigationRow[];
 }
 
-type LogSettings = Pick<Settings, 'lawnAreaM2' | 'sprinklerRateMmMin' | 'waterPriceM3'>;
+type LogSettings = Pick<Settings, 'exposure' | 'lawnAreaM2' | 'sprinklerRateMmMin' | 'waterPriceM3' | 'zones'>;
 
 /** Minutos de un riego: los anotados o, en los registros antiguos, los que corresponden a su agua. */
-export function minutesOf(event: IrrigationEvent, settings: Pick<Settings, 'sprinklerRateMmMin'>): number {
-  return event.minutes ?? Math.max(1, minutesFor(event.mm, settings.sprinklerRateMmMin));
+export function minutesOf(event: IrrigationEvent, settings: Pick<Settings, 'exposure' | 'sprinklerRateMmMin' | 'zones'>): number {
+  return event.minutes ?? Math.max(1, minutesFor(event.mm, wateringRate(settings)));
 }
 
 /** Costo del agua en pesos; null si falta la superficie o el precio. */
 export function waterCost(mm: number, settings: LogSettings): number | null {
-  const liters = litersFor(mm, settings.lawnAreaM2);
+  const liters = litersFor(mm, wateringArea(settings));
   return liters !== null && settings.waterPriceM3 ? Math.round((liters / 1000) * settings.waterPriceM3) : null;
 }
 
 /** "76 mm · 1.830 L · $ 2.196" (litros y costo, si se conocen la superficie y el precio). */
 export function waterText(mm: number, settings: LogSettings): string {
-  const liters = litersFor(mm, settings.lawnAreaM2);
+  const liters = litersFor(mm, wateringArea(settings));
   const cost = waterCost(mm, settings);
   return [`${fmt(mm)} mm`, liters !== null ? `${fmt(liters, 0)} L` : '', cost !== null ? `$ ${fmt(cost, 0)}` : '']
     .filter(Boolean)
@@ -245,7 +246,7 @@ export function irrigationsCsv(events: IrrigationEvent[], settings: LogSettings)
   const num = (v: number) => String(v).replace('.', ',');
   const rows = events.map((e) => {
     const d = new Date(e.at);
-    const liters = litersFor(e.mm, settings.lawnAreaM2);
+    const liters = litersFor(e.mm, wateringArea(settings));
     return [
       e.date,
       e.dayOnly ? '' : `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
@@ -259,6 +260,6 @@ export function irrigationsCsv(events: IrrigationEvent[], settings: LogSettings)
 }
 
 /** "Lunes 7 de diciembre · 11 min (10,2 mm)": para confirmar o deshacer. */
-export function irrigationTitle(event: IrrigationEvent, settings: Pick<Settings, 'sprinklerRateMmMin'>): string {
+export function irrigationTitle(event: IrrigationEvent, settings: Pick<Settings, 'exposure' | 'sprinklerRateMmMin' | 'zones'>): string {
   return `${capitalize(longDateEs(event.date))} · ${minutesOf(event, settings)} min (${fmt(event.mm)} mm)`;
 }

@@ -12,9 +12,10 @@ import { type MeasuredDays, addMeasured, measuredFor } from '../src/app/core/mea
 import { type TuyaToken, readTuyaSoil } from '../src/app/core/tuya';
 import { type SensorReport, applySensorReading } from '../src/app/core/soil-sensor';
 import { RUNNER_HISTORY_KEEP_DAYS, type SensorSample, mergeSamples } from '../src/app/core/sensor-history';
-import { applyRainOverrides, exposureFactor, settleBalance, weatherNeededFrom } from '../src/app/core/water-balance';
+import { applyRainOverrides, settleBalance, weatherNeededFrom } from '../src/app/core/water-balance';
 import { type WateringTimer, withTimers } from '../src/app/core/watering-timer';
 import { widgetData } from '../src/app/core/widget';
+import { exposureFactor, wateringRate } from '../src/app/core/zones';
 import {
   RUNNER_EVENT,
   RUNNER_KV,
@@ -282,7 +283,7 @@ async function refreshIrrigation(): Promise<void> {
 
   // Con los que se empezaron desde el widget sin abrir la app.
   const timers = kvGet<WateringTimer[]>(RUNNER_KV.timers) ?? [];
-  const irrigations = withTimers(snap.irrigations ?? [], timers, snap.settings.sprinklerRateMmMin, Date.now());
+  const irrigations = withTimers(snap.irrigations ?? [], timers, wateringRate(snap.settings), Date.now());
   const settled = settleBalance({
     state: snap.state,
     history: snap.history ?? [],

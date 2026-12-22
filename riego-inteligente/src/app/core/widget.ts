@@ -10,7 +10,8 @@ import { addDays, diffDays, weekdayEs } from './dates';
 import { decimal } from './format';
 import { type Mood, lawnMood } from './lawn-mood';
 import { type ThresholdSettings, usefulWaterMm } from './soil-water';
-import { HAND_PARTS, type WateringTimer, startTimer } from './watering-timer';
+import { type WateringTimer, partsOf, startTimer } from './watering-timer';
+import { wateringRate } from './zones';
 
 /** Color de fondo según lo que pide el pasto: regar, pronto, todo bien, lluvia o sin datos frescos. */
 export type WidgetTone = 'water' | 'soon' | 'ok' | 'rain' | 'idle';
@@ -72,7 +73,7 @@ export interface WidgetInput {
   state: Pick<WaterState, 'snoozedDate'>;
   /** Riegos anotados: el día que se regó, el pasto agradece. */
   irrigations: Pick<IrrigationEvent, 'date'>[];
-  settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin' | 'waterByParts'> & ThresholdSettings;
+  settings: Pick<Settings, 'exposure' | 'sprinklerRateMmMin' | 'userName' | 'waterByParts' | 'zones'> & ThresholdSettings;
   today: ISODate;
   now: Date;
 }
@@ -257,7 +258,7 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
   const date = addDays(ev.date, 1);
   const soilAt = (deficitMm: number) => Math.round(humidityPct(deficitMm, usefulWaterMm(settings)));
   if (ev.status === 'irrigate' && state.snoozedDate !== ev.date) {
-    const minutes = minutesFor(ev.projectedDeficitMm, settings.sprinklerRateMmMin);
+    const minutes = minutesFor(ev.projectedDeficitMm, wateringRate(settings));
     const mood = lawnMood(ev.projectedDeficitMm, ev.baseThresholdMm, 'irrigate');
     return {
       ...waterFrame(
@@ -295,7 +296,7 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
 
 /** El botón «Regar»: el mismo riego que propone la app. */
 function startOf(date: ISODate, minutes: number, deficitMm: number, settings: WidgetInput['settings']): WidgetStart {
-  const plan = { targetMin: minutes, mm: round1(deficitMm), parts: settings.waterByParts ? HAND_PARTS : 1 };
+  const plan = { targetMin: minutes, mm: round1(deficitMm), ...partsOf(settings) };
   return { timer: startTimer(0, plan), cancel: [alertId('reminder', date)] };
 }
 

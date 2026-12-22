@@ -78,6 +78,7 @@ function validSettings(value: unknown): Partial<Settings> {
     const positive = key !== 'latitude' && key !== 'longitude';
     if (key in settings && !(isNumber(settings[key]) && (!positive || settings[key] > 0))) delete settings[key];
   }
+  if ('zones' in settings) settings['zones'] = listOf(settings['zones'], (z) => typeof z['name'] === 'string' && isNumber(z['areaM2']));
   return settings;
 }
 

@@ -89,8 +89,8 @@ test('por partes: avisa cuándo pasar a la siguiente zona y cuándo cerrar la ll
       [null, 15],
     ],
   );
-  assert.equal(t.partLength(8, 4), '2 min');
-  assert.equal(t.partLength(2, 4), '30 s');
+  assert.equal(t.durationText(2), '2 min');
+  assert.equal(t.durationText(0.5), '30 s');
 });
 
 test('mientras se riega, los avisos lo dan por hecho', () => {

@@ -5,6 +5,7 @@ import * as c from '../src/app/core/irrigation-core.ts';
 import * as al from '../src/app/core/alerts.ts';
 import * as rc from '../src/app/core/rain-chance.ts';
 import * as sw from '../src/app/core/soil-water.ts';
+import { exposureFactor } from '../src/app/core/zones.ts';
 import { thresholdOf } from '../src/app/core/soil-status.ts';
 import * as v from '../src/app/pages/dashboard/dashboard.view.ts';
 
@@ -174,9 +175,9 @@ test('próximos días: el detalle de la lluvia usa la probabilidad de 4 mm', () 
 // ───────────── Sol sobre el pasto ─────────────
 
 test('sombra: el pasto consume menos (ETc × 0,8 o × 0,65) y el riego se espacia', () => {
-  assert.equal(c.exposureFactor({}), 1);
-  assert.equal(c.exposureFactor({ exposure: 'partial' }), 0.8);
-  assert.equal(c.exposureFactor({ exposure: 'shade' }), 0.65);
+  assert.equal(exposureFactor({}), 1);
+  assert.equal(exposureFactor({ exposure: 'partial' }), 0.8);
+  assert.equal(exposureFactor({ exposure: 'shade' }), 0.65);
   near(c.etc(5, '2026-11-24', 0.65), 2.6); // 5 × 0,8 × 0,65
 
   const w = ['20', '21', '22', '23', '24', '25', '26', '27', '28', '29'].map((d) => wx(`2026-11-${d}`));

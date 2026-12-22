@@ -29,7 +29,6 @@ import {
   HISTORY_DAYS,
   type RainOverrides,
   applyRainOverrides,
-  exposureFactor,
   fixDeficit,
   pastDeficit,
   replayBalance,
@@ -37,6 +36,7 @@ import {
   sortIrrigations,
   weatherNeededFrom,
 } from './water-balance';
+import { exposureFactor, wateringArea, wateringRate } from './zones';
 import type { RunnerSnapshot } from './runner-protocol';
 import type {
   CareKind,
@@ -199,7 +199,7 @@ export class IrrigationEngineService {
       // Lo que faltaba reponer: hoy, el déficit actual (ya descuenta la lluvia caída); otro día, el que tenía.
       const missing =
         date === today ? (snap.evaluation?.deficitMm ?? state.deficitMm) : (pastDeficit(history, irrigations, date) ?? state.deficitMm);
-      const rate = settings.sprinklerRateMmMin;
+      const rate = wateringRate(settings);
       const mm = round1(input.mm ?? (input.minutes === undefined ? missing : Math.max(0, input.minutes) * rate));
       if (mm <= 0) return { event: null, deficitMm: missing };
 
@@ -364,7 +364,7 @@ export class IrrigationEngineService {
 
   private withUnderway(irrigations: IrrigationEvent[], settings: Settings, now: Date): IrrigationEvent[] {
     if (!this.underway) return irrigations;
-    return [...irrigations, eventFrom(this.underway, settings.sprinklerRateMmMin, now, irrigations)];
+    return [...irrigations, eventFrom(this.underway, wateringRate(settings), now, irrigations)];
   }
 
   /** Días medidos por la estación que juntó el worker con la app cerrada: corrigen el balance. */
@@ -474,7 +474,7 @@ export class IrrigationEngineService {
       chart: buildChart(today, history, days, irrigations, factor),
       history,
       irrigations,
-      month: monthSummary(today, history, irrigations, settings.lawnAreaM2),
+      month: monthSummary(today, history, irrigations, wateringArea(settings)),
       care,
       overseedDaysLeft: overseedDaysLeft(state, today),
       staleWeather: weather.stale,

@@ -3,7 +3,7 @@ import { IrrigationEngineService } from '../../core/irrigation-engine.service';
 import { NotificationService } from '../../core/notification.service';
 import { BackgroundService } from '../../core/background.service';
 import { MORNING } from '../../core/alerts';
-import { DEFAULT_SETTINGS, THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, clamp } from '../../core/irrigation-core';
+import { DEFAULT_SETTINGS, THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, clamp, minutesFor } from '../../core/irrigation-core';
 import { pad2 } from '../../core/format';
 import { calibrationPoints } from '../../core/soil-sensor';
 import { DEFAULT_STAGE, type ThresholdSettings, baseThreshold } from '../../core/soil-water';
@@ -13,11 +13,13 @@ import type {
   DmcConfig,
   Exposure,
   LawnStage,
+  LawnZone,
   Settings,
   SoilInfo,
   SoilSensorConfig,
   TuyaRegion,
 } from '../../core/models';
+import { EXPOSURE_NAME, wateringRate, zoneText } from '../../core/zones';
 import { SnackbarService } from '../../ui/snackbar.service';
 
 const DEFAULT_MORNING_TIME = `${pad2(MORNING.hour)}:${pad2(MORNING.minute)}`;
@@ -43,6 +45,8 @@ export class SettingsForm {
   readonly lawnStage = signal<LawnStage>(DEFAULT_STAGE);
   /** Sol directo sobre el pasto (a la sombra consume menos). */
   readonly exposure = signal<Exposure>('sun');
+  /** Zonas del pasto con distinto sol; vacío: todo se riega por igual. */
+  readonly zones = signal<LawnZone[]>([]);
   /** Ajustes del umbral tal como están en pantalla. */
   readonly thresholdSettings = computed<ThresholdSettings>(() => ({
     thresholdMm: this.threshold(),
@@ -55,6 +59,15 @@ export class SettingsForm {
   /** Tasa del aspersor (mm/min); NaN mientras el campo está vacío. */
   readonly rate = signal(DEFAULT_SETTINGS.sprinklerRateMmMin);
   readonly area = signal<number | null>(null);
+  /** Lo que define cuánta agua lleva cada zona, tal como está en pantalla. */
+  private readonly watering = computed(() => ({ exposure: this.exposure(), zones: this.zones(), sprinklerRateMmMin: this.rate() }));
+
+  /** Los minutos de cada zona en un riego normal: "Sol 8 min · Sombra 4 min". */
+  readonly zoneMinutes = computed(() => zoneText(this.watering(), this.minutesFor(this.effectiveThreshold())));
+  /** Minutos que reponen `mm` con lo que está en pantalla (o con otra tasa). */
+  minutesFor(mm: number, sprinklerRateMmMin = this.rate()): number {
+    return minutesFor(mm, wateringRate({ ...this.watering(), sprinklerRateMmMin }));
+  }
   /** Precio del agua ($ por m³), para ver cuánto cuesta cada mes. */
   readonly waterPrice = signal<number | null>(null);
 
@@ -135,6 +148,7 @@ export class SettingsForm {
     this.soil.set(s.soil);
     this.lawnStage.set(s.lawnStage ?? DEFAULT_STAGE);
     this.exposure.set(s.exposure ?? 'sun');
+    this.zones.set(s.zones ?? []);
     this.rate.set(s.sprinklerRateMmMin);
     this.area.set(s.lawnAreaM2 ?? null);
     this.waterPrice.set(s.waterPriceM3 ?? null);
@@ -178,6 +192,8 @@ export class SettingsForm {
     const rate = this.rate();
     if (!(rate > 0)) return this.snackbar.show('La tasa del aspersor debe ser mayor que 0');
     if (!Number.isFinite(this.lat()) || !Number.isFinite(this.lon())) return this.snackbar.show('Revisa la latitud y la longitud');
+    const zones = this.zones();
+    if (zones.some((z) => !(z.areaM2 > 0))) return this.snackbar.show('Indica cuántos m² tiene cada zona del pasto');
     const area = this.area();
     const waterPrice = this.waterPrice();
     const agromet = this.agromet();
@@ -188,6 +204,7 @@ export class SettingsForm {
       soil: this.soil(),
       lawnStage: this.lawnStage() === DEFAULT_STAGE ? undefined : this.lawnStage(),
       exposure: this.exposure() === 'sun' ? undefined : this.exposure(),
+      zones: zones.length ? zones.map((z) => ({ ...z, name: z.name.trim() || EXPOSURE_NAME[z.exposure] })) : undefined,
       sprinklerRateMmMin: rate,
       lawnAreaM2: area !== null && area > 0 ? clamp(area, 1, 100_000) : undefined,
       waterPriceM3: waterPrice !== null && waterPrice > 0 ? clamp(waterPrice, 1, 100_000) : undefined,

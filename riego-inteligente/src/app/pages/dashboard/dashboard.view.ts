@@ -8,6 +8,7 @@ import { type ForecastDay, type MonthSummary, litersFor, minutesFor } from '../.
 import type { ChartDay, Evaluation, OverseedArea } from '../../core/models';
 import { humidityOf, thresholdOf } from '../../core/soil-status';
 import { type WateringTimer, elapsedOf } from '../../core/watering-timer';
+import { wateringArea, wateringRate } from '../../core/zones';
 
 /** Ventana en que se recomienda regar (nunca de noche). */
 const WINDOW = 'entre 06:30 y 08:30';
@@ -96,7 +97,7 @@ const patchesNote = (ev: Evaluation) =>
 
 function waterHeadline(ev: Evaluation, snap: Snapshot): Headline {
   const seed = ev.overseed === 'full';
-  const liters = litersFor(ev.deficitMm, snap.settings.lawnAreaM2);
+  const liters = litersFor(ev.deficitMm, wateringArea(snap.settings));
   return {
     tone: 'water',
     kicker: seed ? 'Hoy toca riego de siembra' : 'Hoy toca regar',
@@ -106,6 +107,7 @@ function waterHeadline(ev: Evaluation, snap: Snapshot): Headline {
       ? 'Corto, para mantener húmeda la semilla. Si hace calor, repite a las 13:00'
       : `${liters ? `≈ ${fmt(liters, 0)} litros` : `${fmt(ev.deficitMm)} mm`} · ${WINDOW}`,
     notes: [
+      ...(ev.zones ? [{ icon: 'partly-sunny-outline', text: ev.zones }] : []),
       ...(ev.windWarning ? [{ icon: 'wind-outline', text: `Viento de ${Math.round(ev.windMaxKmh)} km/h: riega temprano` }] : []),
       ...patchesNote(ev),
     ],
@@ -339,7 +341,7 @@ export interface ForecastDetail {
 
 export function forecastDetail(day: ForecastColumn, snap: Snapshot): ForecastDetail {
   const what = day.irrigate
-    ? `Toca regar unos ${minutesFor(day.deficitMm, snap.settings.sprinklerRateMmMin)} min (${fmt(day.deficitMm)} mm), ${WINDOW}`
+    ? `Toca regar unos ${minutesFor(day.deficitMm, wateringRate(snap.settings))} min (${fmt(day.deficitMm)} mm), ${WINDOW}`
     : day.waitForRain
       ? 'Sin riego: la lluvia del día siguiente alcanza'
       : day.rainBlock

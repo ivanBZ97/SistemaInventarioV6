@@ -9,13 +9,13 @@ import {
   dayRain,
   effectiveRain,
   etc,
-  exposureFactor,
   forecastLeft,
   kcForDate,
   measuredRain,
   nextDeficit,
   projectDeficit,
 } from './water-balance';
+import { exposureFactor, wateringRate, zoneText } from './zones';
 
 // Las fechas y el balance son parte de la API del núcleo: quien lo usa no necesita saber que viven en otro módulo.
 export { addDays, atTime, diffDays, longDateEs, toISODate, weekdayEs } from './dates';
@@ -173,7 +173,7 @@ export function evaluate(state: WaterState, weather: DailyWeather[], settings: S
     date,
     status: !needs ? 'ok' : rainBlock ? 'paused_rain' : 'irrigate',
     deficitMm: deficit,
-    minutes: minutesFor(deficit, settings.sprinklerRateMmMin),
+    minutes: minutesFor(deficit, wateringRate(settings)),
     etcYesterdayMm: yesterday ? etc(yesterday.et0Mm, yesterday.date, factor) : 0,
     kc: kcForDate(date),
     tempMaxC: today.tempMaxC,
@@ -193,6 +193,7 @@ export function evaluate(state: WaterState, weather: DailyWeather[], settings: S
     effectiveRainTodayMm: rainToday,
     etcTodayMm: etcToday,
     exposureFactor: factor,
+    zones: zoneText(settings, minutesFor(deficit, wateringRate(settings))),
     projectedDeficitMm: nextDeficit(start, etcToday, rainToday, capMm),
     windMaxKmh: today.windMaxKmh,
     windWarning: today.windMaxKmh > WIND_WARN_KMH,
@@ -295,7 +296,7 @@ export function forecastNextIrrigation(
     return {
       date: found.date,
       daysAhead: diffDays(found.date, today),
-      minutes: minutesFor(found.deficitMm, settings.sprinklerRateMmMin),
+      minutes: minutesFor(found.deficitMm, wateringRate(settings)),
       deficitMm: found.deficitMm,
       beyondForecast: false,
       delayedByRain,
@@ -314,7 +315,7 @@ export function forecastNextIrrigation(
   return {
     date,
     daysAhead: diffDays(date, today),
-    minutes: minutesFor(deficit, settings.sprinklerRateMmMin),
+    minutes: minutesFor(deficit, wateringRate(settings)),
     deficitMm: deficit,
     beyondForecast: true,
     delayedByRain,

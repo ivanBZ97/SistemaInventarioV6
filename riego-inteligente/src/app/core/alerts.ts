@@ -282,6 +282,7 @@ export function planNotifications(input: PlanInput): Plan {
         if (next && next.daysAhead > 0) n.body += ` Próximo riego estimado: ${weekdayEs(next.date)}.`;
       }
       if (ev.status === 'irrigate') n.body += morningAdvice(w);
+      if (ev.status === 'irrigate' && ev.zones) n.body += ` ⛅ ${ev.zones}.`;
       n.body += careReminder(care, date, overseedActive(state, date)) + old;
       notifications.push(n);
       morningUntil = date;

@@ -4,7 +4,7 @@
 // registrados, el balance se rehace completo cada vez que cambia algo de un día pasado: la lluvia que midió la
 // estación, la que corrigió el usuario, un riego que se olvidó anotar o uno que se borra. Funciones puras: las usan la
 // app y el worker en segundo plano.
-import type { DailyWeather, DayRecord, Exposure, FixedDeficit, IrrigationEvent, ISODate, LiveRain, Settings, WaterState } from './models';
+import type { DailyWeather, DayRecord, FixedDeficit, IrrigationEvent, ISODate, LiveRain, WaterState } from './models';
 import { addDays, atTime, diffDays } from './dates';
 
 // ───────────────────────── Consumo y lluvia útil ─────────────────────────
@@ -19,16 +19,6 @@ export function kcForDate(date: ISODate): number {
   if (month === 12 || month <= 2) return 0.85; // verano
   if (month >= 3 && month <= 5) return 0.7; // otoño
   return 0.55; // invierno (jun–ago)
-}
-
-/**
- * Consumo relativo del pasto según el sol directo que recibe (factor de microclima de WUCOLS; a la sombra el pasto
- * consume un 20–35 % menos).
- */
-export const EXPOSURE_FACTOR: Record<Exposure, number> = { sun: 1, partial: 0.8, shade: 0.65 };
-
-export function exposureFactor(settings: Pick<Settings, 'exposure'>): number {
-  return EXPOSURE_FACTOR[settings.exposure ?? 'sun'] ?? 1;
 }
 
 /** Consumo del pasto (ETc, mm): ET0 × Kc de la estación del año × factor de exposición (1 a pleno sol). */

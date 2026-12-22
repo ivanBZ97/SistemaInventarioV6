@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NOW, TODAY, day, seed } from './fixtures.mjs';
-import { open } from './harness.mjs';
+import { open, origin } from './harness.mjs';
 
 const MINUTE = 60_000;
 
@@ -159,5 +159,39 @@ test('regar desde el widget: la app retoma lo que él guardó y anota lo que ter
     [5, 6],
   );
   assert.equal(await app.stored('timer'), null);
+  await app.close();
+});
+
+test('zonas: se eligen en Ajustes, cada una con sus minutos, y el cronómetro las sigue', async () => {
+  const app = await open('/settings', { data: dryLawn(), height: 5200 });
+  await app.page.getByRole('radio', { name: 'Distinto por zonas' }).click();
+  await app.settle();
+  const zone = app.page.getByRole('group', { name: 'Zona 2' });
+  await zone.getByRole('textbox', { name: 'Zona 2' }).fill('Patio');
+  await zone.getByLabel('Tamaño').fill('8');
+  await app.settle();
+  assert.match(
+    await app.text('[data-test=zones]'),
+    /Suman 20 m² y tu pasto tiene 24: se usa la proporción\. En un riego normal: Sol \d+ min · Patio \d+ min\./,
+  );
+  await app.page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await app.settle();
+  assert.deepEqual((await app.stored('settings')).zones, [
+    { name: 'Sol', exposure: 'sun', areaM2: 12 },
+    { name: 'Patio', exposure: 'shade', areaM2: 8 },
+  ]);
+
+  await app.page.goto(`${origin}/#/dashboard`);
+  await app.settle();
+  assert.match(await app.text('.answer'), /Sol \d+ min · Patio \d+ min/);
+  await app.page
+    .getByRole('button', { name: /^Regar ahora|^Empezar/ })
+    .first()
+    .click();
+  await app.settle();
+  assert.match(await app.text('ion-modal ion-content'), /Sol \d+ min · Patio \d+ min/);
+  await app.page.getByRole('button', { name: 'Empezar', exact: true }).click();
+  await app.settle();
+  assert.match(await app.text('app-watering-bar'), /Sol \(1 de 2\)/);
   await app.close();
 });

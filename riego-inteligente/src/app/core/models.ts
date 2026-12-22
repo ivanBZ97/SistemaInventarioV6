@@ -15,6 +15,8 @@ export interface Settings {
   lawnStage?: LawnStage;
   /** Horas de sol directo sobre el pasto: a la sombra consume menos agua (sin dato: pleno sol). */
   exposure?: Exposure;
+  /** Partes del pasto con distinto sol, que se riegan a mano por separado (reemplazan a `exposure`; ver zones.ts). */
+  zones?: LawnZone[];
   /** Tasa de precipitación del aspersor en mm/min. */
   sprinklerRateMmMin: number;
   /** Superficie del pasto en m² (opcional): para expresar los riegos en litros. */
@@ -49,6 +51,13 @@ export interface Settings {
   locationSet: boolean;
   /** Cómo llamarte en las frases del widget de la pantalla de inicio ("Tic tac, Camila."). Opcional. */
   userName?: string;
+}
+
+export interface LawnZone {
+  /** "Sol", "Patio de atrás"… */
+  name: string;
+  exposure: Exposure;
+  areaM2: number;
 }
 
 export interface DmcConfig {
@@ -291,6 +300,8 @@ export interface Evaluation {
   etcTodayMm: number;
   /** Factor de exposición aplicado al consumo (1 = pleno sol; menos a la sombra). */
   exposureFactor: number;
+  /** Minutos de cada zona: "Sol 8 min · Sombra 4 min" (null: se riega todo por igual). */
+  zones?: string | null;
   /** Déficit esperado mañana: hoy + ETc de hoy − lluvia efectiva de hoy. */
   projectedDeficitMm: number;
   windMaxKmh: number;

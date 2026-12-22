@@ -4,7 +4,8 @@
 import { HOUR_MS, MINUTE_MS, toISODate } from './dates';
 import { clock, decimal, pad2 } from './format';
 import { type IrrigationInput, eventFrom } from './irrigation-log';
-import type { IrrigationEvent } from './models';
+import type { IrrigationEvent, Settings } from './models';
+import { type ZoneShare, zoneShares } from './zones';
 
 export interface WateringTimer {
   /** Instante en que se empezó (ms). */
@@ -14,6 +15,8 @@ export interface WateringTimer {
   mm?: number;
   /** Partes en que se divide el pasto: avisa cuándo pasar a la siguiente (1: sin partes). */
   parts: number;
+  /** Las zonas del pasto y la parte del tiempo de cada una (sin dato: partes iguales). */
+  zones?: ZoneShare[];
   /** Tiempo regado hasta la última pausa (ms). */
   elapsedMs: number;
   /** Desde cuándo corre (ms); null en pausa. */
@@ -34,12 +37,30 @@ export interface TimerAlert {
 }
 
 /** Lo que se elige al empezar. */
-export type WateringPlan = Pick<WateringTimer, 'targetMin' | 'mm' | 'parts'>;
+export type WateringPlan = Pick<WateringTimer, 'targetMin' | 'mm' | 'parts' | 'zones'>;
 
-/** Al regar a mano, el pasto se divide en esta cantidad de partes iguales. */
+/** Al regar a mano sin zonas, el pasto se divide en esta cantidad de partes iguales. */
 export const HAND_PARTS = 4;
 /** Tope de partes: cuántos avisos se reservan (WidgetTimer.java usa el mismo). */
 export const MAX_PARTS = 8;
+
+/** En qué partes se riega: las zonas del pasto o, a mano, cuatro iguales (si se pidió). */
+export function partsOf(
+  settings: Pick<Settings, 'exposure' | 'waterByParts' | 'zones'>,
+  byParts = !!settings.waterByParts,
+): Pick<WateringPlan, 'parts' | 'zones'> {
+  const zones = zoneShares(settings);
+  return zones.length ? { parts: zones.length, zones } : { parts: byParts ? HAND_PARTS : 1 };
+}
+
+/** Parte del tiempo que toma cada una. */
+const sharesOf = (plan: WateringPlan) => plan.zones?.map((z) => z.share) ?? Array.from({ length: plan.parts }, () => 1 / plan.parts);
+
+/** En qué parte del tiempo (0–1) termina cada una. */
+function boundaries(plan: WateringPlan): number[] {
+  let sum = 0;
+  return sharesOf(plan).map((share) => (sum += share));
+}
 
 /** Con menos que esto no se anota nada: fue un toque por error. */
 const MIN_LOGGED_MS = 30_000;
@@ -104,12 +125,21 @@ export function wateringUnderway(t: WateringTimer, now: number): IrrigationInput
 
 /** Todos los avisos de un riego: cuándo cambiar de parte (desde la segunda) y cuándo cerrar la llave. */
 function alertsOf(plan: WateringPlan): TimerAlert[] {
-  const changes = Array.from({ length: plan.parts - 1 }, (_, i) => ({
-    part: i + 2,
-    afterMs: ((i + 1) * targetMs(plan)) / plan.parts,
-    title: `🔄 Cambia de parte: ${i + 2} de ${plan.parts}`,
-    body: `Riega ahora la siguiente zona del pasto (${partLength(plan.targetMin, plan.parts)} cada una).`,
-  }));
+  const shares = sharesOf(plan);
+  const changes = boundaries(plan)
+    .slice(0, -1)
+    .map((end, i) => {
+      const zone = plan.zones?.[i + 1];
+      const length = durationText(plan.targetMin * shares[i + 1]);
+      return {
+        part: i + 2,
+        afterMs: end * targetMs(plan),
+        title: zone ? `🔄 Ahora riega: ${zone.name}` : `🔄 Cambia de parte: ${i + 2} de ${plan.parts}`,
+        body: zone
+          ? `${length} en esta zona (${i + 2} de ${plan.parts}).`
+          : `Riega ahora la siguiente zona del pasto (${length} cada una).`,
+      };
+    });
   const minutes = `${plan.targetMin} min${plan.mm !== undefined ? ` (${decimal(plan.mm)} mm)` : ''}`;
   return [
     ...changes,
@@ -162,19 +192,21 @@ export function timerView(t: WateringTimer, now: number): TimerView {
   const elapsed = elapsedOf(t, now);
   const seconds = Math.ceil((targetMs(t) - elapsed) / 1000);
   const end = endsAt(t);
-  const part = Math.min(t.parts, Math.floor((elapsed / targetMs(t)) * t.parts) + 1);
+  // Con un margen de un milisegundo: las fracciones no suman exacto.
+  const next = boundaries(t).findIndex((share) => elapsed < share * targetMs(t) - 1);
+  const part = next < 0 ? t.parts : next + 1;
   return {
     left: `${pad2(Math.floor(seconds / 60))}:${pad2(seconds % 60)}`,
     pct: (elapsed / targetMs(t)) * 100,
     paused: end === null,
     detail: end === null ? `En pausa · van ${Math.floor(elapsed / MINUTE_MS)} min` : `Termina a las ${clock(end)}`,
-    part: t.parts > 1 ? `Parte ${part} de ${t.parts}` : null,
+    part: t.zones ? `${t.zones[part - 1].name} (${part} de ${t.parts})` : t.parts > 1 ? `Parte ${part} de ${t.parts}` : null,
   };
 }
 
-/** "2 min 45 s": cuánto dura cada parte. */
-export function partLength(targetMin: number, parts: number): string {
-  const seconds = Math.round((targetMin * 60) / parts);
+/** "2 min 45 s" */
+export function durationText(minutes: number): string {
+  const seconds = Math.round(minutes * 60);
   const min = Math.floor(seconds / 60);
   const rest = seconds % 60;
   return [min ? `${min} min` : '', rest ? `${rest} s` : ''].filter(Boolean).join(' ');
