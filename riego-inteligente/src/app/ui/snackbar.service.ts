@@ -8,6 +8,12 @@ export interface SnackbarOptions {
   action?: { text: string; run: () => void };
 }
 
+/** La barra al pie de la pantalla que se está viendo ("Regar ahora", "Guardar cambios"): el mensaje sale encima. */
+function bottomBar(): HTMLElement | undefined {
+  const bars = Array.from(document.querySelectorAll<HTMLElement>('ion-footer, .save-bar'));
+  return bars.find((el) => el.getClientRects().length > 0);
+}
+
 /** Avisos breves al pie de la pantalla (snackbar de Material 3). */
 @Injectable({ providedIn: 'root' })
 export class SnackbarService {
@@ -23,6 +29,7 @@ export class SnackbarService {
       message,
       duration: duration ?? Math.max(2500, message.length * 60),
       position: 'bottom',
+      positionAnchor: bottomBar(),
       cssClass: 'md-snackbar',
       buttons: action ? [{ text: action.text, handler: action.run }] : undefined,
     });

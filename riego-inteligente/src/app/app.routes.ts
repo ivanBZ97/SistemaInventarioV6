@@ -7,6 +7,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/dashboard/dashboard.page').then((m) => m.DashboardPage),
   },
   {
+    path: 'riegos',
+    loadComponent: () => import('./pages/irrigations/irrigations.page').then((m) => m.IrrigationsPage),
+  },
+  {
     path: 'sensor',
     loadComponent: () => import('./pages/sensor/sensor-history.page').then((m) => m.SensorHistoryPage),
   },

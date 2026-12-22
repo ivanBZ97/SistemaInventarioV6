@@ -28,16 +28,6 @@ test('lluvia efectiva: 80 % solo si > 2 mm', () => {
   assert.equal(c.effectiveRain(10), 8);
 });
 
-test('balance diario acumula ETc − lluvia efectiva y nunca baja de 0', () => {
-  const w = [wx('2026-01-10'), wx('2026-01-11', { precipitationMm: 30 }), wx('2026-01-12')];
-  const r = c.rollForward(state(), w, '2026-01-12');
-  // día 10: 4*0.85 = 3.4 ; día 11: 3.4 − 24 → max(0, ...) = 0
-  assert.equal(r.state.deficitMm, 0);
-  assert.equal(r.days.length, 2);
-  const r2 = c.rollForward(state(), [wx('2026-01-10'), wx('2026-01-11')], '2026-01-12');
-  assert.ok(Math.abs(r2.state.deficitMm - 6.8) < 1e-9);
-});
-
 test('evaluación: riega con déficit ≥ umbral y calcula minutos', () => {
   const w = ['10', '11', '12', '13'].map((d) => wx(`2026-01-${d}`));
   const ev = c.evaluate(state({ deficitMm: 0 }), w, S, '2026-01-13');
@@ -70,62 +60,16 @@ test('proyección de mañana descuenta la lluvia prevista de hoy', () => {
 
 test('humedad útil: 0 mm → 100 %, 12 mm → 20 %', () => {
   assert.equal(c.humidityPct(0), 100);
-  assert.equal(c.humidityPct(12), 20);
+  assert.equal(Math.round(c.humidityPct(12)), 20);
   assert.equal(c.humidityPct(40), 0); // nunca bajo cero
+  assert.equal(c.humidityPct(9, 22.5), 60); // con el suelo elegido, sobre el agua que guarda
 });
 
-test('notificación matutina usa los textos pedidos', () => {
-  const w = ['10', '11', '12', '13'].map((d) => wx(`2026-01-${d}`));
-  const ev = c.evaluate(state(), w, S, '2026-01-13');
-  const n = c.morningNotification(ev, c.atTime('2026-01-13', c.MORNING));
-  assert.equal(n.title, '💧 Hoy toca regar el pasto (17 min)');
-  assert.equal(n.body, 'Déficit acumulado: 10.2 mm | ETc ayer: 3.4 mm | Temp máx hoy: 28°C.');
-  assert.equal(n.actions, true);
-});
-
-test('nunca se programa riego fuera de 06:30–08:30', () => {
-  const late = c.clampToIrrigationWindow(new Date(2026, 0, 13, 22, 0));
-  assert.equal(late.getHours(), 8);
-  assert.equal(late.getMinutes(), 30);
-  const early = c.clampToIrrigationWindow(new Date(2026, 0, 13, 3, 0));
-  assert.equal(early.getHours(), 6);
-  assert.equal(early.getMinutes(), 30);
-});
-
-test('planificación: antes de las 06:30 → hoy; después de la ventana → mañana', () => {
-  const w = ['10', '11', '12', '13', '14'].map((d) => wx(`2026-01-${d}`));
-  const st = state({ asOf: '2026-01-13' });
-  const p1 = c.planNotifications({ state: st, weather: w, settings: S, now: new Date(2026, 0, 13, 5, 0) });
-  assert.equal(p1.morningFor, '2026-01-13');
-  const p2 = c.planNotifications({ state: st, weather: w, settings: S, now: new Date(2026, 0, 13, 15, 0) });
-  assert.equal(p2.morningFor, '2026-01-14');
-  assert.equal(p2.notifications[0].at.getHours(), 6);
-  // catch-up dentro de la ventana si hoy no se programó
-  const p3 = c.planNotifications({ state: st, weather: w, settings: S, now: new Date(2026, 0, 13, 7, 0) });
-  assert.equal(p3.morningFor, '2026-01-13');
-  // posponer silencia el día
-  const p4 = c.planNotifications({
-    state: { ...st, snoozedDate: '2026-01-13' },
-    weather: w,
-    settings: S,
-    now: new Date(2026, 0, 13, 5, 0),
-  });
-  assert.equal(p4.notifications.filter((n) => n.id === c.NOTIF_ID_MORNING).length, 0);
-});
-
-test('modo resiembra: 10 días y alerta 13:00 solo si tmax ≥ 20 °C', () => {
-  let st = c.startOverseed(state({ asOf: '2026-01-13' }), '2026-01-13');
+test('modo resiembra: dura 10 días', () => {
+  const st = c.startOverseed(state({ asOf: '2026-01-13' }), '2026-01-13');
   assert.equal(st.overseedUntil, '2026-01-22');
   assert.equal(c.overseedDaysLeft(st, '2026-01-13'), 10);
   assert.equal(c.overseedDaysLeft(st, '2026-01-23'), 0);
-  const now = new Date(2026, 0, 13, 9, 0);
-  const hot = [wx('2026-01-12'), wx('2026-01-13', { tempMaxC: 21 }), wx('2026-01-14')];
-  const p = c.planNotifications({ state: st, weather: hot, settings: S, now });
-  const n = p.notifications.find((x) => x.id === c.NOTIF_ID_OVERSEED);
-  assert.ok(n);
-  assert.equal(n.at.getHours(), 13);
-  const cold = [wx('2026-01-12'), wx('2026-01-13', { tempMaxC: 15 }), wx('2026-01-14')];
-  assert.ok(!c.planNotifications({ state: st, weather: cold, settings: S, now }).notifications.some((x) => x.id === c.NOTIF_ID_OVERSEED));
 });
 
 test('distanceKm: Santiago ↔ Valparaíso ≈ 100 km; mismo punto = 0', () => {
@@ -136,13 +80,20 @@ test('distanceKm: Santiago ↔ Valparaíso ≈ 100 km; mismo punto = 0', () => {
 
 import * as lm from '../src/app/core/lawn-mood.ts';
 
-test('pasto mascota: ánimo según humedad y decisión', () => {
-  assert.equal(lm.lawnMood(100, 'ok'), 'happy');
-  assert.equal(lm.lawnMood(70, 'ok'), 'content');
-  assert.equal(lm.lawnMood(50, 'ok'), 'thirsty');
-  assert.equal(lm.lawnMood(46, 'irrigate'), 'thirsty');
-  assert.equal(lm.lawnMood(46, 'paused_rain'), 'thirsty');
-  assert.equal(lm.lawnMood(20, 'irrigate'), 'wilted');
+test('pasto mascota: ánimo según lo cerca que esté de su umbral y la decisión', () => {
+  // Con el umbral normal de 8 mm (humedades de 100, 70, 50, 46 y 20 %).
+  assert.equal(lm.lawnMood(0, 8, 'ok'), 'happy');
+  assert.equal(lm.lawnMood(4.5, 8, 'ok'), 'content');
+  assert.equal(lm.lawnMood(7.5, 8, 'ok'), 'thirsty');
+  assert.equal(lm.lawnMood(8.1, 8, 'irrigate'), 'thirsty');
+  assert.equal(lm.lawnMood(8.1, 8, 'paused_rain'), 'thirsty');
+  assert.equal(lm.lawnMood(12, 8, 'irrigate'), 'wilted');
+  // El mismo déficit en un suelo que guarda poco es más grave.
+  assert.equal(lm.lawnMood(4.5, 3.2, 'irrigate'), 'wilted');
+  assert.deepEqual(
+    [5, 8, 10].map((mm) => lm.drynessLevel(mm, 8)),
+    ['good', 'warn', 'bad'],
+  );
 });
 
 test('pasto mascota: escena del clima y frases', () => {
@@ -181,56 +132,21 @@ test('próximo riego: hoy si ya toca; extrapola fuera del pronóstico', () => {
   assert.equal(c.forecastNextIrrigation(state({ asOf: '2026-01-13', deficitMm: 9 }), w, S, '2026-01-13').daysAhead, 0);
   const far = c.forecastNextIrrigation(state({ asOf: '2026-01-13', deficitMm: 0 }), w, S, '2026-01-13');
   assert.equal(far.beyondForecast, true);
-  assert.equal(far.date, '2026-01-15'); // 0 → 3,4 → 6,8 → 10,2 el 15
+  assert.equal(far.date, '2026-01-16'); // 0 → 3,4 → 6,8 → 10,2 al empezar el 16
+  assert.equal(far.daysAhead, 3);
+  assert.equal(far.minutes, 17);
   assert.equal(c.weekdayEs('2026-10-22'), 'jueves');
   assert.equal(c.longDateEs('2026-10-22'), 'jueves 22 de octubre');
 });
 
-test('aviso "no regar" incluye el próximo riego estimado', () => {
-  const w = ['13', '14', '15', '16'].map((d) => wx(`2026-01-${d}`));
-  const p = c.planNotifications({
-    state: state({ asOf: '2026-01-13', deficitMm: 1 }),
-    weather: w,
-    settings: S,
-    now: new Date(2026, 0, 13, 5, 0),
-  });
-  assert.match(p.notifications[0].body, /Próximo riego estimado: (jueves|viernes)\./);
+test('el pasto no pide riego si la recomendación es no regar', () => {
+  const ok = lm.lawnMessages('thirsty', 'sun', { minutes: 13, rainForecastMm: 0, windMaxKmh: 0, status: 'ok' });
+  assert.ok(!ok.some((m) => m.includes('13 min')));
+  const irrigate = lm.lawnMessages('thirsty', 'sun', { minutes: 13, rainForecastMm: 0, windMaxKmh: 0, status: 'irrigate' });
+  assert.ok(irrigate[0].includes('13 min'));
 });
 
-test('hora del aviso configurable, siempre dentro de 06:30–08:30', () => {
-  assert.deepEqual(c.morningTimeOf({}), { hour: 6, minute: 30 });
-  assert.deepEqual(c.morningTimeOf({ morningTime: '07:15' }), { hour: 7, minute: 15 });
-  assert.deepEqual(c.morningTimeOf({ morningTime: '05:00' }), { hour: 6, minute: 30 }); // nunca antes
-  assert.deepEqual(c.morningTimeOf({ morningTime: '21:00' }), { hour: 8, minute: 30 }); // nunca de noche
-  assert.deepEqual(c.morningTimeOf({ morningTime: 'basura' }), { hour: 6, minute: 30 });
-  const w = ['10', '11', '12', '13', '14'].map((d) => wx(`2026-01-${d}`));
-  const st = state({ asOf: '2026-01-13' });
-  const s = { ...S, morningTime: '07:45' };
-  const before = c.planNotifications({ state: st, weather: w, settings: s, now: new Date(2026, 0, 13, 7, 0) });
-  assert.equal(before.morningFor, '2026-01-13');
-  assert.deepEqual([before.notifications[0].at.getHours(), before.notifications[0].at.getMinutes()], [7, 45]);
-  const after = c.planNotifications({
-    state: { ...st, lastMorningScheduledFor: '2026-01-13' },
-    weather: w,
-    settings: s,
-    now: new Date(2026, 0, 13, 9, 0),
-  });
-  assert.equal(after.morningFor, '2026-01-14');
-  assert.deepEqual([after.notifications[0].at.getHours(), after.notifications[0].at.getMinutes()], [7, 45]);
-});
-
-test('corregir lluvia de un día pasado recalcula el déficit', () => {
-  const history = [{ date: '2026-10-24', etcMm: 3, effectiveRainMm: 2.2 }];
-  // ese día ya se contó (asOf = 25): el modelo dio 2,2 mm útiles, la estación midió 0
-  const r = c.correctPastRain(state({ asOf: '2026-10-25', deficitMm: 4.6 }), history, '2026-10-24', 0);
-  assert.ok(Math.abs(r.state.deficitMm - 6.8) < 1e-9);
-  assert.equal(r.history[0].effectiveRainMm, 0);
-  // si llovió más de lo que dijo el modelo, el déficit baja (sin pasar de 0)
-  const more = c.correctPastRain(state({ asOf: '2026-10-25', deficitMm: 1 }), history, '2026-10-24', 10);
-  assert.equal(more.state.deficitMm, 0);
-  // un día aún no contabilizado no toca el déficit (se aplicará al avanzar el balance)
-  const later = c.correctPastRain(state({ asOf: '2026-10-24', deficitMm: 4 }), [], '2026-10-24', 0, 5);
-  assert.equal(later.state.deficitMm, 4);
+test('lluvia corregida por el usuario: reemplaza a la de los días pasados, no a la de hoy', () => {
   const days = c.applyRainOverrides(
     [wx('2026-10-24', { precipitationMm: 3 }), wx('2026-10-25', { precipitationMm: 3 })],
     { '2026-10-24': 0, '2026-10-25': 0 },
@@ -239,39 +155,10 @@ test('corregir lluvia de un día pasado recalcula el déficit', () => {
   assert.deepEqual(
     days.map((d) => d.precipitationMm),
     [0, 3],
-  ); // hoy no se pisa
+  );
 });
 
-test('lluvia medida reconcilia días ya contados con la del modelo', () => {
-  const history = [
-    { date: '2026-10-23', etcMm: 3, effectiveRainMm: 4 }, // modelo: 5 mm → 4 útiles; estación: 1,2 → 0
-    { date: '2026-10-24', etcMm: 3, effectiveRainMm: 2.2 }, // modelo: 2,75 → 2,2; estación: 0
-  ];
-  const st = state({ asOf: '2026-10-25', deficitMm: 4.6 });
-  const r = c.reconcileObservedRain(st, history, { '2026-10-23': 1.2, '2026-10-24': 0 }, {});
-  assert.equal(r.changed, true);
-  assert.ok(Math.abs(r.state.deficitMm - (4.6 + 4 + 2.2)) < 1e-9);
-  // idempotente: una segunda pasada no cambia nada
-  const again = c.reconcileObservedRain(r.state, r.history, { '2026-10-23': 1.2, '2026-10-24': 0 }, {});
-  assert.equal(again.changed, false);
-  // la corrección manual del usuario manda
-  const manual = c.reconcileObservedRain(st, history, { '2026-10-24': 0 }, { '2026-10-24': 5 });
-  assert.equal(manual.changed, false);
-});
-
-test('tras un riego o ajuste manual, la lluvia de días anteriores ya no cambia el déficit', () => {
-  const history = [{ date: '2026-10-23', etcMm: 3, effectiveRainMm: 4 }];
-  const st = state({ asOf: '2026-10-25', deficitMm: 1, resetDate: '2026-10-24' }); // regó el 24
-  const r = c.reconcileObservedRain(st, history, { '2026-10-23': 0 }, {});
-  assert.equal(r.state.deficitMm, 1); // no se toca el déficit
-  assert.equal(r.history[0].effectiveRainMm, 0); // pero el gráfico sí se corrige
-  const m = c.correctPastRain(st, history, '2026-10-23', 0);
-  assert.equal(m.state.deficitMm, 1);
-});
-
-test('el pasto no pide riego si la recomendación es no regar', () => {
-  const ok = lm.lawnMessages('thirsty', 'sun', { minutes: 13, rainForecastMm: 0, windMaxKmh: 0, status: 'ok' });
-  assert.ok(!ok.some((m) => m.includes('13 min')));
-  const irrigate = lm.lawnMessages('thirsty', 'sun', { minutes: 13, rainForecastMm: 0, windMaxKmh: 0, status: 'irrigate' });
-  assert.ok(irrigate[0].includes('13 min'));
+test('sin consumo (o con el suelo lleno todo el invierno) no se inventa una fecha de riego', () => {
+  const w = [wx('2026-07-13', { et0Mm: 0 })];
+  assert.equal(c.forecastNextIrrigation(state({ asOf: '2026-07-13' }), w, S, '2026-07-13'), null);
 });

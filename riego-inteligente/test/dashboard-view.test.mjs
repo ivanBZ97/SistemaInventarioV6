@@ -177,19 +177,22 @@ test('lluvia en tu sector: con datos viejos explica qué pasó en la última con
   assert.equal(v.liveRainView(snapshot({ liveRain }), NOW), null); // sin estación configurada
 });
 
-test('registrar riego: opciones sin repetir lo recomendado y vista previa del agua', () => {
-  assert.deepEqual(
-    v.irrigationOptions(10).map((o) => o.label),
-    ['Lo recomendado (10 min)', '5 min', '15 min', '20 min'],
-  );
-  assert.deepEqual(
-    v.irrigationOptions(null).map((o) => o.min),
-    [5, 10, 15, 20],
-  );
-  const full = v.irrigationPreview(snapshot(), 9, true);
-  assert.equal(full.water, '≈ 8,4 mm de agua · 202 L');
-  assert.match(full.left, /^Repone todo el déficit/);
-  assert.equal(v.irrigationPreview(snapshot(), 5, false).left, 'El déficit queda en 3,8 mm.');
+test('humedad útil: sobre 15 mm o, si se eligió el suelo, sobre el agua que guarda', () => {
+  const pct = (mm, settings = {}) => Math.round(v.humidityOf(snapshot({ settings: { ...snapshot().settings, ...settings } }), mm));
+  assert.equal(pct(8.4), 44);
+  assert.equal(pct(15), 0);
+  const loam = { thresholdAuto: true }; // franco, raíces de 15 cm: 22,5 mm
+  assert.equal(pct(9, loam), 60);
+  assert.equal(pct(15, loam), 33);
+  const sand = { thresholdAuto: true, soil: { texture: 'sand', awcPct: 8, source: 'manual' } }; // 12 mm
+  assert.equal(pct(9, sand), 25);
+  assert.equal(v.humidityOf(null, 3), 80);
+});
+
+test('ajustar a mano: el control llega hasta el suelo sin agua útil', () => {
+  assert.equal(v.adjustMax(snapshot()), 15); // 0 % de humedad útil
+  assert.equal(v.adjustMax(snapshot({ settings: { ...snapshot().settings, thresholdAuto: true } })), 22.5);
+  assert.equal(v.adjustMax(snapshot({ evaluation: evaluation({ deficitMm: 18.2 }) })), 18.5); // siempre cabe el actual
 });
 
 test('próximo riego y franja de días', () => {

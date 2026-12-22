@@ -18,11 +18,12 @@ const st = (o = {}) => ({ deficitMm: 2, asOf: TODAY, source: 'model', ...o });
 const at = (hour) => new Date(`${TODAY}T${String(hour).padStart(2, '0')}:00:00`);
 
 /** Lo que recibe el widget, calculado con el motor real (como en la app y el worker). */
-function data(state, weather, { hour = 8, settings = S } = {}) {
+function data(state, weather, { hour = 8, settings = S, irrigations = [] } = {}) {
   return w.widgetData({
     evaluation: c.evaluate(state, weather, settings, TODAY),
     next: c.forecastNextIrrigation(state, weather, settings, TODAY),
     state,
+    irrigations,
     settings,
     today: TODAY,
     now: at(hour),
@@ -81,7 +82,7 @@ test('todo bien: azul, los días que faltan y "Hasta el sábado"; un día antes,
 });
 
 test('recién regado, el pasto agradece', () => {
-  const today = data(st({ deficitMm: 0, source: 'manual', resetDate: TODAY }), days(7)).frames[0];
+  const today = data(st({ deficitMm: 0 }), days(7), { irrigations: [{ date: TODAY }] }).frames[0];
   assert.equal(today.tone, 'ok');
   assert.ok(['¡Qué rico, Camila!', '¡Gracias por el agua, Camila!'].includes(today.phrase), today.phrase);
 });

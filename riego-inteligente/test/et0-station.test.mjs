@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fao from '../src/app/core/fao56.ts';
 import * as dmc from '../src/app/core/dmc.ts';
-import * as core from '../src/app/core/irrigation-core.ts';
 
 process.env.TZ = 'America/Santiago';
 
@@ -113,17 +112,6 @@ test('días pasados usan la ET0 medida; hoy y el futuro, la del modelo corregida
     out.map((d) => d.et0Mm),
     [3.2, 3.4, 4.25],
   );
-});
-
-test('ET0 medida corrige el consumo de días ya contados (idempotente; no antes de un riego)', () => {
-  const st = { deficitMm: 5, asOf: '2026-10-25', source: 'model' };
-  const history = [{ date: '2026-10-24', etcMm: 3.0, effectiveRainMm: 0 }]; // modelo 3,75 × 0,8
-  const r = core.reconcileObservedEt0(st, history, { '2026-10-24': 3.2 }); // estación 3,2 × 0,8 = 2,56
-  assert.ok(Math.abs(r.state.deficitMm - (5 - 0.44)) < 1e-9);
-  assert.ok(Math.abs(r.history[0].etcMm - 2.56) < 1e-9);
-  assert.equal(core.reconcileObservedEt0(r.state, r.history, { '2026-10-24': 3.2 }).changed, false);
-  const afterIrrigation = core.reconcileObservedEt0({ ...st, resetDate: '2026-10-25' }, history, { '2026-10-24': 3.2 });
-  assert.equal(afterIrrigation.state.deficitMm, 5);
 });
 
 test('el almacén guarda los bloques meteorológicos y reduce la lluvia a bloques de 10 min', async () => {

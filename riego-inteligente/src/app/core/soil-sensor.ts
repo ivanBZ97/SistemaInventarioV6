@@ -2,7 +2,8 @@
 // cuándo una lectura reemplaza al cálculo teórico. Funciones puras, independientes del fabricante del sensor: las
 // usan la app y el worker en segundo plano.
 import { clamp } from './irrigation-core';
-import type { ISODate, SoilSensorConfig, WaterState } from './models';
+import type { ISODate, LiveRain, SoilSensorConfig, WaterState } from './models';
+import { fixDeficit } from './water-balance';
 
 /**
  * Lectura del sensor (% de humedad del suelo) → déficit (mm) con la calibración de tu jardín: el % con el suelo
@@ -45,7 +46,8 @@ export interface SensorReport {
 /**
  * Balance con la lectura del sensor aplicada. La lectura reemplaza al déficit teórico solo si el sensor está
  * activado y calibrado, la lectura es reciente (< 6 h) y es posterior al último riego o ajuste manual (si no,
- * describiría el suelo de antes de regar). En cualquier otro caso devuelve el mismo estado.
+ * describiría el suelo de antes de regar). En cualquier otro caso devuelve el mismo estado. `live` es la lluvia de hoy
+ * medida por la estación: la caída antes de la lectura ya está en ella.
  */
 export function applySensorReading(
   state: WaterState,
@@ -54,9 +56,10 @@ export function applySensorReading(
   thresholdMm: number,
   today: ISODate,
   now: number,
+  live?: LiveRain | null,
 ): WaterState {
   if (!cfg?.enabled || cfg.tempOnly || !report) return state;
   const deficit = deficitFromSensor(report.soilPct, cfg, thresholdMm);
   if (deficit === null || now - report.at > SENSOR_MAX_AGE_MS || report.at <= (state.resetAt ?? 0)) return state;
-  return { ...state, deficitMm: deficit, asOf: today, source: 'sensor', resetDate: today, resetAt: report.at };
+  return fixDeficit(state, { date: today, at: report.at, mm: deficit, source: 'sensor' }, live);
 }

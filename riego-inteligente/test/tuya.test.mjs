@@ -159,7 +159,10 @@ test('la lectura del sensor reemplaza al balance solo si está activado, es reci
   const cfg = { region: 'us', accessId: 'a', accessSecret: 'b', deviceId: 'c', wetPct: 100, dryPct: 60, enabled: true };
   const state = { deficitMm: 2, asOf: '2026-11-08', source: 'model', resetAt: now - 5 * H };
   const used = soil.applySensorReading(state, cfg, { soilPct: 80, at: now - H }, 8, '2026-11-09', now);
-  assert.deepEqual(used, { deficitMm: 4, asOf: '2026-11-09', source: 'sensor', resetDate: '2026-11-09', resetAt: now - H });
+  assert.deepEqual(used, {
+    ...{ deficitMm: 4, asOf: '2026-11-08', source: 'sensor', resetDate: '2026-11-09', resetAt: now - H },
+    fixed: { date: '2026-11-09', at: now - H, mm: 4 },
+  });
   // Sin activar, sin lectura, lectura vieja o anterior al último riego: el balance no cambia.
   assert.equal(soil.applySensorReading(state, { ...cfg, enabled: false }, { soilPct: 80, at: now - H }, 8, '2026-11-09', now), state);
   assert.equal(soil.applySensorReading(state, cfg, null, 8, '2026-11-09', now), state);

@@ -1,0 +1,97 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { IrrigationEngineService } from '../../core/irrigation-engine.service';
+import { NotificationService } from '../../core/notification.service';
+import { STORAGE } from '../../core/storage-keys';
+import { StorageService } from '../../core/storage.service';
+import {
+  type WateringPlan,
+  type WateringTimer,
+  endsAt,
+  isDone,
+  pauseTimer,
+  resumeTimer,
+  startTimer,
+  wateredSoFar,
+  wateringAlerts,
+  wateringUnderway,
+} from '../../core/watering-timer';
+import { BalanceChangesService } from '../balance-changes.service';
+
+const END_MARGIN_MS = 200;
+
+/**
+ * Riego en curso con el cronómetro. Queda guardado en el teléfono: si Android cierra la app, los avisos llegan igual
+ * (los programa el sistema) y el riego se anota al volver a abrirla.
+ */
+@Injectable({ providedIn: 'root' })
+export class WateringService {
+  private storage = inject(StorageService);
+  private engine = inject(IrrigationEngineService);
+  private notifications = inject(NotificationService);
+  private changes = inject(BalanceChangesService);
+
+  /** Null si no se está regando. */
+  readonly timer = signal<WateringTimer | null>(null);
+  private atEnd: ReturnType<typeof setTimeout> | undefined;
+
+  /** Al abrir la app: retoma el riego en curso o, si ya terminó, lo anota. */
+  async restore(): Promise<void> {
+    const saved = await this.storage.get<WateringTimer | null>(STORAGE.timer, null);
+    if (!saved || this.timer()) return;
+    this.use(saved);
+    await this.check();
+  }
+
+  /**
+   * Al volver a la app: con la pantalla apagada Android detiene los temporizadores de la página, así que se mira la hora
+   * para anotar el riego que ya terminó o volver a calcular cuánto falta.
+   */
+  async check(): Promise<void> {
+    const timer = this.timer();
+    if (!timer) return;
+    if (isDone(timer, Date.now())) await this.finish();
+    else this.use(timer);
+  }
+
+  start(plan: WateringPlan): Promise<void> {
+    return this.change(startTimer(Date.now(), plan));
+  }
+
+  /** Pausa o sigue. */
+  async toggle(): Promise<void> {
+    const timer = this.timer();
+    if (timer) await this.change(timer.runningSince === null ? resumeTimer(timer, Date.now()) : pauseTimer(timer, Date.now()));
+  }
+
+  /** Termina: anota lo que se regó (los minutos completos o los que van) y se puede deshacer. */
+  async finish(): Promise<void> {
+    const timer = this.timer();
+    if (!timer) return;
+    const now = Date.now();
+    this.use(null);
+    // Al completarse, el aviso "cierra la llave" sale justo ahora: no se toca.
+    if (!isDone(timer, now)) await this.notifications.setWateringAlerts([]);
+    const watered = wateredSoFar(timer, now);
+    if (watered) await this.changes.log(watered);
+    else await this.changes.done('Riego cancelado: no se anotó nada.');
+    // Se borra al final: si Android cierra la app antes de anotarlo, se anota al volver a abrirla.
+    if (!this.timer()) await this.storage.set(STORAGE.timer, null);
+  }
+
+  private async change(timer: WateringTimer): Promise<void> {
+    this.use(timer);
+    await this.storage.set(STORAGE.timer, timer);
+    await this.notifications.setWateringAlerts(wateringAlerts(timer, Date.now()));
+    await this.changes.sync();
+  }
+
+  private use(timer: WateringTimer | null): void {
+    const now = Date.now();
+    this.timer.set(timer);
+    this.engine.setUnderway(timer && wateringUnderway(timer, now));
+    clearTimeout(this.atEnd);
+    const end = timer && endsAt(timer);
+    // Un margen después del final: así no se cancela por un milisegundo el aviso que está por salir.
+    if (end) this.atEnd = setTimeout(() => void this.finish(), Math.max(0, end - now) + END_MARGIN_MS);
+  }
+}

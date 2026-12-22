@@ -3,6 +3,7 @@ package cl.riego.inteligente.widget;
 import android.content.Context;
 import android.content.SharedPreferences;
 import cl.riego.inteligente.R;
+import cl.riego.inteligente.RiegoApplication;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -18,8 +19,6 @@ final class WidgetFrames {
 
     /** Donde la app deja su versión (plugin RiegoWidget). */
     static final String APP_PREFS = "riego_widget";
-    /** Almacén del worker (CapacitorKV): se llama como la etiqueta del BackgroundRunner en capacitor.config.ts. */
-    static final String RUNNER_PREFS = "cl.riego.inteligente.check";
     /** Clave en ambos almacenes (RUNNER_KV.widget en runner-protocol.ts). */
     static final String KEY = "widget";
     /** Versión del formato (WIDGET_DATA_VERSION en widget.ts): otras se ignoran. */
@@ -68,7 +67,7 @@ final class WidgetFrames {
 
     /** El cuadro de hoy; si los datos son de días atrás, el de reserva (el pasto dormido pide abrir la app). */
     static Frame forToday(Context context) {
-        JSONObject data = newest(read(context, APP_PREFS), read(context, RUNNER_PREFS));
+        JSONObject data = newest(read(context, APP_PREFS), read(context, RiegoApplication.RUNNER_PREFS));
         if (data == null) return firstRun(context);
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         JSONArray frames = data.optJSONArray("frames");

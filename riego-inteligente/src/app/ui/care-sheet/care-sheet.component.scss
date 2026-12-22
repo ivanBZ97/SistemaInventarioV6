@@ -1,0 +1,40 @@
+h3 {
+  margin: 24px 0 12px;
+  color: var(--md-primary);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sheet p.hint {
+  margin: 8px 0 0;
+}
+.remind,
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.remind {
+  margin-top: 16px;
+}
+.entry {
+  min-height: 48px;
+  button {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--md-on-surface-variant);
+    font-size: 20px;
+    cursor: pointer;
+  }
+}
+.bottom {
+  height: 32px;
+}

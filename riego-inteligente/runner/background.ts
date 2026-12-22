@@ -1,29 +1,28 @@
 // Worker en segundo plano (@capacitor/background-runner). Corre en un motor JS aislado, sin DOM: solo dispone de
-// fetch, CapacitorKV y CapacitorNotifications. Se empaqueta con esbuild en un único archivo
-// (runner/dist/background.js → www/runners/background.js) e incluye el mismo motor agronómico que usa la app.
-import {
-  ACTION_TYPE_ID,
-  applyRainOverrides,
-  evaluate,
-  exposureFactor,
-  forecastNextIrrigation,
-  morningTimeOf,
-  planNotifications,
-  reconcileObservedEt0,
-  reconcileObservedRain,
-  toISODate,
-} from '../src/app/core/irrigation-core';
-import { fetchForecast } from '../src/app/core/open-meteo';
+// fetch y CapacitorKV. Se empaqueta con esbuild en un único archivo (runner/dist/background.js →
+// www/runners/background.js) e incluye el mismo motor agronómico que usa la app.
+import { ACTION_TYPE_ID, type PlanInput, morningTimeOf, planNotifications } from '../src/app/core/alerts';
+import { evaluate, forecastNextIrrigation, toISODate } from '../src/app/core/irrigation-core';
+import { type ModelForecast, fetchForecast, forecastIsFresh } from '../src/app/core/open-meteo';
 import { ENSEMBLE_MAX_AGE_MS, ENSEMBLE_MAX_STALE_MS, type EnsembleRain, fetchEnsemble, withEnsemble } from '../src/app/core/rain-chance';
-import { baseThreshold } from '../src/app/core/soil-water';
+import { baseThreshold, deficitCap } from '../src/app/core/soil-water';
 import { applyObservedRain, mergeObservedRain } from '../src/app/core/agromet';
 import { type DmcStore, backgroundStationMaxAgeMs, loadStationData, storeChanged, withLiveRain, withStationEt0 } from '../src/app/core/dmc';
+import { type MeasuredDays, addMeasured, measuredFor } from '../src/app/core/measured-days';
 import { type TuyaToken, readTuyaSoil } from '../src/app/core/tuya';
-import { applySensorReading } from '../src/app/core/soil-sensor';
+import { type SensorReport, applySensorReading } from '../src/app/core/soil-sensor';
 import { RUNNER_HISTORY_KEEP_DAYS, type SensorSample, mergeSamples } from '../src/app/core/sensor-history';
+import { applyRainOverrides, exposureFactor, settleBalance, weatherNeededFrom } from '../src/app/core/water-balance';
 import { widgetData } from '../src/app/core/widget';
-import { RUNNER_EVENT, RUNNER_KV, type RunnerSensorHistory, type RunnerSnapshot } from '../src/app/core/runner-protocol';
-import type { DailyWeather, DmcConfig, ISODate, RunnerStatus, Settings, WaterState } from '../src/app/core/models';
+import {
+  RUNNER_EVENT,
+  RUNNER_KV,
+  type RunnerAlerts,
+  type RunnerMeasured,
+  type RunnerSensorHistory,
+  type RunnerSnapshot,
+} from '../src/app/core/runner-protocol';
+import type { DailyWeather, DmcConfig, IrrigationEvent, ISODate, RunnerStatus, Settings, WaterState } from '../src/app/core/models';
 
 // ───────────── API del motor del worker ─────────────
 
@@ -31,7 +30,6 @@ declare const CapacitorKV: {
   get(key: string): { value: string } | null;
   set(key: string, value: string): void;
 };
-declare const CapacitorNotifications: { schedule(options: unknown[]): void };
 declare function addEventListener(
   name: string,
   cb: (resolve: (value?: unknown) => void, reject: (reason?: unknown) => void, args: unknown) => void,
@@ -96,6 +94,32 @@ async function stationData(cfg: DmcConfig, settings: Settings, today: ISODate, m
   return data;
 }
 
+// ───────────── Pronóstico ─────────────
+
+interface CachedForecast extends ModelForecast {
+  lat: number;
+  lon: number;
+}
+
+/**
+ * Pronóstico de los modelos: se pide cada 3 h, como en la app (el worker corre cada ~15 min), con los días pasados que
+ * falten en el balance desde `from`. Sin red sirve el guardado; si no hay, lanza.
+ */
+async function modelForecast(settings: Settings, from: ISODate, now: number): Promise<ModelForecast> {
+  const { latitude: lat, longitude: lon } = settings;
+  const prev = kvGet<CachedForecast>(RUNNER_KV.forecast);
+  const cached = prev && prev.lat === lat && prev.lon === lon ? prev : null;
+  if (cached && forecastIsFresh(cached, from, now)) return cached;
+  try {
+    const model = await fetchForecast(lat, lon, from);
+    kvSet(RUNNER_KV.forecast, { ...model, lat, lon } satisfies CachedForecast);
+    return model;
+  } catch (e) {
+    if (!cached) throw e;
+    return cached;
+  }
+}
+
 // ───────────── Escenarios de lluvia (ensambles) ─────────────
 
 interface CachedEnsemble {
@@ -141,110 +165,146 @@ function saveSensorSample(sample: SensorSample, now: number): void {
   kvSet(RUNNER_KV.sensorHistory, mergeSamples(prev, [sample], now, RUNNER_HISTORY_KEEP_DAYS));
 }
 
-/**
- * Sensor de suelo: se consulta a Tuya como máximo cada hora y cada lectura queda en el historial. Si además está
- * calibrado y activado, una lectura reciente y posterior al último riego o ajuste reemplaza al balance teórico
- * (así el aviso de la mañana usa la humedad real).
- */
-async function withSensor(state: WaterState, settings: Settings, today: ISODate, now: number): Promise<WaterState> {
+/** Última lectura del sensor de suelo (se consulta a Tuya como máximo cada hora y queda en el historial), o null. */
+async function sensorReport(settings: Settings, now: number): Promise<SensorReport | null> {
   const cfg = settings.soilSensor;
-  if (!cfg?.accessId || !cfg.accessSecret || !cfg.deviceId) return state;
+  if (!cfg?.accessId || !cfg.accessSecret || !cfg.deviceId) return null;
   let cached = kvGet<CachedReading>(RUNNER_KV.sensorReading);
   if (!cached || now - cached.at > SENSOR_EVERY_MS) {
     const token = kvGet<TuyaToken>(RUNNER_KV.tuyaToken);
     const r = await readTuyaSoil(cfg, now, token);
     if (r.token !== token) kvSet(RUNNER_KV.tuyaToken, r.token);
-    if (r.status.soilPct === null) return state;
+    if (r.status.soilPct === null) return null;
     cached = { at: now, soilPct: r.status.soilPct, updatedAt: r.status.updatedAt ?? now };
     kvSet(RUNNER_KV.sensorReading, cached);
     saveSensorSample({ t: cached.updatedAt, soil: cached.soilPct, tempC: r.status.tempC, battery: r.status.battery }, now);
   }
-  return applySensorReading(state, cfg, { soilPct: cached.soilPct, at: cached.updatedAt }, baseThreshold(settings), today, now);
+  return { soilPct: cached.soilPct, at: cached.updatedAt };
 }
 
 // ───────────── Widget de la pantalla de inicio ─────────────
 
 /**
- * Deja lo que debe mostrar el widget. Android lo redibuja apenas cambia esta clave (RiegoWidget.watchRunner): así se
+ * Deja lo que debe mostrar el widget. Android lo redibuja apenas cambia esta clave (RiegoApplication.java): así se
  * mantiene al día con la app cerrada. Un error aquí nunca impide los avisos.
  */
-function saveWidget(state: WaterState, weather: DailyWeather[], settings: Settings, today: ISODate): void {
+function saveWidget(
+  state: WaterState,
+  weather: DailyWeather[],
+  settings: Settings,
+  irrigations: IrrigationEvent[],
+  today: ISODate,
+  now: Date,
+): void {
   try {
-    kvSet(
-      RUNNER_KV.widget,
-      widgetData({
-        evaluation: evaluate(state, weather, settings, today),
-        next: forecastNextIrrigation(state, weather, settings, today),
-        state,
-        settings,
-        today,
-        now: new Date(),
-      }),
-    );
+    const evaluation = evaluate(state, weather, settings, today);
+    const next = forecastNextIrrigation(state, weather, settings, today);
+    kvSet(RUNNER_KV.widget, widgetData({ evaluation, next, state, irrigations, settings, today, now }));
   } catch {
     /* el widget queda con lo anterior */
   }
 }
 
+// ───────────── Avisos ─────────────
+
+/**
+ * Deja los avisos por programar. Lo hace el código nativo de la app (RiegoAlerts.java) apenas cambia esta clave: el
+ * `CapacitorNotifications` del worker entiende la hora como si fuera UTC (en Chile saldrían 3 h tarde) y no maneja
+ * canales, botones ni texto largo.
+ */
+function saveAlerts(input: PlanInput): void {
+  const { state, now } = input;
+  const saved = kvGet<ISODate>(RUNNER_KV.morningUntil);
+  const until = [state.lastMorningScheduledFor, saved].filter((d): d is ISODate => !!d).sort();
+  const plan = planNotifications({ ...input, state: { ...state, lastMorningScheduledFor: until.pop() } });
+  const alerts: RunnerAlerts = {
+    at: now.getTime(),
+    cancel: plan.cancel,
+    notifications: plan.notifications.map((n) => ({
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      channelId: n.channelId,
+      at: n.at.getTime(),
+      actionTypeId: n.actions ? ACTION_TYPE_ID : null,
+      extra: { date: n.date, mm: n.mm },
+    })),
+  };
+  kvSet(RUNNER_KV.alerts, alerts);
+  if (plan.morningUntil) kvSet(RUNNER_KV.morningUntil, plan.morningUntil);
+}
+
 // ───────────── Evaluación periódica ─────────────
 
 /**
- * Baja el clima, recalcula el balance con lo medido (estación, INIA, sensor) y deja programados el aviso de la
- * mañana y el de las 13:00 (mismo id ⇒ reemplaza al anterior). Si el teléfono estuvo apagado y ya estamos dentro
- * de la ventana 06:30–08:30 sin aviso programado para hoy, lo emite de inmediato.
+ * Baja el clima, pone el balance al día con lo medido (estación, INIA, sensor) y deja listos el widget y los avisos de
+ * los próximos días. El balance no se guarda: la app lo rehace al abrirse, con los días medidos que se juntan aquí.
  */
 async function refreshIrrigation(): Promise<void> {
-  const snap = kvGet<RunnerSnapshot>(RUNNER_KV.snapshot);
-  if (!snap) {
+  const before = kvGet<RunnerSnapshot>(RUNNER_KV.snapshot);
+  if (!before) {
     saveStatus({ ok: false, error: 'la app aún no le ha entregado su estado (ábrela una vez)' });
     return;
   }
-  const { settings } = snap;
-  const [forecast, ensemble] = await Promise.all([
-    fetchForecast(settings.latitude, settings.longitude),
-    ensembleRain(settings, Date.now()),
-  ]);
+  const { settings } = before;
+  const from = weatherNeededFrom(before.state, before.history ?? []);
+  const [model, ensemble] = await Promise.all([modelForecast(settings, from, Date.now()), ensembleRain(settings, Date.now())]);
   const today = toISODate(new Date());
 
   // Lluvia medida en días pasados: estación DMC y, si no hay, INIA Agromet.
-  const dmc = settings.dmc ? await stationData(settings.dmc, settings, today, forecast).catch(() => null) : null;
-  let measured = forecast;
-  let observed = new Map<ISODate, number>();
+  const dmc = settings.dmc ? await stationData(settings.dmc, settings, today, model.days).catch(() => null) : null;
+  let measured = model.days;
+  let rain = new Map<ISODate, number>();
   if (dmc?.rain.size) {
-    measured = mergeObservedRain(forecast, dmc.rain, today);
-    observed = dmc.rain;
+    measured = mergeObservedRain(model.days, dmc.rain, today);
+    rain = dmc.rain;
   } else {
-    const inia = await applyObservedRain(forecast, settings.agromet, today);
+    const inia = await applyObservedRain(model.days, settings.agromet, today);
     measured = inia.days;
-    observed = inia.observed;
+    rain = inia.observed;
   }
+  const saved = measuredFor(kvGet<MeasuredDays>(RUNNER_KV.measured), settings);
+  const observed = addMeasured(saved, rain, dmc?.et0 ?? [], today);
+  if (JSON.stringify(observed) !== JSON.stringify(saved)) kvSet(RUNNER_KV.measured, observed);
+  const report = await sensorReport(settings, Date.now()).catch(() => null);
+
+  // Mientras se esperaba a la red, la app pudo cambiar algo (p. ej. se anotó un riego): desde aquí se usa lo último y
+  // no se vuelve a esperar. Si cambió de lugar o de estación, ese clima ya no sirve.
+  const snap = kvGet<RunnerSnapshot>(RUNNER_KV.snapshot) ?? before;
+  if (placeOf(snap.settings) !== placeOf(settings)) return;
+
   let weather = applyRainOverrides(measured, snap.rainOverrides, today);
   // ET0 medida y, para hoy, la lluvia que ya cayó (pausa o descuenta el riego del aviso de la mañana).
   if (dmc) weather = withLiveRain(withStationEt0(weather, dmc.et0, dmc.correction, today), dmc.live, today);
   // Probabilidad de lluvia útil de hoy en adelante.
   weather = withEnsemble(weather, ensemble, today);
 
-  // Días ya contados con lluvia/ET0 del modelo → se corrigen en memoria (la app lo guarda al abrirse).
-  const rain = reconcileObservedRain(snap.state, snap.history ?? [], Object.fromEntries(observed), snap.rainOverrides);
-  const reconciled = reconcileObservedEt0(rain.state, rain.history, Object.fromEntries(dmc?.et0 ?? []), exposureFactor(settings)).state;
-  const state = await withSensor(reconciled, settings, today, Date.now()).catch(() => reconciled);
-  saveWidget(state, weather, settings, today);
+  const irrigations = snap.irrigations ?? [];
+  const settled = settleBalance({
+    state: snap.state,
+    history: snap.history ?? [],
+    irrigations,
+    weather,
+    weatherFrom: toISODate(new Date(model.fetchedAt)),
+    today,
+    factor: exposureFactor(snap.settings),
+    capMm: deficitCap(snap.settings),
+    observedRain: observed.rain,
+    observedEt0: observed.et0,
+    rainOverrides: snap.rainOverrides,
+  });
+  const now = new Date();
+  const threshold = baseThreshold(snap.settings);
+  const state = applySensorReading(settled.state, snap.settings.soilSensor, report, threshold, today, now.getTime(), dmc?.live);
 
-  const { notifications, morningFor } = planNotifications({ state, settings, weather, now: new Date() });
-  if (notifications.length) {
-    CapacitorNotifications.schedule(
-      notifications.map((n) => ({
-        id: n.id,
-        title: n.title,
-        body: n.body,
-        scheduleAt: n.at,
-        channelId: n.channelId,
-        actionTypeId: n.actions ? ACTION_TYPE_ID : undefined,
-      })),
-    );
-  }
-  if (morningFor) kvSet(RUNNER_KV.snapshot, { ...snap, state: { ...snap.state, lastMorningScheduledFor: morningFor } });
+  saveWidget(state, weather, snap.settings, irrigations, today, now);
+  saveAlerts({ state, weather, settings: snap.settings, irrigations, care: snap.care, now });
   saveStatus({ ok: true, backup: dmc?.backup?.name ?? null });
+}
+
+/** Lugar y estación a los que corresponde el clima. */
+function placeOf({ latitude, longitude, dmc, agromet }: Settings): string {
+  return JSON.stringify([latitude, longitude, dmc?.code, agromet?.stationId]);
 }
 
 // ───────────── Eventos ─────────────
@@ -273,6 +333,8 @@ addEventListener(RUNNER_EVENT.syncState, (resolve, reject, args) => {
         state: snap.state,
         rainOverrides: snap.rainOverrides ?? {},
         history: snap.history ?? [],
+        irrigations: snap.irrigations ?? [],
+        care: snap.care ?? {},
       };
       kvSet(RUNNER_KV.snapshot, stored);
     }
@@ -290,4 +352,9 @@ addEventListener(RUNNER_EVENT.getStatus, (resolve) => {
 /** La app recoge las lecturas del sensor que hizo el worker (para el historial). */
 addEventListener(RUNNER_EVENT.getSensorHistory, (resolve) => {
   resolve({ samples: kvGet<SensorSample[]>(RUNNER_KV.sensorHistory) ?? [] } satisfies RunnerSensorHistory);
+});
+
+/** La app recoge los días medidos por la estación: ella sola, abierta un rato al día, no alcanza a armarlos. */
+addEventListener(RUNNER_EVENT.getMeasured, (resolve) => {
+  resolve({ measured: kvGet<MeasuredDays>(RUNNER_KV.measured) } satisfies RunnerMeasured);
 });

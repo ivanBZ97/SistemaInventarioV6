@@ -20,9 +20,13 @@ export class LawnHeroComponent implements OnDestroy {
   readonly compact = input(false);
   /** Sin cielo propio: el pasto se dibuja sobre el fondo de la pantalla. */
   readonly bare = input(false);
+  /** Se está regando (cronómetro en marcha): el aspersor sigue mientras dure. */
+  readonly sprinkling = input(false);
 
   private readonly tapIndex = signal(0);
-  readonly watering = signal(false);
+  /** Unos segundos de aspersor, al anotar un riego. */
+  private readonly splash = signal(false);
+  readonly watering = computed(() => this.sprinkling() || this.splash());
   readonly bouncing = signal(false);
   private timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -86,8 +90,8 @@ export class LawnHeroComponent implements OnDestroy {
 
   /** Animación de riego (aspersor + celebración). */
   water(): void {
-    this.watering.set(true);
-    this.later(() => this.watering.set(false), 2800);
+    this.splash.set(true);
+    this.later(() => this.splash.set(false), 2800);
   }
 
   private later(fn: () => void, ms: number): void {

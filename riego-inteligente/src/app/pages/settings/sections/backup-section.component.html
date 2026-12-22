@@ -1,0 +1,21 @@
+<h2 class="section md-title-small">Copia de seguridad</h2>
+<div class="card">
+  <button type="button" class="row link" [disabled]="busy()" (click)="save()">
+    <div class="li-icon"><ion-icon name="save-outline" /></div>
+    <div class="li-text">
+      <span class="md-body-large">Guardar una copia</span>
+      <span class="md-body-medium md-variant"
+        >Tus ajustes, riegos, cortes, abonos y mediciones en un archivo, por si cambias de teléfono. No incluye las claves.</span
+      >
+    </div>
+  </button>
+  <button type="button" class="row link" [disabled]="busy()" (click)="file.click()">
+    <div class="li-icon"><ion-icon name="folder-open-outline" /></div>
+    <div class="li-text">
+      <span class="md-body-large">Restaurar una copia</span>
+      <span class="md-body-medium md-variant">Elige el archivo que guardaste. Reemplaza lo que hay ahora en la app.</span>
+    </div>
+  </button>
+  <!-- Sin filtro de tipo: según de dónde venga, Android no siempre reconoce el archivo como JSON y no dejaría elegirlo. -->
+  <input #file type="file" hidden data-testid="backup-file" (change)="open(file)" />
+</div>

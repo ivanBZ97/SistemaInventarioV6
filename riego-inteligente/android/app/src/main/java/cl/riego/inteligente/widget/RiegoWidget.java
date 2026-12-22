@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
@@ -26,6 +25,9 @@ import java.util.Map;
  */
 public class RiegoWidget extends AppWidgetProvider {
 
+    /** Clave de sus datos en el almacén del worker (RUNNER_KV.widget en runner-protocol.ts). */
+    public static final String RUNNER_KEY = WidgetFrames.KEY;
+
     /** Más ancho que esto (respecto del alto): el pasto va a la derecha y el texto a la izquierda. */
     private static final float WIDE_RATIO = 1.6f;
 
@@ -42,20 +44,6 @@ public class RiegoWidget extends AppWidgetProvider {
     /** Redibuja todos los widgets puestos en la pantalla de inicio. */
     public static void refreshAll(Context context) {
         render(context, AppWidgetManager.getInstance(context), ids(context));
-    }
-
-    /**
-     * Redibuja el widget en cuanto el worker en segundo plano deja datos nuevos. El worker (runner/background.ts) corre
-     * en el mismo proceso y escribe en su almacén (CapacitorKV), pero no puede llamar al widget: por eso se escucha su
-     * clave. Devuelve a quien escucha, que hay que conservar (SharedPreferences no lo retiene).
-     */
-    public static SharedPreferences.OnSharedPreferenceChangeListener watchRunner(Context context) {
-        Context app = context.getApplicationContext();
-        SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> {
-            if (WidgetFrames.KEY.equals(key)) refreshAll(app);
-        };
-        app.getSharedPreferences(WidgetFrames.RUNNER_PREFS, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(listener);
-        return listener;
     }
 
     /** Los widgets de esta app que están en la pantalla de inicio. */

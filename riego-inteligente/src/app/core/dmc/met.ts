@@ -135,7 +135,7 @@ export function et0Correction(
   return { ratio: Math.round(ratio * 100) / 100, days: recent.length };
 }
 
-/** Días pasados: ET0 medida. Hoy y días futuros: ET0 del modelo corregida por su sesgo reciente. */
+/** Días pasados con ET0 medida: esa. Los demás (sin medir, hoy y los próximos): la del modelo corregida por su sesgo. */
 export function withStationEt0(
   days: DailyWeather[],
   station: Map<ISODate, number>,
@@ -144,7 +144,6 @@ export function withStationEt0(
 ): DailyWeather[] {
   return days.map((d) => {
     if (d.date < today && station.has(d.date)) return { ...d, et0Mm: station.get(d.date)! };
-    if (d.date >= today && correction) return { ...d, et0Mm: Math.round(d.et0Mm * correction.ratio * 100) / 100 };
-    return d;
+    return correction ? { ...d, et0Mm: Math.round(d.et0Mm * correction.ratio * 100) / 100 } : d;
   });
 }

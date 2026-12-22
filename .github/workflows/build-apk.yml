@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/smart-irrigation-android-6cp57w]
-    paths: ['riego-inteligente/**', '.github/workflows/build-apk.yml']
+    paths: ["riego-inteligente/**", ".github/workflows/build-apk.yml"]
   pull_request:
-    paths: ['riego-inteligente/**', '.github/workflows/build-apk.yml']
+    paths: ["riego-inteligente/**", ".github/workflows/build-apk.yml"]
 
 # Un push nuevo a la misma rama reemplaza a la compilación anterior (solo interesa el último APK).
 concurrency:
@@ -36,7 +36,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # La app compilada en un navegador real: los recorridos principales de las tres pantallas. Corre en paralelo
+  # La app compilada en un navegador real: los recorridos principales de cada pantalla. Corre en paralelo
   # con el APK y no lo bloquea (si falla, queda a la vista en el resumen).
   e2e:
     needs: check
@@ -79,7 +79,8 @@ jobs:
           cat src/app/core/build-info.ts
       - run: npm run build
       - run: npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug
+      # Las pruebas del código nativo (avisos del worker, guardar archivos) y, si pasan, el APK.
+      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest assembleDebug
         working-directory: riego-inteligente/android
       - uses: actions/upload-artifact@v4
         with:

@@ -71,6 +71,24 @@ export function baseThreshold(settings: ThresholdSettings, etcMm?: number): numb
   return autoThreshold(soilOf(settings).awcPct, rootDepthOf(settings), etcMm);
 }
 
+/**
+ * Tope del déficit (mm): toda el agua útil de la zona de raíces. Un suelo ya seco no pierde más, así que tras semanas
+ * sin registrar riegos no hay que "devolver" más de lo que cabe. Nunca queda bajo el umbral: siempre se llega a regar.
+ */
+export function deficitCap(settings: ThresholdSettings): number {
+  const water = totalAvailableWater(soilOf(settings).awcPct, rootDepthOf(settings));
+  return settings.thresholdAuto ? water : Math.max(water, settings.thresholdMm);
+}
+
+/** Sin suelo elegido, la humedad útil se muestra sobre 15 mm: 0 % con 15 mm de déficit. */
+export const DEFAULT_USEFUL_MM = 15;
+
+/** Agua útil (mm) sobre la que se muestra el % de humedad: la del suelo y las raíces, si se conocen. */
+export function usefulWaterMm(settings: ThresholdSettings): number {
+  if (!settings.thresholdAuto && !settings.soil) return DEFAULT_USEFUL_MM;
+  return totalAvailableWater(soilOf(settings).awcPct, rootDepthOf(settings));
+}
+
 // ───────────── SoilGrids (ISRIC): mapa mundial de suelos, celdas de 250 m, sin clave ─────────────
 
 export const SOILGRIDS_URL = 'https://rest.isric.org/soilgrids/v2.0/properties/query';

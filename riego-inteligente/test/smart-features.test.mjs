@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../src/app/core/irrigation-core.ts';
+import * as al from '../src/app/core/alerts.ts';
 import * as dmc from '../src/app/core/dmc.ts';
 
 process.env.TZ = 'America/Santiago';
@@ -17,7 +18,7 @@ test('si mañana llueve fuerte y seguro, hoy no se riega (8,5 mm de déficit; ma
   assert.equal(ev.status, 'paused_rain');
   assert.equal(ev.rainBlockReason, 'tomorrow');
   assert.equal(ev.rainTomorrowMm, 12);
-  const n = c.morningNotification(ev, c.atTime('2026-10-27', c.MORNING));
+  const n = al.morningNotification(ev, c.atTime('2026-10-27', al.MORNING));
   assert.equal(n.title, '🌧️ Hoy no riegues: mañana llueve');
   assert.match(n.body, /mañana se esperan 12 mm \(80% de prob\.\), suficientes para reponerlo/);
   // "Próximo riego" coincide: hoy no (espera la lluvia), mañana tampoco (llueve) y después el suelo queda húmedo.
@@ -232,13 +233,13 @@ test('avisos sin sonido los días que no toca regar (si se pidió); los de riego
   const now = new Date(2026, 9, 27, 5, 0);
   const w = [wx('2026-10-27'), wx('2026-10-28'), wx('2026-10-29')];
   const quiet = { ...S, quietOkAlerts: true };
-  const ok = c.planNotifications({ state: st({ deficitMm: 2 }), weather: w, settings: quiet, now }).notifications[0];
+  const ok = al.planNotifications({ state: st({ deficitMm: 2 }), weather: w, settings: quiet, now }).notifications[0];
   assert.equal(ok.title, '✅ Hoy no hace falta regar');
   assert.equal(ok.channelId, 'riego-info');
-  const water = c.planNotifications({ state: st({ deficitMm: 9.5 }), weather: w, settings: quiet, now }).notifications[0];
+  const water = al.planNotifications({ state: st({ deficitMm: 9.5 }), weather: w, settings: quiet, now }).notifications[0];
   assert.equal(water.channelId, 'riego-matutino');
   assert.equal(
-    c.planNotifications({ state: st({ deficitMm: 2 }), weather: w, settings: S, now }).notifications[0].channelId,
+    al.planNotifications({ state: st({ deficitMm: 2 }), weather: w, settings: S, now }).notifications[0].channelId,
     'riego-matutino',
   );
 });

@@ -19,12 +19,18 @@ export interface Settings {
   sprinklerRateMmMin: number;
   /** Superficie del pasto en m² (opcional): para expresar los riegos en litros. */
   lawnAreaM2?: number;
+  /** Precio del agua ($ por m³, de la boleta; opcional): para mostrar cuánto cuesta regar. */
+  waterPriceM3?: number;
   latitude: number;
   longitude: number;
   /** Hora del aviso matutino "HH:MM" (se limita a la ventana 06:30–08:30). */
   morningTime?: string;
   /** true: el aviso de los días en que no hace falta regar llega sin sonido (canal "riego-info"). */
   quietOkAlerts?: boolean;
+  /** false: sin el recordatorio de las 20:30 para anotar el riego (sin dato: activado). */
+  logReminder?: boolean;
+  /** true: al regar con el cronómetro, avisar cuándo pasar a la siguiente parte del pasto (riego a mano). */
+  waterByParts?: boolean;
   /** true = la app actualiza sola la ubicación si te mueves (> 10 km). */
   useGps: boolean;
   /** Nombre legible del lugar (p. ej. "Pudahuel, Región Metropolitana"). */
@@ -113,22 +119,36 @@ export interface AgrometConfig {
 
 export type OverseedArea = 'full' | 'patches';
 
+/** Déficit fijado en un instante (a mano o con el sensor de suelo): lo que pasó antes ya viene incluido. */
+export interface FixedDeficit {
+  /** Instante (ms) del ajuste. */
+  at: number;
+  mm: number;
+  /** Lluvia (mm) medida ese día antes del ajuste: no se descuenta otra vez al cerrar el día. */
+  rainMm?: number;
+}
+
 export interface WaterState {
-  /** Déficit hídrico (mm) al inicio del día `asOf`. */
+  /** Déficit hídrico (mm) del día `asOf`: con el que empezó, menos lo regado ese día (o el último ajuste). */
   deficitMm: number;
   asOf: ISODate;
+  /** Déficit (mm) con que empezó `asOf`, antes de riegos y ajustes (falta en los guardados por versiones antiguas). */
+  startMm?: number;
+  /** Déficit fijado a mano o con el sensor durante el día en curso. */
+  fixed?: FixedDeficit & { date: ISODate };
   /** Día en que el usuario pospuso el riego ("Posponer a mañana"): no se alerta ese día. */
   snoozedDate?: ISODate;
   /** Fecha de término (inclusive) del modo resiembra. */
   overseedUntil?: ISODate;
   /** Dónde se sembró: todo el jardín (riego corto y seguido para todo) o solo parches (se rocían a mano). */
   overseedArea?: OverseedArea;
-  /** Última fecha para la que se programó la alerta matutina (anti-duplicados). */
+  /** Último día con el aviso de la mañana ya programado (anti-duplicados). */
   lastMorningScheduledFor?: ISODate;
+  /** De dónde viene el déficit: del cálculo, de un ajuste a mano o del sensor. */
   source: 'model' | 'manual' | 'sensor';
-  /** Último día en que el déficit se fijó por riego, ajuste manual o sensor: la lluvia anterior ya no influye. */
+  /** Día del último riego, ajuste a mano o lectura del sensor. */
   resetDate?: ISODate;
-  /** Instante (ms) de ese riego/ajuste: de la lluvia medida hoy solo cuenta la caída después. */
+  /** Instante (ms) de ese riego o ajuste: una lectura del sensor anterior describe el suelo de antes. */
   resetAt?: number;
 }
 
@@ -178,19 +198,46 @@ export interface DailyWeather {
   rainMembers?: number[];
 }
 
+/** Un día cerrado del balance. */
 export interface DayRecord {
   date: ISODate;
   etcMm: number;
   effectiveRainMm: number;
+  /** Déficit (mm) con que empezó, antes de regar: permite rehacer el balance desde ese día. */
+  startMm?: number;
+  /** Ajuste del déficit hecho ese día (a mano o con el sensor). */
+  fixed?: FixedDeficit;
+  /** Se cerró sin el clima definitivo (sin conexión): se corrige al volver a consultarlo. */
+  provisional?: boolean;
+  /** ET0 (mm) medida por la estación que ya usa su consumo. */
+  et0Mm?: number;
 }
 
 export interface IrrigationEvent {
   date: ISODate;
-  /** Timestamp ISO del registro. */
+  /** Instante del riego (ISO). También lo identifica: no hay dos iguales. */
   at: string;
   mm: number;
-  source: 'manual' | 'notification';
+  source: 'manual' | 'notification' | 'timer';
+  /** Minutos regados, si se conocen (los registros antiguos solo guardaban los mm). */
+  minutes?: number;
+  /** Se anotó después, sin saber a qué hora fue: solo cuenta el día. */
+  dayOnly?: boolean;
 }
+
+/** Otros cuidados del pasto: cortarlo y abonarlo. */
+export type CareKind = 'mow' | 'feed';
+
+export interface CareTask {
+  /** Días en que se hizo, del más antiguo al más nuevo. */
+  done: ISODate[];
+  /** Cada cuántos días toca (sin dato: según la estación del año). */
+  everyDays?: number;
+  /** false: sin recordarlo en el aviso de la mañana. */
+  remind?: boolean;
+}
+
+export type LawnCare = Partial<Record<CareKind, CareTask>>;
 
 export type IrrigationStatus = 'ok' | 'irrigate' | 'paused_rain';
 
@@ -224,6 +271,8 @@ export interface Evaluation {
   overseed: OverseedArea | null;
   /** Umbral de riego usado ese día (más bajo mientras germina una siembra de todo el jardín). */
   thresholdMm: number;
+  /** Umbral normal de ese día, sin la siembra: con él se mide qué tan seco está el pasto. */
+  baseThresholdMm: number;
   /** Lluvia efectiva prevista hoy (80 % si > 2 mm); se descuenta del balance mañana. */
   effectiveRainTodayMm: number;
   etcTodayMm: number;
@@ -249,8 +298,11 @@ export interface RunnerStatus {
 
 export interface PlannedNotification {
   id: number;
-  /** Canal de Android (ver `CHANNEL` en irrigation-core). */
-  channelId: 'riego-matutino' | 'riego-resiembra' | 'riego-info';
+  /** Día al que se refiere y agua recomendada (mm): "Ya regué" anota ese riego en ese día, aunque se toque después. */
+  date: ISODate;
+  mm?: number;
+  /** Canal de Android (ver `CHANNEL` en alerts.ts). */
+  channelId: 'riego-matutino' | 'riego-resiembra' | 'riego-info' | 'riego-registro';
   title: string;
   body: string;
   at: Date;

@@ -1,78 +1,8 @@
-// Pruebas de extremo a extremo: la app compilada (www/) en un navegador real, con el reloj fijo, datos sembrados y
-// la red simulada. Cubren los recorridos principales de las tres pantallas. Uso: `npm run e2e`.
+// Recorridos principales del panel, los ajustes y el historial del sensor. Uso: `npm run e2e`.
 import assert from 'node:assert/strict';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, join } from 'node:path';
-import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { ENSEMBLE, NOW, TODAY, day, mockNetwork, seed } from './fixtures.mjs';
-
-const ROOT = fileURLToPath(new URL('../www', import.meta.url));
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json' };
-
-let server;
-let browser;
-let origin;
-
-before(async () => {
-  assert.ok(existsSync(join(ROOT, 'index.html')), 'falta www/: ejecuta `npm run build` antes');
-  server = createServer((req, res) => {
-    let file = join(ROOT, decodeURIComponent(req.url.split('?')[0]));
-    if (!existsSync(file) || statSync(file).isDirectory()) file = join(ROOT, 'index.html');
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(res);
-  });
-  await new Promise((resolve) => server.listen(0, resolve));
-  origin = `http://localhost:${server.address().port}`;
-  browser = await chromium.launch();
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-});
-
-/** Abre una pantalla de la app con los datos sembrados. Falla si la página lanza errores. */
-async function open(path, { height = 1000, data = seed(), ensemble = ENSEMBLE } = {}) {
-  const context = await browser.newContext({
-    viewport: { width: 400, height },
-    timezoneId: 'America/Santiago',
-    locale: 'es-CL',
-    reducedMotion: 'reduce',
-    permissions: ['clipboard-read', 'clipboard-write'],
-  });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.clock.install({ time: new Date(NOW) });
-  await mockNetwork(page, { ensemble });
-  // Solo la primera carga siembra los datos: al navegar dentro de la app se conserva lo que ella guardó.
-  await page.addInitScript((stored) => {
-    if (sessionStorage.getItem('seeded')) return;
-    for (const [key, value] of Object.entries(stored)) localStorage.setItem(`CapacitorStorage.${key}`, JSON.stringify(value));
-    sessionStorage.setItem('seeded', '1');
-  }, data);
-  await page.goto(`${origin}/#${path}`);
-  const app = {
-    page,
-    data,
-    /** Deja pasar el tiempo de la app (consultas, animaciones) y espera a que termine de dibujar. */
-    settle: async () => {
-      await page.clock.runFor(2500);
-      await page.waitForTimeout(600);
-    },
-    /** Valor guardado por la app bajo una clave. */
-    stored: (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(`CapacitorStorage.${k}`) ?? 'null'), key),
-    close: async () => {
-      await context.close();
-      assert.deepEqual(errors, [], 'la página lanzó errores');
-    },
-  };
-  await app.settle();
-  return app;
-}
+import { test } from 'node:test';
+import { TODAY, day, seed } from './fixtures.mjs';
+import { open, origin } from './harness.mjs';
 
 test('panel: muestra el estado del pasto, la recomendación y la lluvia medida', async () => {
   const app = await open('/dashboard', { height: 3400 });
@@ -119,8 +49,7 @@ test('panel: registrar un riego repone el déficit y se puede deshacer', async (
   assert.equal((await app.stored('state')).deficitMm, 0);
   assert.equal((await app.stored('irrigations')).length, data.irrigations.length + 1);
 
-  await page.locator('ion-toast').getByRole('button', { name: 'Deshacer' }).click();
-  await app.settle();
+  await app.undo();
   assert.equal((await app.stored('state')).deficitMm, data.state.deficitMm);
   assert.equal((await app.stored('irrigations')).length, data.irrigations.length);
   await app.close();

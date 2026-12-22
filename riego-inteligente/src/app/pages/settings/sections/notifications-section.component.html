@@ -35,22 +35,37 @@
       aria-label="Sin sonido los días que no toca regar"
     />
   </div>
+  <div class="row">
+    <div class="li-text">
+      <span class="md-body-large">Recordarme anotar el riego</span>
+      <span class="md-body-medium md-variant">A las 20:30, si tocaba regar y no se anotó nada</span>
+    </div>
+    <ion-toggle
+      [checked]="form.logReminder()"
+      (ionChange)="form.logReminder.set(checked($event))"
+      aria-label="Recordarme anotar el riego"
+    />
+  </div>
   <div class="divider inset"></div>
-  <button type="button" class="row link" (click)="askPermission()">
+  <button type="button" class="row link" (click)="askPermission()" [disabled]="allowed().notifications">
     <div class="li-icon"><ion-icon name="notifications-outline" /></div>
     <div class="li-text">
       <span class="md-body-large">Permiso de notificaciones</span>
-      <span class="md-body-medium md-variant">Necesario para el aviso matutino</span>
+      <span class="md-body-medium md-variant">{{ allowed().notifications ? 'Permitidas' : 'Necesario para el aviso matutino' }}</span>
     </div>
-    <ion-icon name="chevron-forward-outline" class="md-variant" />
+    <ion-icon [name]="allowed().notifications ? 'checkmark-outline' : 'chevron-forward-outline'" class="md-variant" />
   </button>
   <div class="divider inset"></div>
-  <button type="button" class="row link" (click)="openExactAlarms()">
+  <button type="button" class="row link" (click)="openExactAlarms()" [disabled]="allowed().exactAlarms">
     <div class="li-icon"><ion-icon name="alarm-outline" /></div>
     <div class="li-text">
       <span class="md-body-large">Alarmas exactas</span>
-      <span class="md-body-medium md-variant">Permite «Alarmas y recordatorios» y excluye la app del ahorro de batería</span>
+      <span class="md-body-medium md-variant">{{
+        allowed().exactAlarms
+          ? 'Permitidas: los avisos salen a su hora'
+          : 'Permite «Alarmas y recordatorios» para que los avisos salgan a su hora'
+      }}</span>
     </div>
-    <ion-icon name="chevron-forward-outline" class="md-variant" />
+    <ion-icon [name]="allowed().exactAlarms ? 'checkmark-outline' : 'chevron-forward-outline'" class="md-variant" />
   </button>
 </div>

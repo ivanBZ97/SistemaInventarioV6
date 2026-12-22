@@ -19,6 +19,7 @@ const config: CapacitorConfig = {
       autoStart: true,
     },
     LocalNotifications: {
+      smallIcon: 'ic_stat_riego',
       iconColor: '#2f80ed',
     },
   },

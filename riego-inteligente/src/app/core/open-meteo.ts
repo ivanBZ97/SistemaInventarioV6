@@ -1,18 +1,20 @@
-import type { DailyWeather } from './models';
-import { addDays } from './dates';
+import type { DailyWeather, ISODate } from './models';
+import { addDays, diffDays, toISODate } from './dates';
 import { fetchWithTimeout } from './http';
+import { MAX_PAST_DAYS, pastDaysFor } from './water-balance';
 
 export const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 
 /** Modelos que se promedian (mejor que depender de uno solo). */
 export const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'] as const;
 
-export function forecastUrl(lat: number, lon: number): string {
+/** `pastDays`: días pasados que se piden además del pronóstico (los que falten en el balance; ver `pastDaysFor`). */
+export function forecastUrl(lat: number, lon: number, pastDays = 2): string {
   return (
     `${OPEN_METEO_URL}?latitude=${lat}&longitude=${lon}` +
     '&daily=et0_fao_evapotranspiration,precipitation_sum,precipitation_probability_max,' +
     'temperature_2m_max,wind_speed_10m_max' +
-    '&hourly=precipitation&timezone=auto&past_days=2' +
+    `&hourly=precipitation&timezone=auto&past_days=${pastDays}` +
     `&models=${MODELS.join(',')}`
   );
 }
@@ -102,16 +104,39 @@ function hourlyRainByDay(h: OpenMeteoResponse['hourly']): Map<string, number[]> 
   return out;
 }
 
-/** Cliente sin dependencias: sirve en la app (fetch del WebView) y en el worker (fetch del runner). */
-export async function fetchForecastWithMeta(lat: number, lon: number): Promise<{ days: DailyWeather[]; elevationM: number | null }> {
-  const res = await fetchWithTimeout(forecastUrl(lat, lon));
-  if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
-  const json = (await res.json()) as OpenMeteoResponse;
-  return { days: parseForecast(json), elevationM: typeof json.elevation === 'number' ? json.elevation : null };
+/** Pronóstico tal como lo entregan los modelos, con la hora en que se pidió. */
+export interface ModelForecast {
+  days: DailyWeather[];
+  elevationM: number | null;
+  fetchedAt: string;
 }
 
-export async function fetchForecast(lat: number, lon: number): Promise<DailyWeather[]> {
-  return (await fetchForecastWithMeta(lat, lon)).days;
+/** El pronóstico cambia poco: se pide cada 3 h. */
+export const MODEL_MAX_AGE_MS = 3 * 3_600_000;
+
+/** ¿Sirve el pronóstico guardado? Tiene menos de 3 h y llega hasta el primer día que falta en el balance (`from`). */
+export function forecastIsFresh(saved: ModelForecast, from: ISODate, now: number): boolean {
+  return now - Date.parse(saved.fetchedAt) < MODEL_MAX_AGE_MS && forecastReaches(saved, from);
+}
+
+function forecastReaches({ days, fetchedAt }: ModelForecast, from: ISODate): boolean {
+  return !!days.length && (days[0].date <= from || diffDays(toISODate(new Date(fetchedAt)), days[0].date) >= MAX_PAST_DAYS);
+}
+
+/**
+ * Pide el pronóstico con los días pasados que hagan falta desde `from`. Sin dependencias: sirve en la app (fetch del
+ * WebView) y en el worker (fetch del runner).
+ */
+export async function fetchForecast(lat: number, lon: number, from: ISODate): Promise<ModelForecast> {
+  const now = new Date();
+  const res = await fetchWithTimeout(forecastUrl(lat, lon, pastDaysFor(from, toISODate(now))));
+  if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
+  const json = (await res.json()) as OpenMeteoResponse;
+  return {
+    days: parseForecast(json),
+    elevationM: typeof json.elevation === 'number' ? json.elevation : null,
+    fetchedAt: now.toISOString(),
+  };
 }
 
 // ───────────── Geocodificación (gratis, sin API key) ─────────────

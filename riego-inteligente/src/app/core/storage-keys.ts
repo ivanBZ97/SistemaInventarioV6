@@ -1,11 +1,15 @@
-/** Claves del almacenamiento local de la app (Capacitor Preferences). Todo queda solo en el teléfono. */
+/** Claves del almacenamiento local de la app (Capacitor Preferences), en el teléfono. */
 export const STORAGE = {
   settings: 'settings',
   state: 'state',
   /** Balance de los días ya cerrados (30 días). */
   history: 'history',
   irrigations: 'irrigations',
+  /** Riego en curso con el cronómetro (sigue aunque se cierre la app). */
+  timer: 'timer',
   rainOverrides: 'rainOverrides',
+  /** Cortes y abonos del pasto. */
+  care: 'care',
   weatherCache: 'weatherCache',
   /** Lecturas de la estación DMC elegida y de la de respaldo. */
   dmcStore: 'dmcStore',

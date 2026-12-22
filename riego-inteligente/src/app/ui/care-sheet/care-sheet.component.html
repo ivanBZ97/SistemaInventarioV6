@@ -1,0 +1,67 @@
+<ion-modal
+  class="md-sheet"
+  [isOpen]="isOpen()"
+  (didDismiss)="isOpen.set(false)"
+  [initialBreakpoint]="0.86"
+  [breakpoints]="[0, 0.86]"
+  [handle]="true"
+>
+  <ng-template>
+    <ion-content class="sheet">
+      <h2 class="md-headline-small">{{ view().title }}</h2>
+      <p class="md-body-medium md-variant">{{ view().detail }}</p>
+      <p class="md-body-medium">{{ tip() }}</p>
+
+      <h3 class="md-title-small">¿Cuándo lo hiciste?</h3>
+      <app-day-picker [date]="date()" [today]="today()" [back]="365" label="Día en que se hizo" (picked)="date.set($event)" />
+      <div class="sheet-actions">
+        <ion-button fill="clear" (click)="isOpen.set(false)">Cerrar</ion-button>
+        <ion-button (click)="done(kind(), date())">Anotar</ion-button>
+      </div>
+
+      <h3 class="md-title-small">Cada cuánto</h3>
+      <div class="chips" role="radiogroup" aria-label="Cada cuánto">
+        <button
+          type="button"
+          class="chip"
+          role="radio"
+          [class.on]="everyDays() === null"
+          [attr.aria-checked]="everyDays() === null"
+          (click)="setEvery(null)"
+        >
+          Según la estación
+        </button>
+        @for (i of intervals(); track i.days) {
+          <button
+            type="button"
+            class="chip"
+            role="radio"
+            [class.on]="everyDays() === i.days"
+            [attr.aria-checked]="everyDays() === i.days"
+            (click)="setEvery(i.days)"
+          >
+            {{ i.label }}
+          </button>
+        }
+      </div>
+      <p class="md-body-small md-variant hint">{{ seasonal() }}</p>
+      <div class="remind">
+        <span class="md-body-large">Recordármelo en el aviso de la mañana</span>
+        <ion-toggle [checked]="remind()" (ionChange)="setRemind(checked($event))" aria-label="Recordármelo en el aviso de la mañana" />
+      </div>
+
+      @if (last().length) {
+        <h3 class="md-title-small">Anotados</h3>
+        @for (d of last(); track d.date) {
+          <div class="entry">
+            <span class="md-body-large">{{ d.label }}</span>
+            <button type="button" (click)="remove(kind(), d.date)" [attr.aria-label]="'Borrar el del ' + d.label">
+              <ion-icon name="close-outline" />
+            </button>
+          </div>
+        }
+      }
+      <div class="bottom"></div>
+    </ion-content>
+  </ng-template>
+</ion-modal>

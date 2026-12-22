@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../src/app/core/irrigation-core.ts';
+import * as al from '../src/app/core/alerts.ts';
 
 const wx = (date, o = {}) => ({ date, et0Mm: 4, precipitationMm: 0, precipitationProbMax: 0, tempMaxC: 25, windMaxKmh: 10, ...o });
 const S = c.DEFAULT_SETTINGS;
@@ -25,7 +26,7 @@ test('todo el jardín: mientras germina se riega al llegar a 2 mm (riego corto c
   assert.equal(ev.minutes, 5); // 3 mm a 0,6 mm/min
   assert.equal(ev.overseed, 'full');
   assert.equal(ev.thresholdMm, 2);
-  const n = c.morningNotification(ev, c.atTime('2026-01-13', c.MORNING));
+  const n = al.morningNotification(ev, c.atTime('2026-01-13', al.MORNING));
   assert.equal(n.title, '🌱 Riego de siembra: 5 min en todo el jardín');
   assert.match(n.body, /mantener húmeda la semilla/);
   assert.equal(n.actions, true);
@@ -37,21 +38,21 @@ test('parches: el pasto sigue su umbral y el aviso recuerda rociar los parches',
   const ev = c.evaluate(patches, w, S, '2026-01-13');
   assert.equal(ev.status, 'ok');
   assert.equal(ev.overseed, 'patches');
-  const n = c.morningNotification(ev, c.atTime('2026-01-13', c.MORNING));
+  const n = al.morningNotification(ev, c.atTime('2026-01-13', al.MORNING));
   assert.equal(n.title, '✅ Hoy no hace falta regar');
   assert.match(n.body, /Rocía también los parches sembrados unos 30 segundos/);
   const thirsty = c.evaluate({ ...patches, deficitMm: 9 }, w, S, '2026-01-13');
-  assert.match(c.morningNotification(thirsty, c.atTime('2026-01-13', c.MORNING)).body, /Rocía también los parches/);
+  assert.match(al.morningNotification(thirsty, c.atTime('2026-01-13', al.MORNING)).body, /Rocía también los parches/);
   // Sin resiembra no se menciona nada
-  assert.doesNotMatch(c.morningNotification(c.evaluate(base, w, S, '2026-01-13'), c.atTime('2026-01-13', c.MORNING)).body, /parches/);
+  assert.doesNotMatch(al.morningNotification(c.evaluate(base, w, S, '2026-01-13'), c.atTime('2026-01-13', al.MORNING)).body, /parches/);
 });
 
 test('13:00 con calor: riego corto de todo el jardín, o rociar los parches; con lluvia medida hoy, nada', () => {
   const now = new Date(2026, 0, 13, 9, 0);
   const at13 = (state, weather) =>
-    c.planNotifications({ state, weather, settings: S, now }).notifications.find((x) => x.id === c.NOTIF_ID_OVERSEED);
+    al.planNotifications({ state, weather, settings: S, now }).notifications.find((x) => x.id === al.alertId('overseed', '2026-01-13'));
   assert.match(at13(full, w).body, /Riega todo el jardín 3 min \(riego corto\)/);
-  assert.equal(at13(patches, w).body, c.OVERSEED_MESSAGE);
+  assert.equal(at13(patches, w).body, al.OVERSEED_MESSAGE);
   const rained = [
     wx('2026-01-13', {
       live: { date: '2026-01-13', mm: 3, sinceMs: 0, lastAtMs: 1, lastHourMm: 0, rainingNow: false, hourly: [], steps: [[1, 3]] },

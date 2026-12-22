@@ -1,0 +1,65 @@
+// Hojas inferiores (modales) de Material 3: las comparten las pantallas que las abren.
+// Viven fuera de la pantalla, así que usan siempre los colores normales del tema.
+
+.sheet {
+  --background: var(--md-surface-container-low);
+  --padding-start: 24px;
+  --padding-end: 24px;
+  --padding-top: 8px;
+}
+.sheet h2 {
+  margin: 16px 0 4px;
+}
+.sheet p {
+  margin: 0 0 16px;
+}
+.sheet-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sheet ion-range {
+  padding: 0 4px;
+}
+.sheet-scale {
+  display: flex;
+  justify-content: space-between;
+}
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 24px 0;
+}
+.sheet p.sheet-left {
+  margin: 16px 0 0;
+}
+.sheet p.sheet-note {
+  margin: 8px 0 0;
+}
+.chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid var(--md-outline);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font: 500 14px/20px var(--md-font);
+  letter-spacing: 0.1px;
+  &.on {
+    border-color: transparent;
+    background: var(--md-secondary-container);
+    color: var(--md-on-secondary-container);
+  }
+}

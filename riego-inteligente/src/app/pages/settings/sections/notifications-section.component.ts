@@ -1,8 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { IonIcon, IonToggle } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { alarmOutline, checkmarkOutline, chevronForwardOutline, notificationsOutline, timeOutline } from 'ionicons/icons';
-import { MORNING_TIME_OPTIONS } from '../../../core/irrigation-core';
+import { MORNING_TIME_OPTIONS } from '../../../core/alerts';
 import { NotificationService } from '../../../core/notification.service';
 import { inputChecked } from '../../../ui/ion-events';
 import { SnackbarService } from '../../../ui/snackbar.service';
@@ -22,17 +22,26 @@ export class NotificationsSectionComponent {
 
   readonly timeOptions = MORNING_TIME_OPTIONS;
   readonly checked = inputChecked;
+  /** Permisos ya dados (de Android 13 en adelante, las alarmas exactas lo están siempre). */
+  readonly allowed = signal({ notifications: false, exactAlarms: false });
 
   constructor() {
+    void this.check();
     addIcons({ alarmOutline, checkmarkOutline, chevronForwardOutline, notificationsOutline, timeOutline });
   }
 
   async askPermission(): Promise<void> {
     const granted = (await this.notifications.ensurePermissions()).notifications;
+    void this.check();
     this.snackbar.show(granted ? 'Notificaciones permitidas' : 'Notificaciones bloqueadas: actívalas en Ajustes de Android');
   }
 
-  /** Abre la pantalla del sistema «Alarmas y recordatorios» (Android 12+). */
+  private async check(): Promise<void> {
+    const status = await this.notifications.checkStatus().catch(() => null);
+    this.allowed.set({ notifications: !!status?.notifications, exactAlarms: !!status?.exactAlarms });
+  }
+
+  /** Abre la pantalla del sistema «Alarmas y recordatorios» (Android 12). */
   async openExactAlarms(): Promise<void> {
     try {
       await this.notifications.requestExactAlarms();

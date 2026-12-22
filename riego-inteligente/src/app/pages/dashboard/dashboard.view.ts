@@ -5,7 +5,7 @@ import { LIVE_FRESH_MS } from '../../core/dmc';
 import { capitalize, clock, fmt, pad2 } from '../../core/format';
 import type { Snapshot } from '../../core/irrigation-engine.service';
 import { type ForecastDay, type MonthSummary, humidityPct, litersFor } from '../../core/irrigation-core';
-import { baseThreshold } from '../../core/soil-water';
+import { baseThreshold, deficitCap, usefulWaterMm } from '../../core/soil-water';
 import type { ChartDay, Evaluation, OverseedArea } from '../../core/models';
 
 /** Ventana en que se recomienda regar (nunca de noche). */
@@ -24,6 +24,22 @@ export function deficitOf(snap: Snapshot | null): number {
 /** Umbral de hoy: el de Ajustes (fijo o automático), o el de siembra (2 mm) si hay Resiembra de todo el jardín. */
 export function thresholdOf(snap: Snapshot | null): number {
   return snap?.evaluation?.thresholdMm ?? (snap ? baseThreshold(snap.settings) : DEFAULT_THRESHOLD_MM);
+}
+
+/** Umbral normal del jardín, sin el de siembra: con él se miden el color y el ánimo del pasto. */
+export function normalThresholdOf(snap: Snapshot | null): number {
+  return snap?.evaluation?.baseThresholdMm ?? (snap ? baseThreshold(snap.settings) : DEFAULT_THRESHOLD_MM);
+}
+
+/** Humedad útil (%) que corresponde a un déficit, según el suelo y las raíces de Ajustes. */
+export function humidityOf(snap: Snapshot | null, deficitMm: number): number {
+  return humidityPct(deficitMm, snap ? usefulWaterMm(snap.settings) : undefined);
+}
+
+/** Hasta dónde llega el control de "Ajustar humedad": suelo sin agua útil (o el déficit actual, si es mayor). */
+export function adjustMax(snap: Snapshot | null): number {
+  const dry = snap ? Math.min(usefulWaterMm(snap.settings), deficitCap(snap.settings)) : 15;
+  return Math.ceil(Math.max(dry, deficitOf(snap)) * 2) / 2;
 }
 
 /** "62 % de probabilidad de 4 mm o más" (ensambles) o, sin ellos, "50% de probabilidad" (de que llueva algo). */
@@ -479,38 +495,3 @@ export function selectedDayView(day: ChartDay, snap: Snapshot | null): SelectedD
     canCorrect: !!snap && day.date < snap.today,
   };
 }
-
-// ───────────── Registrar riego ─────────────
-
-/** Tope del selector de minutos de riego. */
-export const MAX_IRRIGATION_MINUTES = 40;
-
-export interface IrrigationOption {
-  min: number;
-  label: string;
-  /** "Lo recomendado": repone todo el déficit (no los minutos redondeados). */
-  full: boolean;
-}
-
-export function irrigationOptions(recommendedMinutes: number | null): IrrigationOption[] {
-  const options: IrrigationOption[] = recommendedMinutes
-    ? [{ min: recommendedMinutes, label: `Lo recomendado (${recommendedMinutes} min)`, full: true }]
-    : [];
-  for (const min of [5, 10, 15, 20]) if (min !== recommendedMinutes) options.push({ min, label: `${min} min`, full: false });
-  return options;
-}
-
-/** Cuánta agua es el riego que se va a registrar y cómo queda el déficit. */
-export function irrigationPreview(snap: Snapshot | null, minutes: number, full: boolean): { water: string; left: string } {
-  const deficit = deficitOf(snap);
-  const mm = full ? deficit : minutes * (snap?.settings.sprinklerRateMmMin ?? 0);
-  const liters = litersFor(mm, snap?.settings.lawnAreaM2);
-  const left = Math.max(0, deficit - mm);
-  return {
-    water: `≈ ${fmt(mm)} mm de agua${liters ? ` · ${fmt(liters, 0)} L` : ''}`,
-    left: left > 0 ? `El déficit queda en ${fmt(left)} mm.` : 'Repone todo el déficit: el suelo queda en capacidad de campo.',
-  };
-}
-
-/** Humedad útil (%) equivalente a un déficit, para la vista previa del ajuste manual. */
-export const humidityOf = (deficitMm: number) => Math.round(humidityPct(deficitMm));

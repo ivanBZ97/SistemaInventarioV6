@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { StorageService } from './storage.service';
 import { STORAGE } from './storage-keys';
-import { fetchForecastWithMeta } from './open-meteo';
+import { type ModelForecast, fetchForecast, forecastIsFresh } from './open-meteo';
 import { ENSEMBLE_MAX_AGE_MS, ENSEMBLE_MAX_STALE_MS, type EnsembleRain, fetchEnsemble, withEnsemble } from './rain-chance';
 import { applyObservedRain, mergeObservedRain } from './agromet';
 import {
@@ -20,13 +20,6 @@ import {
 } from './dmc';
 import { toISODate } from './dates';
 import type { DailyWeather, DmcConfig, ISODate, LiveRain, Settings, StationStatus } from './models';
-
-/** Pronóstico tal como lo entregan los modelos, con la hora en que se pidió. */
-interface ModelForecast {
-  days: DailyWeather[];
-  elevationM: number | null;
-  fetchedAt: string;
-}
 
 /** Lluvia observada por INIA Agromet (con clave), pedida junto con el pronóstico. */
 interface IniaRain {
@@ -59,6 +52,8 @@ export interface WeatherResult {
   days: DailyWeather[];
   /** true: no hubo red y se usa el último pronóstico guardado. */
   stale: boolean;
+  /** Cuándo entregaron los modelos ese pronóstico: los días anteriores ya habían terminado y son definitivos. */
+  fetchedAt: string | null;
   elevationM: number | null;
   /** Estación que aportó la lluvia medida de días pasados, o null si se usa el modelo. */
   rainSource: string | null;
@@ -82,6 +77,7 @@ export interface WeatherResult {
 export const NO_WEATHER: WeatherResult = {
   days: [],
   stale: false,
+  fetchedAt: null,
   elevationM: null,
   rainSource: null,
   observedRain: {},
@@ -95,6 +91,8 @@ export const NO_WEATHER: WeatherResult = {
 };
 
 export interface ForecastOptions {
+  /** Primer día que hace falta: si la app llevaba días sin abrirse, se piden los que faltan (ver `weatherNeededFrom`). */
+  from?: ISODate;
   /** Vuelve a pedir el pronóstico aunque el guardado sea reciente (deslizar para actualizar). */
   force?: boolean;
   /** Antigüedad máxima de las lecturas de la estación antes de volver a consultarla. */
@@ -103,8 +101,6 @@ export interface ForecastOptions {
   offline?: boolean;
 }
 
-/** El pronóstico cambia poco: se pide cada 3 h. */
-const MODEL_MAX_AGE_MS = 3 * 3_600_000;
 /**
  * Con la app abierta la estación se vuelve a consultar si lo último tiene más de 9 min (el panel refresca cada
  * 10 min): publica una lectura por minuto, con ~25–30 min de atraso.
@@ -121,7 +117,7 @@ export class WeatherService {
    * tampoco hay uno guardado para esta ubicación, lanza.
    */
   async getForecast(settings: Settings, options: ForecastOptions = {}): Promise<WeatherResult> {
-    const { force = false, stationMaxAgeMs = STATION_LIVE_MAX_AGE_MS, offline = false } = options;
+    const { force = false, stationMaxAgeMs = STATION_LIVE_MAX_AGE_MS, offline = false, from = toISODate(new Date()) } = options;
     const cache = await this.storage.get<WeatherCache | null>(STORAGE.weatherCache, null);
     const sameSpot = !!cache && cache.lat === settings.latitude && cache.lon === settings.longitude;
     const cached: ModelForecast | null =
@@ -129,7 +125,7 @@ export class WeatherService {
 
     // El pronóstico y sus escenarios por ensambles se piden a la vez (cada uno con su propio respaldo guardado).
     const [{ model, stale, fresh }, ensemble] = await Promise.all([
-      this.modelForecast(settings, cached, force),
+      this.modelForecast(settings, cached, from, force),
       this.ensembleForecast(settings, sameSpot ? (cache?.ensemble ?? null) : null, force, offline),
     ]);
     // La lluvia de INIA se pide junto con el pronóstico: con un pronóstico nuevo, se vuelve a pedir.
@@ -190,6 +186,7 @@ export class WeatherService {
     return {
       days: withEnsemble(withLiveRain(withStationEt0(measured.days, et0, correction, today), liveRain, today), rain, today),
       stale,
+      fetchedAt: model.fetchedAt,
       elevationM: model.elevationM,
       rainSource: measured.source,
       observedRain: measured.observed,
@@ -224,17 +221,19 @@ export class WeatherService {
     return { ok: r.ok, lines: r.lines };
   }
 
-  /** Pronóstico de los modelos: el guardado si es reciente; si no, uno nuevo (o el guardado, si no hay red). */
+  /**
+   * Pronóstico de los modelos: el guardado si es reciente y llega hasta el día `from`; si no, uno nuevo (o el guardado,
+   * si no hay red).
+   */
   private async modelForecast(
     settings: Settings,
     cached: ModelForecast | null,
+    from: ISODate,
     force: boolean,
   ): Promise<{ model: ModelForecast; stale: boolean; fresh: boolean }> {
-    if (!force && cached && Date.now() - Date.parse(cached.fetchedAt) < MODEL_MAX_AGE_MS)
-      return { model: cached, stale: false, fresh: false };
+    if (!force && cached && forecastIsFresh(cached, from, Date.now())) return { model: cached, stale: false, fresh: false };
     try {
-      const fetched = await fetchForecastWithMeta(settings.latitude, settings.longitude);
-      return { model: { ...fetched, fetchedAt: new Date().toISOString() }, stale: false, fresh: true };
+      return { model: await fetchForecast(settings.latitude, settings.longitude, from), stale: false, fresh: true };
     } catch (e) {
       if (!cached) throw e;
       return { model: cached, stale: true, fresh: false };

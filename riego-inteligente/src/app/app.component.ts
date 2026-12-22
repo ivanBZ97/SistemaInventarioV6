@@ -1,10 +1,14 @@
 import { Component, type OnInit, inject } from '@angular/core';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
+import { BackgroundService } from './core/background.service';
 import { IrrigationEngineService } from './core/irrigation-engine.service';
 import { NotificationService } from './core/notification.service';
-import { BackgroundService } from './core/background.service';
 import { UpdateService } from './core/update.service';
 import { WidgetService } from './core/widget.service';
+import { BalanceChangesService } from './ui/balance-changes.service';
+import { WateringService } from './ui/watering-bar/watering.service';
 
 @Component({
   selector: 'app-root',
@@ -15,6 +19,8 @@ export class AppComponent implements OnInit {
   private engine = inject(IrrigationEngineService);
   private notifications = inject(NotificationService);
   private background = inject(BackgroundService);
+  private changes = inject(BalanceChangesService);
+  private watering = inject(WateringService);
   private updates = inject(UpdateService);
   private widget = inject(WidgetService);
 
@@ -29,16 +35,29 @@ export class AppComponent implements OnInit {
     // Los avisos se preparan en paralelo: si la app se abrió desde el botón "Ya regué" de un aviso, esa acción
     // debe tener quien la reciba cuanto antes (el motor la pone en fila detrás del primer cálculo).
     const notificationsReady = this.step('preparar los avisos', () => this.notifications.init());
+    if (Capacitor.isNativePlatform()) {
+      void App.addListener('resume', () => void this.step('refrescar al volver a la app', () => this.onResume()));
+    }
     await this.step('calcular el balance', () => this.engine.ready());
+    await this.step('retomar el riego en curso', () => this.watering.restore());
+    await this.background.collectMeasured();
     await notificationsReady;
-    await this.step('programar los avisos', () => this.notifications.reschedule());
-    await this.step('sincronizar el worker', () => this.background.sync());
+    await this.step('programar los avisos', () => this.changes.sync());
     // El GPS puede tardar: se revisa al final, y solo si el usuario se movió se recalcula todo.
-    await this.step('revisar la ubicación', async () => {
-      if (!(await this.engine.updateLocationIfMoved())) return;
-      await this.notifications.reschedule();
-      await this.background.sync();
-    });
+    await this.step('revisar la ubicación', () => this.followLocation());
+  }
+
+  /** Al volver a primer plano: riego en curso, balance, avisos y worker al día. */
+  private async onResume(): Promise<void> {
+    await this.watering.check();
+    await this.engine.refresh();
+    await this.background.collectMeasured();
+    await this.changes.sync();
+    await this.followLocation();
+  }
+
+  private async followLocation(): Promise<void> {
+    if (await this.engine.updateLocationIfMoved()) await this.changes.sync();
   }
 
   private async step(name: string, run: () => Promise<unknown>): Promise<void> {

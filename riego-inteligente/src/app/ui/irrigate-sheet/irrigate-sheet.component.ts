@@ -1,0 +1,124 @@
+import { Component, computed, inject, output, signal } from '@angular/core';
+import { IonButton, IonContent, IonModal, IonRange, IonToggle } from '@ionic/angular/standalone';
+import { type ISODate, toISODate } from '../../core/dates';
+import { fmt } from '../../core/format';
+import { IrrigationEngineService } from '../../core/irrigation-engine.service';
+import {
+  LOG_DAYS_BACK,
+  alreadyWatered,
+  irrigationOptions,
+  irrigationPreview,
+  maxMinutesFor,
+  missingOn,
+  recommendedMinutes,
+} from '../../core/irrigation-log';
+import { HAND_PARTS, partLength } from '../../core/watering-timer';
+import { BalanceChangesService } from '../balance-changes.service';
+import { DayPickerComponent } from '../day-picker/day-picker.component';
+import { inputChecked, inputNumber } from '../ion-events';
+import { WateringService } from '../watering-bar/watering.service';
+
+/** `log`: anotar un riego ya hecho (de hoy o de otro día). `water`: regar ahora con el cronómetro. */
+export type IrrigateMode = 'log' | 'water';
+
+const DEFAULT_MINUTES = 10;
+
+/** Hoja inferior de riego: anotar uno hecho o empezar uno con el cronómetro. */
+@Component({
+  selector: 'app-irrigate-sheet',
+  imports: [DayPickerComponent, IonButton, IonContent, IonModal, IonRange, IonToggle],
+  templateUrl: './irrigate-sheet.component.html',
+  styleUrls: ['../sheet.scss', './irrigate-sheet.component.scss'],
+})
+export class IrrigateSheetComponent {
+  private engine = inject(IrrigationEngineService);
+  private changes = inject(BalanceChangesService);
+  private watering = inject(WateringService);
+
+  /** Se anotó un riego de hoy: el panel lo celebra con el aspersor. */
+  readonly loggedToday = output<void>();
+
+  readonly fmt = fmt;
+  readonly number = inputNumber;
+  readonly checked = inputChecked;
+  readonly parts = HAND_PARTS;
+  readonly daysBack = LOG_DAYS_BACK;
+
+  readonly isOpen = signal(false);
+  readonly mode = signal<IrrigateMode>('log');
+  /** Día del riego que se anota (al regar ahora, siempre hoy). */
+  readonly date = signal<ISODate>(toISODate(new Date()));
+  readonly minutes = signal(DEFAULT_MINUTES);
+  /** true: "lo recomendado", que repone todo el déficit (no los minutos redondeados). */
+  readonly full = signal(false);
+  /** Avisar para cambiar de parte (riego a mano). */
+  readonly byParts = signal(false);
+  readonly saving = signal(false);
+
+  private readonly snap = this.engine.snapshot;
+  readonly today = computed(() => this.snap()?.today ?? toISODate(new Date()));
+  readonly isToday = computed(() => this.date() === this.today());
+
+  readonly recommended = computed(() => recommendedMinutes(this.snap(), this.date()));
+  readonly max = computed(() => maxMinutesFor(this.recommended()));
+  readonly options = computed(() => irrigationOptions(this.recommended(), this.isToday()));
+  readonly preview = computed(() => irrigationPreview(this.snap(), this.date(), this.minutes(), this.full()));
+  readonly already = computed(() => alreadyWatered(this.snap(), this.date()));
+  readonly partLength = computed(() => partLength(this.minutes(), HAND_PARTS));
+
+  open(mode: IrrigateMode): void {
+    this.setMode(mode);
+    this.setDate(this.today());
+    this.byParts.set(!!this.snap()?.settings.waterByParts);
+    this.isOpen.set(true);
+  }
+
+  setMode(mode: IrrigateMode): void {
+    this.mode.set(mode);
+    if (mode === 'water') this.setDate(this.today());
+  }
+
+  /** Elige el día y propone lo que faltaba reponer ese día. */
+  setDate(date: ISODate): void {
+    this.date.set(date);
+    this.pick(this.recommended() ?? DEFAULT_MINUTES, this.recommended() !== null);
+  }
+
+  pick(minutes: number, full: boolean): void {
+    this.minutes.set(minutes);
+    this.full.set(full);
+  }
+
+  /** El control deslizante avisa también al cambiar por código (otro día, una opción): solo cuenta si se movió. */
+  slide(minutes: number): void {
+    if (Number.isFinite(minutes) && minutes !== this.minutes()) this.pick(minutes, false);
+  }
+
+  async confirm(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      this.isOpen.set(false);
+      if (this.mode() === 'log') await this.log();
+      else await this.start();
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private async log(): Promise<void> {
+    if (this.isToday()) this.loggedToday.emit();
+    await this.changes.log({ date: this.date(), minutes: this.full() ? undefined : this.minutes() });
+  }
+
+  private async start(): Promise<void> {
+    const byParts = this.byParts();
+    if (byParts !== !!this.snap()?.settings.waterByParts) await this.engine.saveSettings({ waterByParts: byParts || undefined });
+    const missing = missingOn(this.snap(), this.today());
+    await this.watering.start({
+      targetMin: this.minutes(),
+      parts: byParts ? HAND_PARTS : 1,
+      ...(this.full() && missing !== null ? { mm: missing } : {}),
+    });
+  }
+}

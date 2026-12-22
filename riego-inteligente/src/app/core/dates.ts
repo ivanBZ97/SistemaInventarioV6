@@ -4,7 +4,8 @@ import type { ISODate } from './models';
 
 export type { ISODate } from './models';
 
-export const HOUR_MS = 3_600_000;
+export const MINUTE_MS = 60_000;
+export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 
 export interface TimeOfDay {
@@ -63,8 +64,12 @@ export function weekdayEs(date: ISODate): string {
   return WEEKDAYS[new Date(y, m - 1, d).getDay()];
 }
 
+/** "octubre" */
+export function monthEs(date: ISODate): string {
+  return MONTHS[parts(date)[1] - 1];
+}
+
 /** "jueves 23 de octubre" */
 export function longDateEs(date: ISODate): string {
-  const [, m, d] = parts(date);
-  return `${weekdayEs(date)} ${d} de ${MONTHS[m - 1]}`;
+  return `${weekdayEs(date)} ${parts(date)[2]} de ${monthEs(date)}`;
 }

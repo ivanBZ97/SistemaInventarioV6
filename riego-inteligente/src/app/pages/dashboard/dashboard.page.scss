@@ -27,11 +27,14 @@
   --md-surface-container-highest: var(--glass-strong);
   --md-data-gain: #a9dcff;
   --md-data-loss: #ffc690;
+  /* En una barra, Ionic pinta los botones con este color antes que con el propio: sin él, el engranaje se pierde de noche. */
+  --ion-toolbar-color: #ffffff;
   /* Sin position: la pantalla ya es absoluta (.ion-page) y el cielo se ancla a ella. */
   color: #ffffff;
 }
 ion-header,
-ion-content {
+ion-content,
+ion-footer {
   position: relative;
   z-index: 1;
 }
@@ -106,7 +109,6 @@ ion-content {
   }
 }
 .icon-btn {
-  --color: var(--md-on-surface-variant);
   --padding-start: 8px;
   --padding-end: 8px;
 }
@@ -461,6 +463,16 @@ ion-content {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.tile.link {
+  color: inherit;
+  text-decoration: none;
+  .go {
+    font-size: 20px;
+    color: var(--md-on-surface-variant);
+  }
 }
 
 .list-card {
@@ -486,11 +498,34 @@ ion-content {
   color: var(--md-on-secondary-container);
   font-size: 20px;
 }
+.li-icon.due {
+  background: var(--md-warning-container);
+  color: var(--md-on-warning-container);
+}
 .li-text {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+/* Corte y abono: el texto abre el detalle y el botón anota lo de hoy */
+.care {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.list-item > .chip {
+  flex: none;
+  padding: 0 12px;
 }
 /* Dónde se sembró (chips de filtro M3, selección única) */
 .seed-area {
@@ -606,74 +641,47 @@ ion-content {
   }
 }
 
-/* FAB extendido */
-.fab-spacer {
-  height: 104px;
+/* Acciones de riego al pie */
+.actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
 }
-ion-fab {
-  margin: 0 8px 8px 0;
+app-watering-bar {
+  flex: 1;
+  min-width: 0;
 }
-.efab {
+.action {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  height: 56px;
-  padding: 0 20px 0 16px;
-  border: 0;
-  border-radius: var(--md-shape-lg);
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 26px;
   cursor: pointer;
-  background: #ffffff;
-  color: #0f4d2c;
-  font-weight: 500;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  background: rgba(10, 28, 52, 0.55);
+  color: #ffffff;
+  font: 500 15px/20px var(--md-font);
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
   ion-icon {
-    font-size: 24px;
+    flex: none;
+    font-size: 20px;
   }
-  &:active {
-    box-shadow: var(--md-elev-1);
+  &.main {
+    border-color: transparent;
+    background: #ffffff;
+    color: #0f4d2c;
   }
 }
-
-/* Hoja inferior */
-.sheet {
-  --background: var(--md-surface-container-low);
-  --padding-start: 24px;
-  --padding-end: 24px;
-  --padding-top: 8px;
-}
-.sheet h2 {
-  margin: 16px 0 4px;
-}
-.sheet p {
-  margin: 0 0 16px;
-}
-.sheet-value {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-top: 16px;
-}
-.sheet ion-range {
-  padding: 0 4px;
-}
-.sheet-scale {
-  display: flex;
-  justify-content: space-between;
-}
-.sheet-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 24px 0;
-}
-.chips-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-.sheet p.sheet-left {
-  margin: 16px 0 0;
+.bottom-space {
+  height: 24px;
 }
 
 /* Próximo riego */

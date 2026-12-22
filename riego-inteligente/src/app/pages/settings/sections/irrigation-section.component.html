@@ -137,6 +137,22 @@
       <span slot="end" class="md-body-medium md-variant">m²</span>
     </ion-input>
   </div>
+  @if (form.area()) {
+    <div class="field">
+      <ion-input
+        fill="outline"
+        type="number"
+        inputmode="decimal"
+        label="Precio del agua (opcional)"
+        labelPlacement="floating"
+        helperText="Pesos por m³, con alcantarillado: sale en la boleta del agua. Sirve para ver cuánto cuesta regar cada mes."
+        [value]="form.waterPrice()"
+        (ionInput)="form.waterPrice.set(positive($event))"
+      >
+        <span slot="end" class="md-body-medium md-variant">$/m³</span>
+      </ion-input>
+    </div>
+  }
 
   <div class="chips">
     <button

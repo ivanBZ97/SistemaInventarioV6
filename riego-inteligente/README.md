@@ -5,19 +5,25 @@ y avisa por notificación **cuándo** y **cuántos minutos** regar. Usa el pron�
 [Open-Meteo](https://open-meteo.com) (gratis, sin clave) y, si se configuran, la lluvia y la evapotranspiración
 medidas por una estación de la Dirección Meteorológica de Chile y un sensor de humedad de suelo Tuya / Smart Life.
 
-No tiene servidor: todos los datos y claves quedan en el teléfono.
+No tiene servidor: los datos y las claves se guardan en el teléfono.
 
 ## Qué hace
 
-- **Balance hídrico** con ET0 FAO-56 × Kc estacional (× factor de sombra), lluvia efectiva y riegos registrados.
+- **Balance hídrico** con ET0 FAO-56 × Kc estacional (× factor de sombra), lluvia efectiva y riegos registrados. Si
+  después llega algo de un día pasado (la lluvia que midió la estación, un riego olvidado), se rehace desde ese día.
 - **Pausa por lluvia con ~200 escenarios** (ensambles de Open-Meteo): solo si es probable que lluevan 4 mm o más.
 - **Umbral automático** según el agua útil del suelo (elegido o detectado con SoilGrids) y las raíces del pasto.
-- **Aviso de la mañana** (06:30–08:30, nunca de noche) con los minutos de riego, también con la app cerrada.
+- **Aviso de la mañana** (06:30–08:30, nunca de noche) con los minutos de riego, también con la app cerrada: siempre
+  quedan programados los próximos siete días.
+- **Riegos**: cronómetro que avisa cuándo cambiar de parte y cerrar la llave y se anota solo; registro de hoy o de un día
+  pasado; pregunta a las 20:30 si tocaba regar y no se anotó nada; lista por mes con litros y costo, para copiar en CSV.
+- **Cuidados del pasto**: cuándo toca cortar y abonar según la estación del año, con recordatorio en el aviso.
 - **Lluvia medida casi en tiempo real** por la estación más cercana, con estación de respaldo si deja de publicar.
 - **Sensor de suelo**: su lectura calibrada puede reemplazar al cálculo; se guarda un historial de un año.
 - **Próximo riego** proyectado con el pronóstico, modo **Resiembra** y resumen de agua de los últimos 30 días.
 - **Widget de la pantalla de inicio**: los minutos de riego de hoy en grande, una frase del pasto con tu nombre
   ("Tic tac, Camila.") y el pasto mascota con su ánimo; se mantiene al día con la app cerrada.
+- **Copia de seguridad** en un archivo, para no perder los datos al cambiar de teléfono.
 
 ## Arquitectura
 
@@ -28,7 +34,9 @@ riego-inteligente/
 ├── src/app/
 │   ├── core/                   # lógica sin interfaz
 │   │   ├── models.ts                    # tipos del dominio
-│   │   ├── irrigation-core.ts           # ⭐ motor agronómico: reglas puras (balance, decisión, avisos)
+│   │   ├── irrigation-core.ts           # ⭐ motor agronómico: reglas puras (cuándo y cuánto regar)
+│   │   ├── water-balance.ts             # ⭐ balance día a día: consumo, lluvia útil y cómo se rehace
+│   │   ├── alerts.ts                    # avisos: textos, horas y plan de los próximos siete días
 │   │   ├── dates.ts · format.ts · geo.ts · parse.ts · http.ts   # utilidades puras
 │   │   ├── fao56.ts                     # ET0 Penman-Monteith
 │   │   ├── open-meteo.ts · agromet.ts   # clientes de pronóstico e INIA
@@ -38,24 +46,28 @@ riego-inteligente/
 │   │   ├── soil-water.ts                # umbral automático (FAO-56) y suelo de la zona (SoilGrids)
 │   │   ├── soil-sensor.ts               # calibración del sensor y cuándo reemplaza al balance
 │   │   ├── sensor-history.ts            # historial de mediciones
+│   │   ├── measured-days.ts             # días medidos por la estación que junta el worker
+│   │   ├── irrigation-log.ts · watering-timer.ts · lawn-care.ts   # registro de riegos, cronómetro, corte y abono
+│   │   ├── backup.ts · files.ts         # copia de seguridad en un archivo
 │   │   ├── runner-protocol.ts           # contrato app ↔ worker (eventos, claves, tipos)
 │   │   ├── widget.ts                    # qué muestra el widget hoy y mañana (frases, número, color, ánimo)
 │   │   ├── storage-keys.ts              # claves del almacenamiento local
 │   │   └── *.service.ts                 # servicios Angular: motor, clima, avisos, worker, ubicación, sensor
 │   ├── pages/
 │   │   ├── dashboard/          # panel: dashboard.view.ts (textos y cifras, puro) + página
+│   │   ├── irrigations/        # lista de riegos por mes
 │   │   ├── settings/           # settings-form.ts (borrador) + una sección por componente
 │   │   └── sensor/             # historial del sensor: sensor-chart.ts (geometría, pura) + página
-│   └── ui/                     # pasto ilustrado (y su versión para el widget), snackbar, estilos y helpers
+│   └── ui/                     # pasto ilustrado (y su versión para el widget), hojas de riego y cuidados, cronómetro, estilos
 ├── scripts/widget-art.mjs      # genera los dibujos del widget para Android (npm run widget:art)
 ├── test/                       # pruebas unitarias (node:test) de todo lo puro
 ├── e2e/                        # pruebas de extremo a extremo (Playwright) sobre la app compilada
-└── android/                    # proyecto nativo (el widget está en java/cl/riego/inteligente/widget/)
+└── android/                    # proyecto nativo; en java/cl/riego/inteligente/: widget/, alerts/ (avisos del worker) y files/
 ```
 
 Principios:
 
-- **Las reglas son funciones puras.** Lo que decide si se riega (`irrigation-core.ts`), lo que interpreta a la
+- **Las reglas son funciones puras.** Lo que decide si se riega (`irrigation-core.ts`, `water-balance.ts`), lo que interpreta a la
   estación (`dmc/`) y al sensor (`soil-sensor.ts`), y los textos del panel (`dashboard.view.ts`) no dependen de
   Angular ni de Capacitor: se prueban solos y los comparte el worker en segundo plano.
 - **Un solo dueño del estado.** `IrrigationEngineService` es la única clase que modifica el balance guardado, y
@@ -64,44 +76,51 @@ Principios:
   y la interfaz lo dice. Las respuestas de servicios externos se leen de forma defensiva.
 - **La app y el worker hablan por un contrato explícito** (`runner-protocol.ts`); cada uno tiene su almacén.
 
-## Reglas implementadas (`irrigation-core.ts`)
+## Reglas implementadas (`irrigation-core.ts` y `water-balance.ts`)
 
 | Regla                            | Implementación                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Kc                               | Primavera (sep–nov) 0.80 · Verano (dic–feb) 0.85 · Otoño (mar–may) 0.70 · Invierno (jun–ago) 0.55                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ETc                              | `ET0 × Kc × factor de exposición` (Ajustes → Sol sobre el pasto: pleno sol 1 · media sombra 0,8 · sombra 0,65, factor de microclima de WUCOLS)                                                                                                                                                                                                                                                                                                                                                          |
-| Balance                          | `Déficit_hoy = max(0, Déficit_ayer + ETc_ayer − Lluvia_efectiva_ayer − Riego_ayer)`; lluvia efectiva = 80 % si > 2 mm, si no 0                                                                                                                                                                                                                                                                                                                                                                          |
+| Balance                          | `Déficit_hoy = max(0, Déficit_ayer + ETc_ayer − Lluvia_efectiva_ayer − Riego_ayer)`; lluvia efectiva = 80 % si > 2 mm, si no 0. **Tope:** el agua útil del suelo en la zona de raíces (franco con pasto establecido: 22,5 mm); un suelo ya seco no pierde más, así que tras días sin anotar riegos no se pide regar de más. Cada día cerrado guarda con cuánto déficit empezó: cualquier corrección de los últimos 30 días rehace el balance desde ahí                                                  |
+| Días sin abrir la app            | se le piden al pronóstico todos los días que faltan (hasta 30), con la lluvia que cayó de verdad; los que solo se conocían como pronóstico quedan provisorios y se corrigen al volver a consultar                                                                                                                                                                                                                                                                                                       |
 | Umbral / minutos                 | `déficit ≥ umbral` → `round(déficit / tasa)` min (tasa por defecto 0.6 mm/min). Umbral fijo (8 mm por defecto, 6–12) o **automático** (FAO-56): `p × agua útil × raíces`, con el agua útil de la textura del suelo (tabla 19; o la de SoilGrids, acotada a ese rango), raíces de 10 cm (pasto nuevo) o 15 cm (establecido) y `p = 0,40 + 0,04 × (5 − ETc)` (tabla 22 y su corrección por consumo); entre 3 y 14 mm                                                                                      |
 | Bloqueo lluvia                   | con ensambles, si **≥ 50 % de los escenarios da ≥ 4 mm** ⇒ "Riego pausado por pronóstico de lluvia" (sin ensambles: prob. máx ≥ 50 % **o** ≥ 4 mm pronosticados); hoy, con estación, los escenarios se reducen a lo que falta del día según el reparto horario del pronóstico. Con estación, ≥ 4 mm ya medidos hoy ⇒ "Riego pausado por lluvia", y ≥ 0,5 mm en la última hora ⇒ "Riego pausado: está lloviendo"                                                                                         |
 | Espera la lluvia de mañana       | si mañana es muy probable que llueva lo necesario para dejar el déficit (con el consumo de hoy) bajo la mitad del umbral, al menos 5 mm de lluvia: con ensambles, ≥ 70 % de los escenarios lo traen; sin ellos, prob. ≥ 70 % y la mediana alcanza. Entonces hoy no se riega ("🌧️ Hoy no riegues: mañana llueve"); solo si el déficit no pasa 3 mm sobre el umbral entretanto, y nunca con siembra de todo el jardín                                                                                     |
 | Pronóstico con el pasto muy seco | si el déficit ya supera en más de 3 mm el umbral, un pronóstico de lluvia ya no pausa el riego (la lluvia medida o que está cayendo sí); así esperar una lluvia que no llega nunca seca el pasto de más                                                                                                                                                                                                                                                                                                 |
-| Registrar riego                  | se indican los minutos regados (por defecto, los recomendados): repone minutos × tasa; si fue menos, queda déficit. Se puede deshacer                                                                                                                                                                                                                                                                                                                                                                   |
+| Registrar riego                  | se indican los minutos regados (por defecto, los recomendados): repone minutos × tasa; si fue menos, queda déficit. Se puede anotar el de un día pasado (hasta 30), borrar uno de la lista y deshacer                                                                                                                                                                                                                                                                                                   |
+| Cronómetro                       | «Regar ahora»: cuenta los minutos, se puede pausar y, al regar a mano, avisa cuándo pasar a cada cuarto del pasto. Al terminar avisa que se cierre la llave y anota el riego (si se corta antes, solo lo regado; menos de 30 s no se anota). Sigue aunque Android cierre la app                                                                                                                                                                                                                         |
+| Pregunta de la noche             | a las 20:30, si tocaba regar y no se anotó nada: «¿Regaste hoy?», con los botones «Ya regué» y «Posponer» (se apaga en Ajustes)                                                                                                                                                                                                                                                                                                                                                                         |
+| Corte y abono                    | corte cada 7 días en primavera, 10 en verano, 14 en otoño y 21 en invierno; abono cada 8 semanas en otoño y primavera (o el intervalo que se elija). Lo que toca se suma al aviso de la mañana hasta anotarlo; en resiembra no se recuerda cortar                                                                                                                                                                                                                                                       |
 | Avisos sin sonido                | opción en Ajustes: el aviso de "Hoy no hace falta regar" llega por un canal silencioso                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Litros                           | con la superficie del pasto (Ajustes), 1 mm en 1 m² = 1 litro; resumen de los últimos 30 días en el panel                                                                                                                                                                                                                                                                                                                                                                                               |
+| Litros                           | con la superficie del pasto (Ajustes), 1 mm en 1 m² = 1 litro; resumen de los últimos 30 días en el panel. Con el precio del m³, cuánto costó el agua de cada mes                                                                                                                                                                                                                                                                                                                                       |
 | Lluvia de hoy (estación)         | lo medido hoy hasta la última lectura baja el déficit actual (80 % si > 2 mm; tras un riego o ajuste de hoy solo cuenta lo caído después); para mañana cuenta el máximo entre lo medido y lo pronosticado                                                                                                                                                                                                                                                                                               |
 | Viento                           | > 25 km/h ⇒ aviso "riega temprano" en la alerta                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Sin riego nocturno               | toda alerta de riego se fuerza a 06:30–08:30 (`clampToIrrigationWindow`)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Resiembra                        | 10 días; al activarlo se elige dónde se sembró. **Todo el jardín:** se riega al llegar a 2 mm de déficit (riego corto casi a diario, "🌱 Riego de siembra") y a las 13:00, si `tmax ≥ 20 °C`, un riego corto de todo el jardín. **Por sectores:** el pasto sigue su umbral, el aviso de la mañana recuerda rociar lo sembrado y a las 13:00 (`tmax ≥ 20 °C`) envía "🌱 Modo Resiembra: Rocía solo los parches…". Si la estación ya midió lluvia hoy, el aviso de las 13:00 dice que no hace falta regar |
-| Humedad útil                     | 0 mm = 100 %, 12 mm = 20 % (lineal)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Humedad útil                     | 0 mm de déficit = 100 % y 0 % al gastar toda el agua útil del suelo y las raíces elegidos (sin elegir suelo, 15 mm)                                                                                                                                                                                                                                                                                                                                                                                     |
 
-El riego registrado ("Ya regué", "Registrar riego") descuenta el déficit en el momento (por eso el balance diario
-no lo vuelve a restar) y queda en el historial que alimenta el gráfico.
+Frecuencias de corte y abono: guías de jardinería chilenas y de extensión universitaria (Illinois, Maine, Ohio State,
+Universidad de California), resumidas en `lawn-care.ts`.
 
 ## Alertas con la app cerrada
 
-1. **Alarma exacta** (`LocalNotifications`, `allowWhileIdle`): la app deja programada la alerta del día siguiente
-   a las 06:30 con los botones **✅ Ya regué** / **⏳ Posponer a mañana** (también 13:00 en modo resiembra).
-2. **Worker en segundo plano** (`@capacitor/background-runner`, WorkManager ~cada 15 min): baja el clima y
-   reprograma esas mismas alertas (mismo id ⇒ se reemplazan) con el mismo motor, de modo que el contenido
-   está fresco aunque no abras la app. Si el teléfono estuvo apagado y estamos dentro de 06:30–08:30 sin
-   alerta programada para hoy, la emite al instante.
+1. **Alarmas exactas** (`LocalNotifications`, `allowWhileIdle`): la app deja programados los avisos de los próximos
+   siete días (`planNotifications`, en `core/alerts.ts`): el de la mañana, con los botones **✅ Ya regué** / **⏳ Posponer
+   a mañana**, el de las 13:00 en modo Resiembra y la pregunta de las 20:30. «Ya regué» anota el agua que recomendó ese
+   aviso en su día, aunque se toque después.
+2. **Worker en segundo plano** (`@capacitor/background-runner`, WorkManager ~cada 15 min): baja el clima, junta los días
+   que mide la estación y recalcula esos mismos avisos con el mismo motor, de modo que el contenido está fresco aunque
+   no abras la app. Deja el plan en su almacén (`RUNNER_KV.alerts`) y el código nativo de la app
+   (`alerts/RiegoAlerts.java`) lo programa con el mismo plugin que usa la app: mismos ids, así que unos reemplazan a
+   otros, y se quitan los que ya no corresponden. No se usa el `CapacitorNotifications` del worker porque toma la hora
+   como UTC (en Chile los avisos salían 3 h tarde) y no maneja canales ni botones.
 
-Limitaciones honestas: WorkManager no es exacto (por eso la alarma exacta es la vía principal) y algunos
-fabricantes matan procesos en segundo plano: excluye la app del ahorro de batería
-(<https://dontkillmyapp.com>). El worker no puede cancelar alertas, así que en días sin riego programa un
-mensaje "✅ Hoy no hace falta regar" que sobrescribe cualquier alerta obsoleta. Los botones de acción en
-notificaciones creadas por el worker dependen de que el tipo de acción esté registrado (la app lo registra
-al abrirse); si no aparecieran, el toque abre el Dashboard, que tiene las mismas acciones.
+Si el teléfono estuvo apagado y al encenderlo aún estamos entre la hora del aviso y las 08:30 sin uno programado para
+hoy, sale al instante. Un aviso calculado hace dos días o más lo dice en su texto.
+
+Limitaciones honestas: WorkManager no es exacto (por eso la alarma exacta es la vía principal) y algunos fabricantes
+matan procesos en segundo plano: excluye la app del ahorro de batería (<https://dontkillmyapp.com>).
 
 ## Widget de la pantalla de inicio
 
@@ -138,7 +157,7 @@ npm install
 
 npm start                # la interfaz en el navegador (avisos y worker solo funcionan en Android)
 npm run check            # formato + lint + tipos + pruebas (lo mismo que exige CI)
-npm run e2e              # compila y recorre las tres pantallas en un navegador (Playwright)
+npm run e2e              # compila y recorre la app en un navegador (Playwright)
 npm run build            # worker (runner/dist) + Angular → www/
 npm run apk:debug        # build + cap sync + gradle → android/app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -150,26 +169,32 @@ npm run apk:debug        # build + cap sync + gradle → android/app/build/outpu
 | `npm run typecheck`    | `tsc` sobre la app, el worker y la configuración de Capacitor      |
 | `npm run format:check` | Prettier (`npm run format` lo corrige)                             |
 
+El código nativo tiene sus propias pruebas (Robolectric, sin teléfono ni emulador): en `android/`,
+`./gradlew :app:testDebugUnitTest`. Comprueban la hora, el canal y los botones de los avisos del worker y el guardado
+de archivos.
+
 **Integración continua** (`.github/workflows/build-apk.yml`): cada push y cada pull request pasan por
 `check` y por las pruebas de extremo a extremo (`e2e/`, con el reloj fijo y la red simulada). El APK de
-depuración solo se compila y publica en el release `apk-latest` ("build N") si `check` pasa; ese release es el
-que la app revisa para avisar de una versión nueva. Cada APK lleva N como `versionCode`.
+depuración solo se compila y publica en el release `apk-latest` ("build N") si `check` y las pruebas nativas pasan; ese
+release es el que la app revisa para avisar de una versión nueva. Cada APK lleva N como `versionCode`.
 
 El APK se firma con `android/app/debug.keystore`, que está en el repositorio a propósito (contraseña `android`,
 alias `androiddebugkey`): así cada APK compilado en GitHub se instala encima del anterior y conserva los datos.
 Para publicar en Play Store se usaría otra clave, privada.
 
-Si se regenera el proyecto nativo (`npx cap add android`) hay que volver a aplicar: los permisos del manifiesto
-(abajo), el `flatDir` del background-runner, los bloques `signingConfigs.debug` y `versionCode` de
-`android/app/build.gradle` y el widget (`RiegoApplication`, el paquete `widget/` con sus recursos `widget_*`, el
-`receiver` y `android:name` del manifiesto, y `registerPlugin` en `MainActivity`).
+Si se regenera el proyecto nativo (`npx cap add android`) hay que volver a aplicar: los permisos y las reglas de copia
+del manifiesto (abajo; `res/xml*/`), el `flatDir` del background-runner, los bloques `signingConfigs.debug`,
+`versionCode`, `testOptions` y Robolectric de `android/app/build.gradle`, y el código propio (`RiegoApplication`, los
+paquetes `widget/`, `alerts/` y `files/`, los recursos `widget_*` e `ic_stat_riego`, el `receiver` y `android:name` del
+manifiesto, y los `registerPlugin` de `MainActivity`).
 
 ### Permisos (`android/app/src/main/AndroidManifest.xml`, ya incluidos)
 
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+<uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 <uses-permission android:name="android.permission.WAKE_LOCK" />
 <uses-permission android:name="android.permission.VIBRATE" />
@@ -177,8 +202,10 @@ Si se regenera el proyecto nativo (`npx cap add android`) hay que volver a aplic
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 ```
 
-En el primer arranque la app pide el permiso de notificaciones; en **Ajustes → Alarmas exactas** abre la pantalla
-del sistema para permitir "Alarmas y recordatorios" (Android 12+).
+En el primer arranque la app pide el permiso de notificaciones. Las alarmas exactas vienen concedidas
+(`USE_EXACT_ALARM` desde Android 13); si en Android 12 se quitaron, **Ajustes → Alarmas exactas** abre la pantalla del
+sistema para volver a permitir "Alarmas y recordatorios". `ACCESS_BACKGROUND_LOCATION`, que agrega el
+background-runner, se quita del manifiesto: el worker no lee la ubicación.
 
 ## Ubicación
 
@@ -283,11 +310,20 @@ teléfono. Se alimenta de las lecturas de la app, de las del worker (que la app 
 de Tuya lo permite, de los reportes de los últimos 7 días que guarda su nube. Se ve por periodo (24 h, 7 y 30 días,
 todo) en un gráfico en escalones con los niveles de calibración y los riegos, una tabla por día y copia en CSV.
 
+## Copia de seguridad
+
+Ajustes → **Copia de seguridad** guarda en un archivo JSON (`riego-inteligente-AAAA-MM-DD.json`), donde se elija, los
+ajustes, el balance, los riegos, los cortes y abonos y las mediciones del sensor. **No incluye las claves** (DMC, INIA,
+Tuya): el archivo puede terminar en un correo o en la nube. Al restaurar se conservan las que ya tenga el teléfono; en
+uno nuevo hay que volver a escribirlas. La restauración pide confirmación y se puede deshacer.
+
 ## Privacidad y seguridad
 
 - No hay servidor ni analítica: el estado, el historial, tu nombre para el widget y las claves (token de la DMC,
-  clave de INIA, Access Secret de Tuya) se guardan solo en el almacenamiento privado de la app (Capacitor
-  Preferences). Android puede incluirlo en la copia de seguridad de la cuenta de Google del teléfono (`allowBackup`).
+  clave de INIA, Access Secret de Tuya) se guardan en el almacenamiento privado de la app (Capacitor Preferences).
+- La copia automática de Android a la cuenta de Google incluye ese almacenamiento **solo si va cifrada** de extremo a
+  extremo con el bloqueo de pantalla (`res/xml*/data_extraction_rules.xml` y `backup_rules.xml`); sin bloqueo de
+  pantalla no se sube nada.
 - Las claves viajan únicamente al servicio al que pertenecen, por HTTPS. Los diagnósticos que se pueden copiar
   ocultan usuario y token (`redact`).
 - A los ensambles de Open-Meteo y a SoilGrids se les envía la ubicación redondeada a dos decimales (~1 km): sus

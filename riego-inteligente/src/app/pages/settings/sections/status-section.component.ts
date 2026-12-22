@@ -115,7 +115,10 @@ export class StatusSectionComponent implements OnInit {
       const [runner, permissions, plan] = await Promise.all([
         this.background.status(),
         this.notifications.checkStatus().catch(() => null),
-        this.engine.plan(true).catch((): PlannedNotification[] => []),
+        this.engine.plan(true).then(
+          (p) => p.notifications,
+          (): PlannedNotification[] => [],
+        ),
         this.updates.check(force), // nunca falla
       ]);
       const now = Date.now();

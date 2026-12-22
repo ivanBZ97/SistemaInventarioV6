@@ -1,0 +1,93 @@
+<ion-modal
+  class="md-sheet"
+  [isOpen]="isOpen()"
+  (didDismiss)="isOpen.set(false)"
+  [initialBreakpoint]="0.86"
+  [breakpoints]="[0, 0.86]"
+  [handle]="true"
+>
+  <ng-template>
+    <ion-content class="sheet">
+      <div class="segments" role="tablist" aria-label="Riego">
+        <button
+          type="button"
+          class="segment"
+          role="tab"
+          [class.on]="mode() === 'log'"
+          [attr.aria-selected]="mode() === 'log'"
+          (click)="setMode('log')"
+        >
+          Ya regué
+        </button>
+        <button
+          type="button"
+          class="segment"
+          role="tab"
+          [class.on]="mode() === 'water'"
+          [attr.aria-selected]="mode() === 'water'"
+          (click)="setMode('water')"
+        >
+          Regar ahora
+        </button>
+      </div>
+
+      @if (mode() === 'log') {
+        <p class="md-body-medium md-variant">¿Qué día regaste y cuántos minutos?</p>
+        <app-day-picker [date]="date()" [today]="today()" [back]="daysBack" label="Día del riego" (picked)="setDate($event)" />
+      } @else {
+        <p class="md-body-medium md-variant">El cronómetro te avisa cuándo cerrar la llave y el riego se anota solo.</p>
+      }
+
+      <div class="sheet-value">
+        <span class="md-display-small">{{ minutes() }} min</span>
+        <span class="md-body-small md-variant">{{ preview().water }}</span>
+      </div>
+      <ion-range
+        class="m3-slider"
+        [min]="1"
+        [max]="max()"
+        [step]="1"
+        [value]="minutes()"
+        aria-label="Minutos de riego"
+        (ionInput)="slide(number($event))"
+      />
+      <div class="sheet-scale md-body-small md-variant">
+        <span>1 min</span><span>{{ max() }} min</span>
+      </div>
+      <div class="chips-row">
+        @for (m of options(); track m.min) {
+          <button
+            type="button"
+            class="chip"
+            [class.on]="minutes() === m.min && full() === m.full"
+            [attr.aria-pressed]="minutes() === m.min && full() === m.full"
+            (click)="pick(m.min, m.full)"
+          >
+            {{ m.label }}
+          </button>
+        }
+      </div>
+      <p class="md-body-medium sheet-left">{{ preview().left }}</p>
+      @if (already(); as note) {
+        <p class="md-body-medium sheet-note warn">{{ note }}</p>
+      }
+
+      @if (mode() === 'water') {
+        <div class="parts">
+          <div class="parts-text">
+            <span class="md-body-large">Avisarme para cambiar de parte</span>
+            <span class="md-body-medium md-variant"
+              >Al regar a mano: divide el pasto en {{ parts }} partes iguales, {{ partLength() }} cada una</span
+            >
+          </div>
+          <ion-toggle [checked]="byParts()" (ionChange)="byParts.set(checked($event))" aria-label="Avisarme para cambiar de parte" />
+        </div>
+      }
+
+      <div class="sheet-actions">
+        <ion-button fill="clear" (click)="isOpen.set(false)">Cancelar</ion-button>
+        <ion-button (click)="confirm()" [disabled]="saving()">{{ mode() === 'log' ? 'Registrar' : 'Empezar' }}</ion-button>
+      </div>
+    </ion-content>
+  </ng-template>
+</ion-modal>

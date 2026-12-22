@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as dmc from '../src/app/core/dmc.ts';
 import * as c from '../src/app/core/irrigation-core.ts';
+import * as al from '../src/app/core/alerts.ts';
 import * as lm from '../src/app/core/lawn-mood.ts';
 
 // Zona horaria de Chile, como el teléfono (octubre: UTC−3).
@@ -102,7 +103,11 @@ test('la lluvia que ya cayó hoy baja el déficit: 9 mm − 80 % de 3 mm = 6,6 m
   assert.equal(next.timeline[0].irrigate, false);
   assert.ok(Math.abs(next.timeline[0].deficitMm - 6.6) < 1e-9);
   // y mañana el balance cuenta la lluvia de hoy
-  assert.ok(Math.abs(c.rollForward(st(), w, '2026-01-14').state.deficitMm - 10) < 1e-9);
+  const tomorrow = c.settleBalance({
+    ...{ state: st(), history: [], irrigations: [], weather: w, weatherFrom: '2026-01-14' },
+    ...{ today: '2026-01-14', factor: 1, capMm: 22.5 },
+  });
+  assert.ok(Math.abs(tomorrow.state.deficitMm - 10) < 1e-9);
 });
 
 test('con 4 mm ya medidos se pausa aunque el pronóstico diga 0 %', () => {
@@ -121,7 +126,7 @@ test('con 4 mm ya medidos se pausa aunque el pronóstico diga 0 %', () => {
   );
   assert.equal(ev.status, 'paused_rain');
   assert.equal(ev.rainBlockReason, 'measured');
-  const n = c.morningNotification(ev, c.atTime('2026-01-13', c.MORNING));
+  const n = al.morningNotification(ev, c.atTime('2026-01-13', al.MORNING));
   assert.equal(n.title, '🌧️ Riego pausado por lluvia');
   assert.match(n.body, /hoy ya llovieron 5 mm en tu sector/);
 });
@@ -131,7 +136,7 @@ test('si está lloviendo se pausa, aunque haya caído poco', () => {
   assert.equal(ev.status, 'paused_rain');
   assert.equal(ev.rainBlockReason, 'raining');
   assert.equal(ev.rainingNow, true);
-  const n = c.morningNotification(ev, c.atTime('2026-01-13', c.MORNING));
+  const n = al.morningNotification(ev, c.atTime('2026-01-13', al.MORNING));
   assert.equal(n.title, '🌧️ Riego pausado: está lloviendo');
   assert.match(n.body, /está lloviendo en tu sector \(1 mm hasta ahora\)/);
   assert.equal(
@@ -146,10 +151,10 @@ test('si está lloviendo se pausa, aunque haya caído poco', () => {
 test('el pronóstico sigue pausando como antes, con su texto', () => {
   const ev = c.evaluate(st(), [wx('2026-01-13', { precipitationProbMax: 70, live: liveOf([]) })], S, '2026-01-13');
   assert.equal(ev.rainBlockReason, 'forecast');
-  assert.equal(c.morningNotification(ev, c.atTime('2026-01-13', c.MORNING)).title, '🌧️ Riego pausado por pronóstico de lluvia');
+  assert.equal(al.morningNotification(ev, c.atTime('2026-01-13', al.MORNING)).title, '🌧️ Riego pausado por pronóstico de lluvia');
 });
 
-test('tras un riego o ajuste de hoy solo cuenta la lluvia caída después', () => {
+test('tras un ajuste de hoy solo cuenta la lluvia caída después', () => {
   const w = [
     wx('2026-01-13', {
       live: liveOf([
@@ -159,20 +164,20 @@ test('tras un riego o ajuste de hoy solo cuenta la lluvia caída después', () =
     }),
   ];
   // Ajuste a las 04:00 a 9 mm: la lluvia de las 02:00 ya estaba considerada, la de las 05:00 no.
-  const ev = c.evaluate(st({ resetDate: '2026-01-13', resetAt: at(4) }), w, S, '2026-01-13');
+  const fixed = { date: '2026-01-13', at: at(4), mm: 9 };
+  const ev = c.evaluate(st({ fixed }), w, S, '2026-01-13');
   assert.ok(Math.abs(ev.deficitMm - 6.6) < 1e-9);
   assert.ok(Math.abs(ev.projectedDeficitMm - 10) < 1e-9); // la de las 02:00 tampoco se cuenta para mañana
-  // Ajuste de hoy guardado por la versión anterior (sin hora): no se descuenta nada.
-  assert.equal(c.evaluate(st({ resetDate: '2026-01-13' }), w, S, '2026-01-13').deficitMm, 9);
   // Ajuste de ayer: cuenta toda la lluvia de hoy.
-  assert.ok(Math.abs(c.evaluate(st({ resetDate: '2026-01-12', resetAt: at(4) - 86_400_000 }), w, S, '2026-01-13').deficitMm - 4.2) < 1e-9);
+  const yesterday = { date: '2026-01-12', at: at(4) - 86_400_000, mm: 9 };
+  assert.ok(Math.abs(c.evaluate(st({ fixed: yesterday }), w, S, '2026-01-13').deficitMm - 4.2) < 1e-9);
 });
 
 test('el aviso de la mañana usa la lluvia de la madrugada', () => {
   const w = [wx('2026-01-13', { live: liveOf([[3, 6]]) }), wx('2026-01-14')];
-  const p = c.planNotifications({ state: st({ deficitMm: 13 }), weather: w, settings: S, now: new Date(2026, 0, 13, 5, 0) });
+  const p = al.planNotifications({ state: st({ deficitMm: 13 }), weather: w, settings: S, now: new Date(2026, 0, 13, 5, 0) });
   assert.equal(p.notifications[0].title, '🌧️ Riego pausado por lluvia');
-  const ok = c.planNotifications({
+  const ok = al.planNotifications({
     state: st({ deficitMm: 9 }),
     weather: [wx('2026-01-13', { live: liveOf([[3, 3]]) }), wx('2026-01-14')],
     settings: S,

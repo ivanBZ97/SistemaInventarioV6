@@ -4,11 +4,26 @@ import type { Evaluation, IrrigationStatus } from './models';
 export type Mood = 'happy' | 'content' | 'thirsty' | 'wilted';
 export type Scene = 'sun' | 'rain' | 'wind' | 'cloud';
 
-/** humedad útil (0–100) + decisión de riego → ánimo. */
-export function lawnMood(humidityPct: number, status: IrrigationStatus): Mood {
-  if (humidityPct < 35) return 'wilted';
-  if (status === 'irrigate' || humidityPct < 55) return 'thirsty';
-  return humidityPct >= 80 ? 'happy' : 'content';
+/** Qué tan cerca está de necesitar agua: déficit ÷ umbral de riego (1 = toca regar). */
+export type DrynessLevel = 'good' | 'warn' | 'bad';
+
+const dryness = (deficitMm: number, thresholdMm: number) => (thresholdMm > 0 ? deficitMm / thresholdMm : 0);
+
+/** Color del indicador de humedad: bien, pronto o ya pasado el umbral. */
+export function drynessLevel(deficitMm: number, thresholdMm: number): DrynessLevel {
+  const d = dryness(deficitMm, thresholdMm);
+  return d <= 0.75 ? 'good' : d <= 1.125 ? 'warn' : 'bad';
+}
+
+/**
+ * Déficit frente al umbral normal del jardín (sin el de siembra) + decisión de riego → ánimo. Se mide contra el umbral
+ * y no con el % de humedad: un suelo arenoso y uno arcilloso piden agua con humedades muy distintas.
+ */
+export function lawnMood(deficitMm: number, thresholdMm: number, status: IrrigationStatus): Mood {
+  const d = dryness(deficitMm, thresholdMm);
+  if (d > 1.22) return 'wilted';
+  if (status === 'irrigate' || d > 0.84) return 'thirsty';
+  return d <= 0.375 ? 'happy' : 'content';
 }
 
 /** Clima que se dibuja detrás del pasto: lluvia (medida o pronosticada) > viento > nublado (frío) > sol. */

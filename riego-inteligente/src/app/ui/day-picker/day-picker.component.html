@@ -1,0 +1,34 @@
+<div class="days" role="radiogroup" [attr.aria-label]="label()">
+  @for (d of options(); track d.date) {
+    <button
+      type="button"
+      class="chip"
+      role="radio"
+      [class.on]="date() === d.date"
+      [attr.aria-checked]="date() === d.date"
+      (click)="pick(d.date)"
+    >
+      {{ d.label }}
+    </button>
+  }
+  <button
+    type="button"
+    class="chip"
+    role="radio"
+    [class.on]="other() !== null"
+    [attr.aria-checked]="other() !== null"
+    (click)="openCalendar(field)"
+  >
+    {{ other() ?? 'Otro día' }}
+  </button>
+  <input
+    #field
+    type="date"
+    tabindex="-1"
+    aria-label="Elegir otro día"
+    [min]="first()"
+    [max]="today()"
+    [value]="date()"
+    (change)="pick(field.value)"
+  />
+</div>

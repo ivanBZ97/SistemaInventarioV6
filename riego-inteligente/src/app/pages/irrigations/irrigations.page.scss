@@ -1,0 +1,25 @@
+.summary {
+  margin: 0 24px 12px;
+}
+.empty {
+  padding: 16px;
+  p {
+    margin: 0 0 8px;
+  }
+}
+.note {
+  margin: 16px 24px 32px;
+}
+.remove {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font-size: 20px;
+  cursor: pointer;
+}

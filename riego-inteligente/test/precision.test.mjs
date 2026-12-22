@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../src/app/core/irrigation-core.ts';
+import * as al from '../src/app/core/alerts.ts';
 import * as rc from '../src/app/core/rain-chance.ts';
 import * as sw from '../src/app/core/soil-water.ts';
 import * as v from '../src/app/pages/dashboard/dashboard.view.ts';
@@ -66,7 +67,7 @@ test('pausa por pronóstico con ensambles: no por una llovizna probable, sí si 
 });
 
 test('evaluación con ensambles: se riega pese a la llovizna y la pausa explica la probabilidad de 4 mm', () => {
-  const at = c.atTime('2026-11-24', c.MORNING);
+  const at = c.atTime('2026-11-24', al.MORNING);
   const drizzle = c.evaluate(
     st(),
     [wx('2026-11-24', { precipitationProbMax: 80, precipitationMm: 1.5, rainMembers: members(100, 10, 5) })],
@@ -85,7 +86,7 @@ test('evaluación con ensambles: se riega pese a la llovizna y la pausa explica 
   assert.equal(front.status, 'paused_rain');
   assert.equal(front.rainBlockReason, 'forecast');
   assert.equal(front.rainUsefulProbPct, 60);
-  assert.equal(c.morningNotification(front, at).body, 'Déficit de 9 mm, pero hay 60% de prob. de 4 mm o más de lluvia hoy.');
+  assert.equal(al.morningNotification(front, at).body, 'Déficit de 9 mm, pero hay 60% de prob. de 4 mm o más de lluvia hoy.');
   assert.equal(v.recommendation(snapOf(front)).detail, '60 % de probabilidad de 4 mm o más · 3 mm previstos hoy.');
   const tiles = v.todayTiles(front);
   assert.equal(tiles[1].note, '60% de prob. de 4 mm o más');
@@ -93,7 +94,7 @@ test('evaluación con ensambles: se riega pese a la llovizna y la pausa explica 
   // Sin ensambles, los textos de siempre.
   const old = c.evaluate(st(), [wx('2026-11-24', { precipitationProbMax: 70, precipitationMm: 6 })], S, '2026-11-24');
   assert.equal(old.rainUsefulProbPct, null);
-  assert.equal(c.morningNotification(old, at).body, 'Déficit de 9 mm, pero hay 70% de prob. de lluvia hoy.');
+  assert.equal(al.morningNotification(old, at).body, 'Déficit de 9 mm, pero hay 70% de prob. de lluvia hoy.');
 });
 
 test('espera la lluvia de mañana con ensambles: solo si ≥ 70 % de los escenarios trae lo que hace falta', () => {
@@ -108,7 +109,7 @@ test('espera la lluvia de mañana con ensambles: solo si ≥ 70 % de los escenar
   assert.equal(ev.rainBlockReason, 'tomorrow');
   assert.equal(ev.rainTomorrowCoverProbPct, 75);
   assert.match(
-    c.morningNotification(ev, c.atTime('2026-11-24', c.MORNING)).body,
+    al.morningNotification(ev, c.atTime('2026-11-24', al.MORNING)).body,
     /mañana se esperan 12 mm \(75% de prob\. de que basten para reponerlo\)\. Si no llueve, se riega mañana\.$/,
   );
   assert.equal(
@@ -193,11 +194,6 @@ test('sombra: el pasto consume menos (ETc × 0,8 o × 0,65) y el riego se espaci
   assert.equal(c.forecastNextIrrigation(fresh, w, S, '2026-11-24').date, '2026-11-26'); // 0 → 4 → 8
   assert.equal(c.forecastNextIrrigation(fresh, w, shadeSettings, '2026-11-24').date, '2026-11-28'); // 0 → 2,6 → … → 10,4
 
-  // La ET0 medida corrige los días ya contados con el mismo factor (no inventa diferencias).
-  const history = [{ date: '2026-11-23', etcMm: 2.6, effectiveRainMm: 0 }];
-  const r = c.reconcileObservedEt0(st({ deficitMm: 5 }), history, { '2026-11-23': 5 }, 0.65);
-  assert.equal(r.changed, false);
-  near(c.reconcileObservedEt0(st({ deficitMm: 5 }), history, { '2026-11-23': 6 }, 0.65).state.deficitMm, 5.52);
   // El gráfico estima los días sin historial con el mismo factor.
   near(c.buildChart('2026-11-24', [], w, [], 0.65).at(-1).etcMm, 2.6);
 });

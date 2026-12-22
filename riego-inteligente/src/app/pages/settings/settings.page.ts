@@ -1,6 +1,7 @@
 import { Component, type OnInit, inject, signal } from '@angular/core';
 import { IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular/standalone';
 import { SettingsForm } from './settings-form';
+import { BackupSectionComponent } from './sections/backup-section.component';
 import { IrrigationSectionComponent } from './sections/irrigation-section.component';
 import { LocationSectionComponent } from './sections/location-section.component';
 import { NotificationsSectionComponent } from './sections/notifications-section.component';
@@ -23,6 +24,7 @@ import { WidgetSectionComponent } from './sections/widget-section.component';
     IonHeader,
     IonTitle,
     IonToolbar,
+    BackupSectionComponent,
     IrrigationSectionComponent,
     LocationSectionComponent,
     NotificationsSectionComponent,

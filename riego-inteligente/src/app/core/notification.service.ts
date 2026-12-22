@@ -1,10 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { type LocalNotificationSchema, LocalNotifications } from '@capacitor/local-notifications';
+import { ACTION_TYPE_ID, CHANNEL, type Plan, TIMER_ALERT_ID } from './alerts';
+import { toISODate } from './dates';
 import { IrrigationEngineService } from './irrigation-engine.service';
-import type { PlannedNotification } from './models';
-import { ACTION_TYPE_ID, CHANNEL, NOTIF_ID_MORNING, NOTIF_ID_OVERSEED } from './irrigation-core';
+import type { AlertExtra } from './runner-protocol';
+import { HAND_PARTS, type WateringAlert } from './watering-timer';
 
 /** Permisos de Android para los avisos. `exactAlarms` es null si no se pudo comprobar. */
 export interface PermissionStatus {
@@ -51,6 +52,22 @@ export class NotificationService {
       visibility: 1,
       vibration: true,
     });
+    await LocalNotifications.createChannel({
+      id: CHANNEL.reminder,
+      name: 'Anotar el riego',
+      description: 'Pregunta de las 20:30 si tocaba regar y no se anotó',
+      importance: 3,
+      visibility: 1,
+      vibration: true,
+    });
+    await LocalNotifications.createChannel({
+      id: CHANNEL.timer,
+      name: 'Cronómetro de riego',
+      description: 'Cuándo cambiar de parte y cuándo cerrar la llave',
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+    });
 
     await LocalNotifications.registerActionTypes({
       types: [
@@ -65,30 +82,25 @@ export class NotificationService {
     });
 
     await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
-      void this.onAction(event.actionId).catch((e: unknown) => console.error('No se pudo aplicar la acción del aviso', e));
-    });
-
-    // Al volver a primer plano se refresca el balance y se reprograman las alertas.
-    await App.addListener('resume', () => {
-      void this.onResume().catch((e: unknown) => console.error('No se pudo refrescar al volver a la app', e));
+      void this.onAction(event.actionId, event.notification).catch((e: unknown) =>
+        console.error('No se pudo aplicar la acción del aviso', e),
+      );
     });
 
     await this.ensurePermissions();
   }
 
-  /** Botones del aviso de riego: "Ya regué" y "Posponer a mañana" (un toque en el cuerpo solo abre la app). */
-  private async onAction(actionId: string): Promise<void> {
-    if (actionId === ACTION_DONE) await this.engine.registerIrrigation('notification');
-    else if (actionId === ACTION_SNOOZE) await this.engine.snoozeToday();
+  /**
+   * Botones del aviso de riego (un toque en el cuerpo solo abre la app). El aviso trae su día y el agua que recomendó:
+   * "Ya regué" anota ese riego en ese día, aunque se toque después.
+   */
+  private async onAction(actionId: string, notification: LocalNotificationSchema): Promise<void> {
+    const extra = (notification.extra ?? {}) as Partial<AlertExtra>;
+    const today = toISODate(new Date());
+    if (actionId === ACTION_DONE) await this.engine.registerIrrigation({ source: 'notification', date: extra.date, mm: extra.mm });
+    else if (actionId === ACTION_SNOOZE && (extra.date ?? today) === today) await this.engine.snoozeToday();
     else return;
-    await LocalNotifications.cancel({ notifications: [{ id: NOTIF_ID_MORNING }] });
     await this.reschedule();
-  }
-
-  private async onResume(): Promise<void> {
-    await this.engine.refresh();
-    await this.reschedule();
-    if (await this.engine.updateLocationIfMoved()) await this.reschedule();
   }
 
   /** Permisos actuales, sin pedirlos. null fuera del teléfono. */
@@ -120,6 +132,7 @@ export class NotificationService {
           title: '🧪 Prueba de aviso',
           body: 'Si ves esto, los avisos de riego funcionan.',
           channelId: CHANNEL.morning,
+          isExactNotification: (await this.exactAlarmsAllowed()) !== false,
           schedule: { at: new Date(Date.now() + 5_000), allowWhileIdle: true },
         },
       ],
@@ -139,27 +152,52 @@ export class NotificationService {
     if (Capacitor.isNativePlatform()) await LocalNotifications.changeExactNotificationSetting();
   }
 
-  /** (Re)programa el aviso matutino y el de resiembra (13:00) según el plan vigente. */
+  /** Deja programados los avisos de los próximos días según el plan vigente y quita los que ya no corresponden. */
   async reschedule(): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
-    let planned: PlannedNotification[];
+    let plan: Plan;
     try {
-      planned = await this.engine.plan();
+      plan = await this.engine.plan();
     } catch {
       return; // sin clima ni caché: se conservan las alertas ya programadas
     }
-    await LocalNotifications.cancel({
-      notifications: [{ id: NOTIF_ID_MORNING }, { id: NOTIF_ID_OVERSEED }],
-    });
-    if (!planned.length) return;
+    await LocalNotifications.cancel({ notifications: plan.cancel.map((id) => ({ id })) });
+    await LocalNotifications.removeDeliveredNotificationsById({ ids: plan.cancel });
+    if (!plan.notifications.length) return;
+    // Sin permiso de alarmas exactas se programan igual (pueden llegar tarde). Pedirlas exactas sin el permiso abriría
+    // la pantalla de Android para darlo, cada vez: eso queda en Ajustes, cuando el usuario quiera.
+    const exact = (await this.exactAlarmsAllowed()) !== false;
     await LocalNotifications.schedule({
-      notifications: planned.map((n) => ({
+      notifications: plan.notifications.map((n) => ({
         id: n.id,
         title: n.title,
         body: n.body,
+        largeBody: n.body,
         channelId: n.channelId,
         actionTypeId: n.actions ? ACTION_TYPE_ID : undefined,
+        extra: { date: n.date, mm: n.mm } satisfies AlertExtra,
+        isExactNotification: exact,
         schedule: { at: n.at, allowWhileIdle: true },
+      })),
+    });
+  }
+
+  /** Avisos del cronómetro de riego: reemplazan a los que hubiera (sin ninguno, solo los quita). */
+  async setWateringAlerts(alerts: WateringAlert[]): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    const ids = Array.from({ length: HAND_PARTS + 1 }, (_, i) => TIMER_ALERT_ID + i);
+    await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) });
+    await LocalNotifications.removeDeliveredNotificationsById({ ids });
+    if (!alerts.length) return;
+    const exact = (await this.exactAlarmsAllowed()) !== false;
+    await LocalNotifications.schedule({
+      notifications: alerts.map((a) => ({
+        id: TIMER_ALERT_ID + (a.part ?? 0),
+        title: a.title,
+        body: a.body,
+        channelId: CHANNEL.timer,
+        isExactNotification: exact,
+        schedule: { at: new Date(a.at), allowWhileIdle: true },
       })),
     });
   }

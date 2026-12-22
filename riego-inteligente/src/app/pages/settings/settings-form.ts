@@ -2,7 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { IrrigationEngineService } from '../../core/irrigation-engine.service';
 import { NotificationService } from '../../core/notification.service';
 import { BackgroundService } from '../../core/background.service';
-import { DEFAULT_SETTINGS, MORNING, THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, clamp } from '../../core/irrigation-core';
+import { MORNING } from '../../core/alerts';
+import { DEFAULT_SETTINGS, THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, clamp } from '../../core/irrigation-core';
 import { pad2 } from '../../core/format';
 import { calibrationPoints } from '../../core/soil-sensor';
 import { DEFAULT_STAGE, type ThresholdSettings, baseThreshold } from '../../core/soil-water';
@@ -54,6 +55,8 @@ export class SettingsForm {
   /** Tasa del aspersor (mm/min); NaN mientras el campo está vacío. */
   readonly rate = signal(DEFAULT_SETTINGS.sprinklerRateMmMin);
   readonly area = signal<number | null>(null);
+  /** Precio del agua ($ por m³), para ver cuánto cuesta cada mes. */
+  readonly waterPrice = signal<number | null>(null);
 
   // ───────────── Ubicación ─────────────
   readonly lat = signal(DEFAULT_SETTINGS.latitude);
@@ -111,6 +114,8 @@ export class SettingsForm {
   // ───────────── Notificaciones ─────────────
   readonly morningTime = signal(DEFAULT_MORNING_TIME);
   readonly quietOk = signal(false);
+  /** Preguntar a las 20:30 si se regó, cuando tocaba y no se anotó nada. */
+  readonly logReminder = signal(true);
 
   // ───────────── Widget ─────────────
   /** Cómo te llama el pasto en el widget ("Tic tac, Camila."). */
@@ -121,7 +126,7 @@ export class SettingsForm {
     return this.engine.snapshot()?.settings ?? DEFAULT_SETTINGS;
   }
 
-  /** Carga en el borrador los ajustes guardados. */
+  /** Carga en el borrador los ajustes guardados (al abrir la pantalla o al restaurar una copia). */
   async load(): Promise<void> {
     const { settings: s, elevationM } = await this.engine.ready();
     this.threshold.set(s.thresholdMm);
@@ -131,6 +136,7 @@ export class SettingsForm {
     this.exposure.set(s.exposure ?? 'sun');
     this.rate.set(s.sprinklerRateMmMin);
     this.area.set(s.lawnAreaM2 ?? null);
+    this.waterPrice.set(s.waterPriceM3 ?? null);
     this.lat.set(s.latitude);
     this.lon.set(s.longitude);
     this.placeName.set(s.placeName);
@@ -142,18 +148,17 @@ export class SettingsForm {
     this.agromet.set(s.agromet);
     this.agrometKey.set(s.agromet?.apiKey ?? '');
     const sensor = s.soilSensor;
-    if (sensor) {
-      this.tuyaRegion.set(sensor.region);
-      this.tuyaId.set(sensor.accessId);
-      this.tuyaSecret.set(sensor.accessSecret);
-      this.tuyaDevice.set(sensor.deviceId);
-      this.wetPct.set(sensor.wetPct);
-      this.dryPct.set(sensor.dryPct);
-      this.sensorOn.set(sensor.enabled);
-      this.tempOnly.set(!!sensor.tempOnly);
-    }
+    this.tuyaRegion.set(sensor?.region ?? 'us');
+    this.tuyaId.set(sensor?.accessId ?? '');
+    this.tuyaSecret.set(sensor?.accessSecret ?? '');
+    this.tuyaDevice.set(sensor?.deviceId ?? '');
+    this.wetPct.set(sensor?.wetPct);
+    this.dryPct.set(sensor?.dryPct);
+    this.sensorOn.set(!!sensor?.enabled);
+    this.tempOnly.set(!!sensor?.tempOnly);
     this.morningTime.set(s.morningTime ?? DEFAULT_MORNING_TIME);
     this.quietOk.set(!!s.quietOkAlerts);
+    this.logReminder.set(s.logReminder !== false);
     this.userName.set(s.userName ?? '');
   }
 
@@ -172,6 +177,7 @@ export class SettingsForm {
     if (!(rate > 0)) return this.snackbar.show('La tasa del aspersor debe ser mayor que 0');
     if (!Number.isFinite(this.lat()) || !Number.isFinite(this.lon())) return this.snackbar.show('Revisa la latitud y la longitud');
     const area = this.area();
+    const waterPrice = this.waterPrice();
     const agromet = this.agromet();
     await this.apply({
       thresholdMm: clamp(this.threshold(), THRESHOLD_MIN_MM, THRESHOLD_MAX_MM),
@@ -182,6 +188,7 @@ export class SettingsForm {
       exposure: this.exposure() === 'sun' ? undefined : this.exposure(),
       sprinklerRateMmMin: rate,
       lawnAreaM2: area !== null && area > 0 ? clamp(area, 1, 100_000) : undefined,
+      waterPriceM3: waterPrice !== null && waterPrice > 0 ? clamp(waterPrice, 1, 100_000) : undefined,
       latitude: clamp(this.lat(), -90, 90),
       longitude: clamp(this.lon(), -180, 180),
       placeName: this.placeName(),
@@ -193,6 +200,7 @@ export class SettingsForm {
       soilSensor: this.sensor(),
       morningTime: this.morningTime(),
       quietOkAlerts: this.quietOk(),
+      logReminder: this.logReminder() ? undefined : false,
       userName: this.userName().trim() || undefined,
     });
     this.snackbar.show('Ajustes guardados');

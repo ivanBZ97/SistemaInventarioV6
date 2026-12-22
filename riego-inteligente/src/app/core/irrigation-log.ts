@@ -1,0 +1,216 @@
+// Registro de riegos: qué proponer al anotar uno (de hoy o de otro día), cómo queda el suelo y la lista por mes con su
+// agua y su costo. Funciones puras: las pantallas solo las muestran.
+import { type ISODate, addDays, longDateEs, monthEs, weekdayEs } from './dates';
+import { capitalize, clock, fmt, pad2 } from './format';
+import { litersFor, minutesFor } from './irrigation-core';
+import type { Snapshot } from './irrigation-engine.service';
+import type { IrrigationEvent, Settings } from './models';
+import { pastDeficit } from './water-balance';
+
+// ───────────── Anotar un riego ─────────────
+
+/** Tope habitual del selector de minutos (sube si lo recomendado es más largo). */
+export const MAX_IRRIGATION_MINUTES = 40;
+
+/** Hasta cuántos días atrás se puede anotar un riego: los que recuerda el balance. */
+export const LOG_DAYS_BACK = 30;
+
+export interface IrrigationOption {
+  min: number;
+  label: string;
+  /** "Lo recomendado": repone todo el déficit (no los minutos redondeados). */
+  full: boolean;
+}
+
+/** Minutos para elegir con un toque: los que reponen lo que falta (o faltaba, otro día) y algunos redondos. */
+export function irrigationOptions(recommended: number | null, today = true): IrrigationOption[] {
+  const options: IrrigationOption[] = recommended
+    ? [{ min: recommended, label: `${today ? 'Lo recomendado' : 'Lo que faltaba'} (${recommended} min)`, full: true }]
+    : [];
+  for (const min of [5, 10, 15, 20]) if (min !== recommended) options.push({ min, label: `${min} min`, full: false });
+  return options;
+}
+
+export function maxMinutesFor(recommendedMinutes: number | null): number {
+  return Math.max(MAX_IRRIGATION_MINUTES, Math.ceil((recommendedMinutes ?? 0) / 10) * 10);
+}
+
+/** Agua (mm) que faltaba reponer ese día: hoy, el déficit actual; otro día, el que tenía. null si no se sabe. */
+export function missingOn(snap: Snapshot | null, date: ISODate): number | null {
+  if (!snap) return null;
+  if (date === snap.today) return snap.evaluation?.deficitMm ?? snap.state.deficitMm;
+  return pastDeficit(snap.history, snap.irrigations, date);
+}
+
+/** Minutos que reponen lo que faltaba ese día; null si no faltaba nada o no se sabe. */
+export function recommendedMinutes(snap: Snapshot | null, date: ISODate): number | null {
+  const missing = missingOn(snap, date);
+  const minutes = snap && missing !== null ? minutesFor(missing, snap.settings.sprinklerRateMmMin) : 0;
+  return minutes > 0 ? minutes : null;
+}
+
+export interface IrrigationPreview {
+  water: string;
+  left: string;
+}
+
+/** Cuánta agua es el riego que se va a anotar y cómo queda el suelo. */
+export function irrigationPreview(snap: Snapshot | null, date: ISODate, minutes: number, full: boolean): IrrigationPreview {
+  const missing = missingOn(snap, date);
+  const mm = full && missing !== null ? missing : minutes * (snap?.settings.sprinklerRateMmMin ?? 0);
+  const liters = litersFor(mm, snap?.settings.lawnAreaM2);
+  const water = `≈ ${fmt(mm)} mm de agua${liters ? ` · ${fmt(liters, 0)} L` : ''}`;
+  if (missing === null) return { water, left: 'Queda en el registro; de ese día no hay datos para corregir el cálculo.' };
+  const left = Math.max(0, missing - mm);
+  if (snap && date !== snap.today) return { water, left: `El cálculo se rehace desde ${sinceDay(date, snap.today)}.` };
+  return {
+    water,
+    left: left >= 0.05 ? `El déficit queda en ${fmt(left)} mm.` : 'Repone todo el déficit: el suelo queda en capacidad de campo.',
+  };
+}
+
+/** "Ese día ya hay un riego anotado (11 min)": para no anotarlo dos veces. null si no hay. */
+export function alreadyWatered(snap: Snapshot | null, date: ISODate): string | null {
+  const events = snap?.irrigations.filter((e) => e.date === date) ?? [];
+  if (!snap || !events.length) return null;
+  const minutes = events.reduce((sum, e) => sum + minutesOf(e, snap.settings), 0);
+  const count = events.length === 1 ? 'un riego anotado' : `${events.length} riegos anotados`;
+  return `${date === snap.today ? 'Hoy' : 'Ese día'} ya hay ${count} (${minutes} min).`;
+}
+
+/** Días que se pueden elegir con un toque: hoy, ayer y antes de ayer. */
+export function logDayOptions(today: ISODate): { date: ISODate; label: string }[] {
+  return [
+    { date: today, label: 'Hoy' },
+    { date: addDays(today, -1), label: 'Ayer' },
+    { date: addDays(today, -2), label: 'Anteayer' },
+  ];
+}
+
+/** "Mar 3/11" */
+export function shortDay(date: ISODate): string {
+  return `${capitalize(weekdayEs(date).slice(0, 3))} ${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
+}
+
+/** "ayer", "anteayer" o "el lunes 7" */
+function sinceDay(date: ISODate, today: ISODate): string {
+  if (date === addDays(today, -1)) return 'ayer';
+  return date === addDays(today, -2) ? 'anteayer' : `el ${weekdayEs(date)} ${Number(date.slice(8))}`;
+}
+
+/** "de hoy", "de ayer" o "del lunes 7" (para los avisos tras anotar o borrar un riego). */
+export function ofDay(date: ISODate, today: ISODate): string {
+  if (date === today) return 'de hoy';
+  if (date === addDays(today, -1)) return 'de ayer';
+  return `del ${weekdayEs(date)} ${Number(date.slice(8))}`;
+}
+
+// ───────────── Lista por mes ─────────────
+
+export interface IrrigationRow {
+  at: string;
+  date: ISODate;
+  /** "Hoy", "Ayer" o "Lunes 7". */
+  day: string;
+  /** "07:12 · cronómetro" */
+  detail: string;
+  minutes: number;
+  /** "10,2 mm · 246 L" */
+  water: string;
+}
+
+export interface IrrigationMonth {
+  /** "2026-12" */
+  key: string;
+  label: string;
+  /** "8 riegos · 82 min" */
+  summary: string;
+  /** "76 mm · 1.830 L · $ 2.196" */
+  water: string;
+  rows: IrrigationRow[];
+}
+
+type LogSettings = Pick<Settings, 'lawnAreaM2' | 'sprinklerRateMmMin' | 'waterPriceM3'>;
+
+/** Minutos de un riego: los anotados o, en los registros antiguos, los que corresponden a su agua. */
+export function minutesOf(event: IrrigationEvent, settings: Pick<Settings, 'sprinklerRateMmMin'>): number {
+  return event.minutes ?? Math.max(1, minutesFor(event.mm, settings.sprinklerRateMmMin));
+}
+
+/** Costo del agua en pesos; null si falta la superficie o el precio. */
+export function waterCost(mm: number, settings: LogSettings): number | null {
+  const liters = litersFor(mm, settings.lawnAreaM2);
+  return liters !== null && settings.waterPriceM3 ? Math.round((liters / 1000) * settings.waterPriceM3) : null;
+}
+
+/** "76 mm · 1.830 L · $ 2.196" (litros y costo, si se conocen la superficie y el precio). */
+export function waterText(mm: number, settings: LogSettings): string {
+  const liters = litersFor(mm, settings.lawnAreaM2);
+  const cost = waterCost(mm, settings);
+  return [`${fmt(mm)} mm`, liters !== null ? `${fmt(liters, 0)} L` : '', cost !== null ? `$ ${fmt(cost, 0)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const SOURCE_TEXT: Record<IrrigationEvent['source'], string> = {
+  manual: '',
+  notification: 'desde el aviso',
+  timer: 'con el cronómetro',
+};
+
+function rowOf(e: IrrigationEvent, settings: LogSettings, today: ISODate): IrrigationRow {
+  const day =
+    e.date === today ? 'Hoy' : e.date === addDays(today, -1) ? 'Ayer' : capitalize(`${weekdayEs(e.date)} ${Number(e.date.slice(8))}`);
+  const when = e.dayOnly ? 'anotado después' : `${clock(Date.parse(e.at))} h`;
+  return {
+    at: e.at,
+    date: e.date,
+    day,
+    detail: [when, SOURCE_TEXT[e.source]].filter(Boolean).join(' · '),
+    minutes: minutesOf(e, settings),
+    water: waterText(e.mm, { ...settings, waterPriceM3: undefined }),
+  };
+}
+
+/** Los riegos agrupados por mes, del más nuevo al más antiguo. */
+export function irrigationMonths(events: IrrigationEvent[], settings: LogSettings, today: ISODate): IrrigationMonth[] {
+  const months = new Map<string, IrrigationEvent[]>();
+  for (const e of [...events].sort((a, b) => b.at.localeCompare(a.at))) {
+    const key = e.date.slice(0, 7);
+    months.set(key, [...(months.get(key) ?? []), e]);
+  }
+  return [...months].map(([key, list]) => {
+    const minutes = list.reduce((sum, e) => sum + minutesOf(e, settings), 0);
+    const mm = list.reduce((sum, e) => sum + e.mm, 0);
+    return {
+      key,
+      label: capitalize(`${monthEs(`${key}-01`)} ${key.slice(0, 4)}`),
+      summary: `${list.length} ${list.length === 1 ? 'riego' : 'riegos'} · ${fmt(minutes, 0)} min`,
+      water: waterText(mm, settings),
+      rows: list.map((e) => rowOf(e, settings, today)),
+    };
+  });
+}
+
+/** Todos los riegos en CSV (separado por punto y coma y con coma decimal, como lo espera Excel en español). */
+export function irrigationsCsv(events: IrrigationEvent[], settings: LogSettings): string {
+  const num = (v: number) => String(v).replace('.', ',');
+  const rows = events.map((e) => {
+    const d = new Date(e.at);
+    const liters = litersFor(e.mm, settings.lawnAreaM2);
+    return [
+      e.date,
+      e.dayOnly ? '' : `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
+      String(minutesOf(e, settings)),
+      num(e.mm),
+      liters === null ? '' : String(liters),
+      e.dayOnly ? 'anotado después' : SOURCE_TEXT[e.source] || 'anotado a mano',
+    ].join(';');
+  });
+  return ['fecha;hora;minutos;mm;litros;origen', ...rows].join('\n') + '\n';
+}
+
+/** "Lunes 7 de diciembre · 11 min (10,2 mm)": para confirmar o deshacer. */
+export function irrigationTitle(event: IrrigationEvent, settings: Pick<Settings, 'sprinklerRateMmMin'>): string {
+  return `${capitalize(longDateEs(event.date))} · ${minutesOf(event, settings)} min (${fmt(event.mm)} mm)`;
+}

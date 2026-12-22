@@ -67,6 +67,7 @@ export class WidgetService {
       evaluation: snap.evaluation,
       next: snap.next,
       state: snap.state,
+      irrigations: snap.irrigations,
       settings: snap.settings,
       today: snap.today,
       now: new Date(),

@@ -53,7 +53,14 @@
           <span class="md-body-small md-variant">déficit hídrico</span>
         </div>
       </div>
-      <app-lawn-hero class="hero-pet" [bare]="true" [mood]="mood()" [scene]="scene()" [messages]="messages()" />
+      <app-lawn-hero
+        class="hero-pet"
+        [bare]="true"
+        [mood]="mood()"
+        [scene]="scene()"
+        [messages]="messages()"
+        [sprinkling]="!!watering.timer()?.runningSince"
+      />
       <div
         class="progress"
         [class]="'progress ' + level()"
@@ -73,7 +80,7 @@
       @if (s.state.source !== 'model' || s.rainSource || s.et0Source || s.sensor || s.sensorError) {
         <div class="hero-tags">
           @if (sensorTag(); as st) {
-            <a class="tag tag-link" routerLink="/sensor">{{ st }} ›</a>
+            <a class="tag tag-link" routerLink="/sensor">{{ st }}&nbsp;›</a>
           }
           @if (s.state.source === 'manual') {
             <span class="tag">Ajustado manualmente</span>
@@ -240,9 +247,23 @@
       }
     }
 
-    <!-- Resiembra -->
+    <!-- Corte, abono y resiembra -->
     <h2 class="section md-title-medium">Cuidados</h2>
     <div class="list-card">
+      @for (c of care(); track c.kind) {
+        <div class="list-item">
+          <button type="button" class="care" (click)="careSheet.open(c.kind)" [attr.aria-label]="c.title + ': ' + c.detail">
+            <span class="li-icon" [class.due]="c.due"><ion-icon [name]="careIcon[c.kind]" /></span>
+            <span class="li-text">
+              <span class="md-body-large">{{ c.title }}</span>
+              <span class="md-body-medium md-variant">{{ c.detail }}</span>
+            </span>
+          </button>
+          <button type="button" class="chip" (click)="careSheet.done(c.kind, s.today)" [attr.aria-label]="c.title + ': hecho hoy'">
+            Hecho hoy
+          </button>
+        </div>
+      }
       <div class="list-item">
         <div class="li-icon"><ion-icon name="flower-outline" /></div>
         <div class="li-text">
@@ -350,64 +371,38 @@
         }
       </div>
     }
-
-    <div class="fab-spacer"></div>
+    <a class="tile wide link" routerLink="/riegos">
+      <ion-icon name="water-outline" />
+      <span class="wide-text">
+        <span class="md-body-large">Todos los riegos</span>
+        <span class="md-body-small md-variant">Agua y costo por mes, anotar uno que faltó o borrar uno equivocado</span>
+      </span>
+      <ion-icon class="go" name="chevron-forward-outline" />
+    </a>
+    <div class="bottom-space"></div>
   } @else {
     <div class="md-banner md-body-medium">Calculando balance hídrico…</div>
   }
-
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <button type="button" class="efab md-label-large" (click)="openIrrigate()"><ion-icon name="water-outline" />Registrar riego</button>
-  </ion-fab>
 </ion-content>
 
-<!-- Hoja inferior: registrar cuánto se regó -->
-<ion-modal
-  class="md-sheet"
-  [isOpen]="irrigateOpen()"
-  (didDismiss)="irrigateOpen.set(false)"
-  [initialBreakpoint]="0.7"
-  [breakpoints]="[0, 0.7]"
-  [handle]="true"
->
-  <ng-template>
-    <ion-content class="sheet">
-      <h2 class="md-headline-small">Registrar riego</h2>
-      <p class="md-body-medium md-variant">¿Cuántos minutos regaste? Si fue lo recomendado, solo confirma.</p>
-      <div class="sheet-value">
-        <span class="md-display-small">{{ irrigateMinutes() }} min</span>
-        <span class="md-body-small md-variant">{{ irrigatePreview().water }}</span>
-      </div>
-      <ion-range
-        class="m3-slider"
-        [min]="1"
-        [max]="maxMinutes"
-        [step]="1"
-        [value]="irrigateMinutes()"
-        aria-label="Minutos de riego"
-        (ionInput)="pickIrrigate(number($event), false)"
-      />
-      <div class="sheet-scale md-body-small md-variant"><span>1 min</span><span>40 min</span></div>
-      <div class="chips-row">
-        @for (m of irrigateOptions(); track m.min) {
-          <button
-            type="button"
-            class="chip"
-            [class.on]="irrigateMinutes() === m.min && irrigateFull() === m.full"
-            (click)="pickIrrigate(m.min, m.full)"
-          >
-            {{ m.label }}
-          </button>
-        }
-      </div>
-      <p class="md-body-medium sheet-left">{{ irrigatePreview().left }}</p>
-      <div class="sheet-actions">
-        <ion-button fill="clear" (click)="irrigateOpen.set(false)">Cancelar</ion-button>
-        <ion-button (click)="applyIrrigate()">Registrar</ion-button>
-      </div>
-    </ion-content>
-  </ng-template>
-</ion-modal>
+<!-- Acciones de riego, siempre a mano y sin tapar nada; con el cronómetro en marcha, cuánto falta. -->
+<ion-footer class="ion-no-border">
+  <div class="actions">
+    @if (watering.timer()) {
+      <app-watering-bar />
+    } @else {
+      <button type="button" class="action" [class.main]="status().cls === 'water'" (click)="irrigate.open('water')">
+        <ion-icon name="play" />Regar ahora
+      </button>
+      <button type="button" class="action" [class.main]="status().cls !== 'water'" (click)="irrigate.open('log')">
+        <ion-icon name="water-outline" />Registrar riego
+      </button>
+    }
+  </div>
+</ion-footer>
+
+<app-irrigate-sheet #irrigate (loggedToday)="hero()?.water()" />
+<app-care-sheet #careSheet />
 
 <!-- Hoja inferior: ajuste manual con vista previa -->
 <ion-modal
@@ -430,7 +425,7 @@
       <ion-range
         class="m3-slider"
         [min]="0"
-        [max]="14"
+        [max]="adjustMax()"
         [step]="0.5"
         [value]="adjustValue()"
         aria-label="Déficit en milímetros"

@@ -2,9 +2,9 @@
 // minutos de riego, los días que faltan o la probabilidad de lluvia), una frase del pasto con tu nombre ("Tic tac,
 // Camila.") y el pasto mascota con su ánimo. Funciones puras: las usan la app y el worker en segundo plano, y el
 // widget nativo (android/.../widget) solo dibuja lo que reciba.
-import type { Evaluation, ISODate, Settings, WaterState } from './models';
+import type { Evaluation, IrrigationEvent, ISODate, Settings, WaterState } from './models';
 import type { NextIrrigation } from './irrigation-core';
-import { humidityPct, minutesFor } from './irrigation-core';
+import { minutesFor } from './irrigation-core';
 import { addDays, diffDays, weekdayEs } from './dates';
 import { decimal } from './format';
 import { type Mood, lawnMood } from './lawn-mood';
@@ -51,7 +51,9 @@ export const WIDGET_DATA_VERSION = 1;
 export interface WidgetInput {
   evaluation: Evaluation | null;
   next: NextIrrigation | null;
-  state: Pick<WaterState, 'snoozedDate' | 'resetDate' | 'source'>;
+  state: Pick<WaterState, 'snoozedDate'>;
+  /** Riegos anotados: el día que se regó, el pasto agradece. */
+  irrigations: Pick<IrrigationEvent, 'date'>[];
   settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin'>;
   today: ISODate;
   now: Date;
@@ -177,9 +179,9 @@ function rainFrame(ev: Evaluation, mood: Mood, name: string): WidgetFrame {
 }
 
 function todayFrame(input: WidgetInput, name: string): WidgetFrame {
-  const { evaluation: ev, next, state, now } = input;
+  const { evaluation: ev, next, state, irrigations, now } = input;
   if (!ev) return { ...idleFrame(name), date: input.today };
-  const mood = lawnMood(ev.humidityPct, ev.status);
+  const mood = lawnMood(ev.deficitMm, ev.baseThresholdMm, ev.status);
   if (ev.rainingNow || ev.status === 'paused_rain') return rainFrame(ev, mood, name);
   if (ev.status === 'irrigate') {
     const label = `Hoy toca regar: ${ev.minutes} minutos.`;
@@ -205,8 +207,7 @@ function todayFrame(input: WidgetInput, name: string): WidgetFrame {
             : LINES.waterMorning;
     return waterFrame(ev.date, ev.minutes, mood, lines, name, label);
   }
-  // Ya se regó hoy (o se ajustó la humedad a mano): el pasto agradece.
-  const watered = state.resetDate === ev.date && state.source === 'manual';
+  const watered = irrigations.some((e) => e.date === ev.date);
   const daysAhead = next ? diffDays(next.date, ev.date) : null;
   if (!next || daysAhead === null || daysAhead < 1) return { ...idleFrame(name), date: ev.date };
   return waitFrame(ev.date, daysAhead, next.date, mood, name, watered);
@@ -222,7 +223,7 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
   const date = addDays(ev.date, 1);
   if (ev.status === 'irrigate' && state.snoozedDate !== ev.date) {
     const minutes = minutesFor(ev.projectedDeficitMm, settings.sprinklerRateMmMin);
-    const mood = lawnMood(humidityPct(ev.projectedDeficitMm), 'irrigate');
+    const mood = lawnMood(ev.projectedDeficitMm, ev.baseThresholdMm, 'irrigate');
     return waterFrame(
       date,
       minutes,
@@ -234,7 +235,7 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
   }
   const day = next.timeline.find((d) => d.date === date);
   if (!day) return null;
-  const mood = lawnMood(humidityPct(day.deficitMm), day.irrigate ? 'irrigate' : 'ok');
+  const mood = lawnMood(day.deficitMm, ev.baseThresholdMm, day.irrigate ? 'irrigate' : 'ok');
   if (next.date === date) {
     return waterFrame(
       date,
