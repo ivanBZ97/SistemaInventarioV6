@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, type OnDestroy, computed, effect, input, signal } from '@angular/core';
 import type { Mood, Scene } from '../../core/lawn-mood';
+import { GluePipe } from '../glue.pipe';
 import { GrassComponent } from '../landscape/grass.component';
 import { HorizonComponent } from '../landscape/horizon.component';
 import { noise } from '../landscape/landscape-art';
@@ -34,7 +35,7 @@ const FLOWERS = [
  */
 @Component({
   selector: 'app-lawn-hero',
-  imports: [GrassComponent, HorizonComponent, MascotComponent],
+  imports: [GluePipe, GrassComponent, HorizonComponent, MascotComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-horizon [scene]="scene()" />
@@ -74,7 +75,7 @@ const FLOWERS = [
         <div role="status">
           @for (m of [message()]; track m) {
             @if (m) {
-              <div class="bubble">{{ m }}</div>
+              <div class="bubble">{{ m | glue }}</div>
             }
           }
         </div>
