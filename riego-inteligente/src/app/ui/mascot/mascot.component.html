@@ -1,0 +1,111 @@
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <radialGradient [attr.id]="id + 'body'" cx="0.36" cy="0.24" r="0.85">
+      <stop offset="0" [attr.stop-color]="palette().body[0]" />
+      <stop offset="0.45" [attr.stop-color]="palette().body[1]" />
+      <stop offset="1" [attr.stop-color]="palette().body[2]" />
+    </radialGradient>
+    <linearGradient [attr.id]="id + 'arm'" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" [attr.stop-color]="palette().body[2]" />
+      <stop offset="0.6" [attr.stop-color]="palette().body[1]" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + 'hair0'" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" [attr.stop-color]="palette().hair[0][0]" />
+      <stop offset="1" [attr.stop-color]="palette().hair[0][1]" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + 'hair1'" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" [attr.stop-color]="palette().hair[1][0]" />
+      <stop offset="1" [attr.stop-color]="palette().hair[1][1]" />
+    </linearGradient>
+    <!-- El flequillo nace transparente: se funde con el cuerpo. -->
+    <linearGradient [attr.id]="id + 'hair2'" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" [attr.stop-color]="palette().hair[2][0]" stop-opacity="0" />
+      <stop offset="0.35" [attr.stop-color]="palette().hair[2][0]" stop-opacity="0.9" />
+      <stop offset="1" [attr.stop-color]="palette().hair[2][1]" />
+    </linearGradient>
+  </defs>
+</svg>
+
+<div
+  class="stage"
+  [class.bounce]="bouncing()"
+  [attr.role]="decorative() ? null : 'button'"
+  [attr.tabindex]="decorative() ? null : 0"
+  [attr.aria-hidden]="decorative() ? true : null"
+  [attr.aria-label]="decorative() ? null : 'Toca para que el pasto te hable'"
+  (click)="!decorative() && poke()"
+  (keydown.enter)="!decorative() && poke()"
+  (keydown.space)="!decorative() && poke(); $event.preventDefault()"
+>
+  <i class="shadow"></i>
+  <div class="pet">
+    @for (l of backHair(); track $index) {
+      <ng-container [ngTemplateOutlet]="lock" [ngTemplateOutletContext]="{ l }" />
+    }
+    <svg class="layer arm left" viewBox="0 0 240 250" [style.transform]="'rotate(' + -armAngle() + 'deg)'">
+      <path [attr.d]="armPath" transform="translate(58 196) scale(-1 1)" [attr.fill]="'url(#' + id + 'arm)'" />
+    </svg>
+    <svg class="layer arm right" viewBox="0 0 240 250" [style.transform]="'rotate(' + armAngle() + 'deg)'">
+      <path [attr.d]="armPath" transform="translate(182 196)" [attr.fill]="'url(#' + id + 'arm)'" />
+    </svg>
+    <svg class="layer" viewBox="0 0 240 250">
+      <path [attr.d]="bodyPath" [attr.fill]="'url(#' + id + 'body)'" />
+      <ellipse class="shine" cx="86" cy="150" rx="17" ry="7.5" transform="rotate(-38 86 150)" />
+    </svg>
+    @for (l of fringe(); track $index) {
+      <ng-container [ngTemplateOutlet]="lock" [ngTemplateOutletContext]="{ l }" />
+    }
+    @if (mood() === 'happy') {
+      <svg class="layer daisy" viewBox="0 0 240 250">
+        <g [attr.transform]="'translate(' + daisyAt.x + ' ' + daisyAt.y + ')'">
+          @for (a of petals; track a) {
+            <ellipse class="petal" cy="-9" rx="4.6" ry="7.4" [attr.transform]="'rotate(' + a + ')'" />
+          }
+          <circle class="pistil" r="5.4" />
+        </g>
+      </svg>
+    }
+    <div class="face">
+      <svg class="layer" viewBox="0 0 240 250">
+        <ng-container [ngTemplateOutlet]="shapes" [ngTemplateOutletContext]="{ list: face() }" />
+      </svg>
+      <svg class="layer eyes" viewBox="0 0 240 250">
+        <ng-container [ngTemplateOutlet]="shapes" [ngTemplateOutletContext]="{ list: eyes() }" />
+      </svg>
+    </div>
+    @if (sweat().length) {
+      <svg class="layer sweat" viewBox="0 0 240 250">
+        <ng-container [ngTemplateOutlet]="shapes" [ngTemplateOutletContext]="{ list: sweat() }" />
+      </svg>
+    }
+  </div>
+  @if (mood() === 'sleep') {
+    <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
+  }
+  @for (p of puffs(); track p.id) {
+    <span class="puff" aria-hidden="true" [style.left.%]="p.x">{{ p.ch }}</span>
+  }
+</div>
+
+<!-- Un mechón: sus hojas caen según el ánimo (con un resorte) y la capa entera se mece. -->
+<ng-template #lock let-l="l">
+  <svg class="layer lock" viewBox="0 0 240 250" [style.--dur]="l.dur" [style.--k]="l.k" [style.animation-delay.s]="l.delay">
+    @for (b of l.blades; track $index) {
+      <g class="blade" [style.transform]="'translate(' + b.x + 'px, ' + b.y + 'px) rotate(' + b.rot + 'deg)'">
+        <path [attr.d]="b.d" [attr.fill]="'url(#' + id + 'hair' + l.row + ')'" />
+      </g>
+    }
+  </svg>
+</ng-template>
+
+<ng-template #shapes let-list="list">
+  @for (f of list; track $index) {
+    <svg:path
+      [attr.d]="f.d"
+      [attr.fill]="f.fill ?? 'none'"
+      [attr.opacity]="f.alpha"
+      [attr.stroke]="f.stroke"
+      [attr.stroke-width]="f.width"
+    />
+  }
+</ng-template>

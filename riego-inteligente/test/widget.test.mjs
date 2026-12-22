@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as c from '../src/app/core/irrigation-core.ts';
 import * as w from '../src/app/core/widget.ts';
-import * as art from '../src/app/ui/lawn-hero/widget-art.ts';
+import * as art from '../src/app/ui/mascot/android-art.ts';
+import { MASCOT_BOX, layoutHair } from '../src/app/ui/mascot/mascot-art.ts';
 
 process.env.TZ = 'America/Santiago';
 
@@ -164,33 +165,61 @@ test('el nombre se limpia y se acorta', () => {
 
 // ───────────── Arte ─────────────
 
-test('los dibujos de Android están al día con el generador (npm run widget:art)', () => {
-  const files = art.widgetDrawables();
-  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length);
+const RES = join(process.cwd(), 'android/app/src/main/res');
+
+test('los dibujos de Android están al día con el generador (npm run android:art)', () => {
+  const files = art.androidDrawables();
+  // El widget, y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
+  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4);
   for (const [file, xml] of Object.entries(files)) {
     let current = null;
     try {
-      current = readFileSync(join(process.cwd(), 'android/app/src/main/res', file), 'utf8');
+      current = readFileSync(join(RES, file), 'utf8');
     } catch {
       /* falta el archivo */
     }
-    assert.equal(current, xml, `${file} está desactualizado: corre npm run widget:art`);
+    assert.equal(current, xml, `${file} está desactualizado: corre npm run android:art`);
+    // Solo comandos y números que el PathParser de Android acepta (sin notación exponencial).
+    for (const [, d] of xml.matchAll(/android:pathData="([^"]+)"/g)) assert.match(d, /^[MLHVCSQTAZmlhvcsqtaz\d\s.,-]+$/, file);
+    for (const [, color] of xml.matchAll(/(?:Color|:color)="([^"]+)"/g)) assert.match(color, /^#([\da-f]{6}|[\da-f]{8})$/, file);
+    assert.ok(!/NaN|undefined|\de-\d/.test(xml), file);
   }
 });
 
-test('la mascota del widget: recorte común a todos los ánimos y trazados que entiende Android', () => {
+test('la mascota del widget: el mismo recorte para todos los ánimos, sin cortar la melena', () => {
   const v = art.MASCOT_VIEW;
-  // Simétrico respecto del centro del cuerpo y con el cuerpo cortado bajo la boca.
-  assert.equal(v.x + v.w / 2, 160);
-  assert.ok(v.y > 20 && v.y < 60 && v.y + v.h === 182, JSON.stringify(v));
+  // Simétrico respecto del centro del cuerpo y cortado un poco más arriba de donde se apoya.
+  assert.equal(v.x + v.w / 2, MASCOT_BOX.cx);
+  assert.ok(v.y + v.h > 216 && v.y + v.h < MASCOT_BOX.ground, JSON.stringify(v));
   for (const mood of art.WIDGET_MASCOTS) {
-    const xml = art.mascotVector(mood);
-    assert.match(xml, new RegExp(`android:viewportWidth="${v.w}"`));
-    // Solo comandos y números que el PathParser de Android acepta (sin notación exponencial).
-    for (const [, d] of xml.matchAll(/android:pathData="([^"]+)"/g)) assert.match(d, /^[MLHVCSQTAZmlhvcsqtaz\d\s.,-]+$/);
-    assert.ok(!xml.includes('NaN') && !xml.includes('e-'), mood);
+    assert.match(art.mascotVector(mood), new RegExp(`android:viewportWidth="${v.w}"\\s+android:viewportHeight="${v.h}"`));
+    // El SVG de la maqueta usa la misma geometría.
+    assert.match(art.mascotSvg(mood), new RegExp(`viewBox="${v.x} ${v.y} ${v.w} ${v.h}"`));
+    for (const { blades } of layoutHair(mood)) {
+      for (const b of blades) {
+        // La punta: el sexto punto de la hoja, acortada como en el widget y girada alrededor de su base.
+        const n = b.d.match(/-?\d*\.?\d+/g).map(Number);
+        const [tx, ty, rad] = [n[6], n[7] * art.WIDGET_HAIR, (b.rot * Math.PI) / 180];
+        const x = b.x + tx * Math.cos(rad) - ty * Math.sin(rad);
+        const y = b.y + tx * Math.sin(rad) + ty * Math.cos(rad);
+        assert.ok(x >= v.x && x <= v.x + v.w && y >= v.y, `${mood}: la punta (${x.toFixed(0)}, ${y.toFixed(0)}) queda fuera`);
+      }
+    }
   }
-  // El SVG de la maqueta usa la misma geometría.
-  assert.match(art.mascotSvg('happy'), new RegExp(`viewBox="${v.x} ${v.y} ${v.w} ${v.h}"`));
   assert.match(art.backgroundShape('water'), /android:startColor="#e3365f" android:endColor="#b8164b"/);
+});
+
+test('el ícono de la app y la pantalla de inicio usan los dibujos generados', () => {
+  const read = (file) => readFileSync(join(RES, file), 'utf8');
+  for (const file of ['mipmap-anydpi-v26/ic_launcher.xml', 'mipmap-anydpi-v26/ic_launcher_round.xml']) {
+    for (const layer of ['background', 'foreground', 'monochrome'])
+      assert.match(read(file), new RegExp(`<${layer} android:drawable="@drawable/ic_launcher_${layer}"`));
+  }
+  assert.match(read('values/styles.xml'), /windowSplashScreenAnimatedIcon">@drawable\/ic_splash</);
+  // El cielo de la pantalla de inicio es el mismo que se ve mientras la página carga (de día y con el tema oscuro).
+  const html = readFileSync(join(process.cwd(), 'src/index.html'), 'utf8');
+  for (const file of ['values/colors.xml', 'values-night/colors.xml']) {
+    const sky = /name="sky">(#[\da-f]{6})</.exec(read(file))?.[1];
+    assert.ok(sky && html.includes(`background: ${sky};`), `${file}: ${sky}`);
+  }
 });

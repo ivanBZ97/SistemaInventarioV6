@@ -1,7 +1,7 @@
-<h2 class="section md-title-small">Notificaciones</h2>
+<h2 class="section md-title-medium">Notificaciones</h2>
 <div class="card">
   <div class="row">
-    <div class="li-icon"><ion-icon name="time-outline" /></div>
+    <div class="li-icon tint-sun"><ion-icon name="time-outline" /></div>
     <div class="li-text">
       <span class="md-body-large">Hora del aviso matutino</span>
       <span class="md-body-medium md-variant">Dentro de 06:30–08:30: nunca de noche, para prevenir hongos</span>
@@ -48,7 +48,7 @@
   </div>
   <div class="divider inset"></div>
   <button type="button" class="row link" (click)="askPermission()" [disabled]="allowed().notifications">
-    <div class="li-icon"><ion-icon name="notifications-outline" /></div>
+    <div class="li-icon tint-sun"><ion-icon name="notifications-outline" /></div>
     <div class="li-text">
       <span class="md-body-large">Permiso de notificaciones</span>
       <span class="md-body-medium md-variant">{{ allowed().notifications ? 'Permitidas' : 'Necesario para el aviso matutino' }}</span>
@@ -57,7 +57,7 @@
   </button>
   <div class="divider inset"></div>
   <button type="button" class="row link" (click)="openExactAlarms()" [disabled]="allowed().exactAlarms">
-    <div class="li-icon"><ion-icon name="alarm-outline" /></div>
+    <div class="li-icon tint-soil"><ion-icon name="alarm-outline" /></div>
     <div class="li-text">
       <span class="md-body-large">Alarmas exactas</span>
       <span class="md-body-medium md-variant">{{

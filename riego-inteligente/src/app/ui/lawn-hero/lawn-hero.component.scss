@@ -1,491 +1,176 @@
 :host {
-  display: block;
-  /* Movimiento: cuánto se mecen las hojas (grados), qué tan rápido (multiplicador), respiración y ritmo del parpadeo. */
-  --sway: 3deg;
-  --speed: 1;
-  --breath: 0.025;
-  --breath-time: 4.2s;
-  --sky-a: #d6efff;
-  --sky-b: #f3fbff;
-  --body: #4cb877;
-  --blade-1: #2e9c5c;
-  --blade-2: #63cf8d;
-  --ground: #3f9a58;
-  --soil: #8a6a4a;
-  --ink: #173a26;
-  --sun: #ffcf4a;
-  --cloud: #ffffff;
-}
-:host(.scene-rain) {
-  --sky-a: #c4cfdb;
-  --sky-b: #e6ebf1;
-  --cloud: #9aa8b8;
-}
-:host(.scene-wind) {
-  --sky-a: #d3ebf5;
-  --sky-b: #f1f9fc;
-}
-:host(.scene-cloud) {
-  --sky-a: #d9e1ea;
-  --sky-b: #f1f4f7;
-}
-:host(.mood-happy) {
-  --sway: 4deg;
-  --breath: 0.035;
-  --breath-time: 3.2s;
-}
-:host(.mood-content) {
-  --body: #47ad70;
-  --blade-1: #2d9157;
-  --blade-2: #5cc485;
-}
-:host(.mood-thirsty) {
-  --sway: 2deg;
-  --speed: 1.4;
-  --breath: 0.018;
-  --breath-time: 5.2s;
-  --body: #b3bc54;
-  --blade-1: #949f3c;
-  --blade-2: #c5cd69;
-  --ground: #8f9a4c;
-}
-:host(.mood-wilted) {
-  --sway: 1deg;
-  --speed: 2;
-  --breath: 0.01;
-  --breath-time: 7s;
-  --body: #b19a5e;
-  --blade-1: #8c7845;
-  --blade-2: #a68e55;
-  --ground: #8a7b4c;
-}
-
-@media (prefers-color-scheme: dark) {
-  :host {
-    --sky-a: #10263a;
-    --sky-b: #1d3b55;
-    --ground: #2b6d40;
-    --soil: #4f3d2c;
-    --sun: #f2c14e;
-    --cloud: #c9d4df;
-  }
-  :host(.scene-rain) {
-    --sky-a: #141c27;
-    --sky-b: #253244;
-    --cloud: #5d6b7d;
-  }
-  :host(.scene-wind) {
-    --sky-a: #12293b;
-    --sky-b: #22455c;
-  }
-  :host(.scene-cloud) {
-    --sky-a: #19222d;
-    --sky-b: #2c3846;
-  }
-  :host(.mood-thirsty) {
-    --ground: #66713a;
-  }
-  :host(.mood-wilted) {
-    --ground: #665b3a;
-  }
-}
-
-.sky {
   position: relative;
-  overflow: hidden;
-  border-radius: var(--md-shape-xl, 28px);
-  background: linear-gradient(180deg, var(--sky-a), var(--sky-b));
-  transition: background 0.6s;
-}
-svg {
   display: block;
-  width: 100%;
-  height: auto;
+  // Ancho de la mascota y dónde queda su centro (la tierra dibuja ahí sus raíces).
+  --mascot-w: clamp(150px, 46vw, 196px);
+  --mascot-x: calc(max(0px, (100% - 560px) / 2) + 12px + var(--mascot-w) / 2);
 }
-:host(.compact) svg {
-  height: 180px;
+.lawn {
+  position: relative;
+  height: 122px;
+  margin-top: -30px;
+  background: linear-gradient(180deg, var(--g3-2), var(--g2-2) 45%, var(--g1-2));
 }
-
-/* Con viento las hojas se mecen mucho y rápido (aunque esté seco, algo se mueve). */
-:host(.scene-wind) {
-  --sway: 9deg;
-  --speed: 0.55;
+.g3,
+.g2,
+.g1 {
+  position: absolute;
+  left: 0;
+  right: 0;
 }
-:host(.scene-wind.mood-wilted) {
-  --sway: 5deg;
-  --speed: 0.8;
+.g3 {
+  top: -32px;
 }
-
-/* Sobre el cielo de la pantalla: sin fondo propio; el globo es de vidrio oscuro con texto claro. */
-:host(.bare) .bubble {
-  background: rgba(8, 22, 44, 0.55);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: none;
+.g2 {
+  top: 8px;
 }
-/* Sobre el cielo de la pantalla: sin fondo propio. */
-:host(.bare) .sky {
-  background: none;
-  border-radius: 0;
-  overflow: visible;
+.g1 {
+  bottom: -2px;
 }
-
-/* Rich tooltip M3 */
+.actors {
+  position: absolute;
+  inset: 0;
+  max-width: 560px;
+  margin: 0 auto;
+}
+app-mascot {
+  position: absolute;
+  left: 12px;
+  bottom: 14px;
+  width: var(--mascot-w);
+}
 .bubble {
   position: absolute;
-  z-index: 2;
-  top: 12px;
-  left: 12px;
-  max-width: 62%;
-  padding: 8px 12px;
-  border-radius: 12px;
-  font: 500 13px/18px var(--md-font, Roboto, sans-serif);
-  letter-spacing: 0.1px;
-  background: var(--md-surface-container-lowest, #fff);
-  color: var(--md-on-surface, #171d18);
-  box-shadow: var(--md-elev-1);
-  animation: pop 0.28s cubic-bezier(0.2, 0, 0, 1);
+  left: calc(var(--mascot-w) + 8px);
+  bottom: 98px;
+  max-width: min(230px, calc(100% - var(--mascot-w) - 24px));
+  padding: 11px 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #17342a;
+  font: 700 15px/20px var(--md-font);
+  box-shadow: 0 6px 20px rgba(8, 40, 60, 0.2);
+  transform-origin: 0 90%;
+  animation: pop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  &::before {
+    content: '';
+    position: absolute;
+    left: -7px;
+    bottom: 14px;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: inherit;
+    transform: rotate(45deg);
+    z-index: -1;
+  }
 }
 
-.sun {
-  fill: var(--sun);
-}
-.sun-halo {
-  fill: var(--sun);
-  opacity: 0.22;
-}
-.ray {
-  stroke: var(--sun);
-  stroke-linecap: round;
-}
-.hill {
-  fill: var(--ground);
-  transition: fill 0.6s;
-}
-.soil {
-  fill: var(--soil);
-}
-.cloud {
-  fill: var(--cloud);
-  opacity: 0.95;
-  animation: drift 16s ease-in-out infinite alternate;
-  &.far {
-    opacity: 0.7;
-    animation-duration: 21s;
+.flower {
+  position: absolute;
+  .stem {
+    stroke: var(--g2-1);
+    stroke-width: 1.6;
   }
-  &.dark {
-    fill: var(--cloud);
+  .petal {
+    fill: #ffffff;
   }
-}
-.drop {
-  stroke: #4f9be8;
-  stroke-width: 2;
-  stroke-linecap: round;
-  animation: fall 1s linear infinite;
-}
-.gust {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  opacity: 0.7;
-  animation: gust 2.6s linear infinite;
+  .pistil {
+    fill: #ffc93c;
+  }
 }
 
-.mascot {
-  cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.mascot:focus-visible .body {
-  stroke: var(--md-primary, #1b6c3a);
-  stroke-width: 3;
-}
-.mascot {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-.mascot.bounce {
-  animation: hop 0.8s cubic-bezier(0.3, 0, 0.3, 1);
-}
-/* Respira: se estira y se achica apenas, desde el suelo. */
-.pet {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation-name: breathe, pop-in;
-  animation-duration: var(--breath-time), 0.7s;
-  animation-iteration-count: infinite, 1;
-  animation-timing-function: ease-in-out, cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-.mascot.wet .pet {
-  animation: wiggle 0.45s ease-in-out infinite;
-}
-/* Cada hoja se mece a su ritmo; al cambiar el ánimo se acomodan con un resorte (no de golpe). */
-.blade-base {
-  transition: transform 0.9s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-.blade {
-  transform-origin: 0 0;
-  animation: sway calc(var(--dur) * var(--speed) * 1s) ease-in-out var(--delay) infinite alternate;
-  transition: fill 0.6s;
-  &.t1 {
-    fill: var(--blade-1);
-  }
-  &.t2 {
-    fill: var(--blade-2);
-  }
-}
-.body {
-  fill: var(--body);
-  transition: fill 0.6s;
-}
-.shine {
-  fill: #fff;
-  opacity: 0.22;
-}
-.face {
-  animation: look 11s ease-in-out infinite;
-}
-.eye {
-  fill: var(--ink);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: blink 5.5s ease-in-out infinite;
-}
-.eye + .eye {
-  animation-delay: 0.04s;
-}
-.stroke {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  &.thin {
-    stroke-width: 2.5;
-  }
-}
-.puff {
-  font-size: 22px;
-  text-anchor: middle;
+// ───────── Riego ─────────
+.shower {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
-  animation: float-up 1.4s ease-out forwards;
+  i {
+    position: absolute;
+    width: 3px;
+    height: 15px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), #d8efff);
+    animation: pour 0.75s linear infinite;
+  }
 }
-.cheek {
-  fill: #ff9aa9;
-  opacity: 0.35;
-}
-.drip {
-  fill: #7cc4f5;
-  animation: drip 1.8s ease-in infinite;
+.rainbow {
+  position: absolute;
+  right: -6px;
+  bottom: 92px;
+  width: 262px;
+  opacity: 0.75;
+  animation: appear 1.2s ease-out;
+  path {
+    fill: none;
+    stroke-width: 7;
+  }
 }
 
-.sprinkler rect {
-  fill: #8b97a5;
+// ───────── Lluvia, delante de todo ─────────
+.rain {
+  position: absolute;
+  inset: -420px -40px 0 0;
+  pointer-events: none;
+  overflow: hidden;
+  // Aparece de a poco hacia abajo: en el texto de arriba solo llueve al fondo.
+  -webkit-mask-image: linear-gradient(180deg, transparent 38%, #000 62%);
+  mask-image: linear-gradient(180deg, transparent 38%, #000 62%);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -200px 0 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='200'%3E%3Cg stroke='%23e6f2ff' stroke-width='2' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M30 20l-6 26M95 75l-6 26M132 15l-6 26M60 135l-6 26M118 160l-6 26'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 150px 200px;
+    animation: fall 0.62s linear infinite;
+  }
 }
-.sdrop {
-  fill: #4f9be8;
-  opacity: 0.9;
-  animation: sprinkle 0.75s linear infinite;
-}
-.spark {
-  font-size: 18px;
-  animation: twinkle 1s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
+
+// En una hoja inferior: menos cerros y la mascota más chica.
+:host(.compact) {
+  --mascot-w: 132px;
+  --horizon: 92px;
+  .lawn {
+    height: 96px;
+  }
+  .bubble {
+    bottom: 74px;
+  }
 }
 
 @keyframes pop {
   from {
-    transform: translateY(4px);
+    transform: scale(0.7);
     opacity: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pour {
+  from {
+    transform: translate(46px, -210px);
+    opacity: 0;
+  }
+  25%,
+  85% {
+    opacity: 1;
   }
   to {
     transform: none;
-    opacity: 1;
-  }
-}
-@keyframes drift {
-  from {
-    transform: translateX(-10px);
-  }
-  to {
-    transform: translateX(24px);
+    opacity: 0;
   }
 }
 @keyframes fall {
-  from {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
   to {
-    transform: translateY(118px);
-    opacity: 0;
+    transform: translate(-46px, 200px);
   }
 }
-@keyframes gust {
-  from {
-    transform: translateX(-130px);
-    opacity: 0;
-  }
-  20%,
-  80% {
-    opacity: 0.7;
-  }
-  to {
-    transform: translateX(330px);
-    opacity: 0;
-  }
-}
-@keyframes hop {
-  /* Se agacha, salta estirándose y cae aplastándose un poco, con rebote. */
-  0% {
-    transform: scale(1.09, 0.86);
-  }
-  22% {
-    transform: translateY(-20px) scale(0.93, 1.12);
-  }
-  50% {
-    transform: translateY(0) scale(1.08, 0.92);
-  }
-  68% {
-    transform: translateY(-5px) scale(0.98, 1.03);
-  }
-  84% {
-    transform: scale(1.02, 0.98);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50% {
-    transform: scale(calc(1 + var(--breath)), calc(1 - var(--breath)));
-  }
-}
-@keyframes pop-in {
-  from {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes wiggle {
-  0%,
-  100% {
-    transform: rotate(-3deg) scale(1.02, 0.98);
-  }
-  50% {
-    transform: rotate(3deg) scale(0.98, 1.03);
-  }
-}
-@keyframes sway {
-  from {
-    transform: rotate(calc(var(--sway) * var(--k) * -1));
-  }
-  to {
-    transform: rotate(calc(var(--sway) * var(--k)));
-  }
-}
-@keyframes blink {
-  0%,
-  93%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.08);
-  }
-}
-@keyframes look {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  30% {
-    transform: translateX(2.5px);
-  }
-  65% {
-    transform: translateX(-2.5px);
-  }
-}
-@keyframes float-up {
-  from {
-    transform: translateY(0) scale(0.6);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-48px) scale(1.15);
-    opacity: 0;
-  }
-}
-@keyframes drip {
-  from {
-    transform: translateY(-2px);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(9px);
-    opacity: 0;
-  }
-}
-@keyframes sprinkle {
-  from {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  to {
-    transform: translateY(150px);
-    opacity: 0;
-  }
-}
-@keyframes twinkle {
-  0%,
-  100% {
-    transform: scale(0.6);
-    opacity: 0.4;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .pet,
-  .blade,
-  .face,
-  .eye,
-  .puff,
-  .mascot.wet .pet,
-  .cloud,
-  .drop,
-  .gust,
-  .mascot.bounce,
-  .drip,
-  .sdrop,
-  .spark,
-  .bubble {
+  *,
+  .rain::before {
     animation: none !important;
-  }
-  .blade-base {
-    transition: none;
   }
 }

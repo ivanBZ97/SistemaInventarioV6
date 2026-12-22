@@ -12,14 +12,14 @@
       <p class="md-body-medium md-variant">{{ view().detail }}</p>
       <p class="md-body-medium">{{ tip() }}</p>
 
-      <h3 class="md-title-small">¿Cuándo lo hiciste?</h3>
+      <h3 class="md-title-medium">¿Cuándo lo hiciste?</h3>
       <app-day-picker [date]="date()" [today]="today()" [back]="365" label="Día en que se hizo" (picked)="date.set($event)" />
       <div class="sheet-actions">
         <ion-button fill="clear" (click)="isOpen.set(false)">Cerrar</ion-button>
         <ion-button (click)="done(kind(), date())">Anotar</ion-button>
       </div>
 
-      <h3 class="md-title-small">Cada cuánto</h3>
+      <h3 class="md-title-medium">Cada cuánto</h3>
       <div class="chips" role="radiogroup" aria-label="Cada cuánto">
         <button
           type="button"
@@ -51,7 +51,7 @@
       </div>
 
       @if (last().length) {
-        <h3 class="md-title-small">Anotados</h3>
+        <h3 class="md-title-medium">Anotados</h3>
         @for (d of last(); track d.date) {
           <div class="entry">
             <span class="md-body-large">{{ d.label }}</span>

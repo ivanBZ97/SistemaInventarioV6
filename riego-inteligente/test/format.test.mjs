@@ -95,3 +95,11 @@ test('la configuración de Capacitor usa la etiqueta y el evento del protocolo d
   assert.ok(config.includes(`label: '${RUNNER_LABEL}'`));
   assert.ok(config.includes(`event: '${RUNNER_EVENT.refresh}'`));
 });
+
+test('cada cifra queda pegada a su unidad, y el resto del texto se puede cortar', () => {
+  assert.equal(f.glue('5 % de prob. de 4 mm o más'), '5\u00a0% de prob. de 4\u00a0mm o más');
+  assert.equal(f.glue('≈ 245 litros · entre 06:30 y 08:30'), '≈ 245\u00a0litros · entre 06:30 y 08:30');
+  assert.equal(f.glue('hace 3 h 20 min, a 4,2 km'), 'hace 3\u00a0h 20\u00a0min, a 4,2\u00a0km');
+  // No confunde una palabra con una unidad.
+  assert.equal(f.glue('Los últimos 2 se perdieron; hoy 3 hojas'), 'Los últimos 2 se perdieron; hoy 3 hojas');
+});

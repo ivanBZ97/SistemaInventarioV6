@@ -163,6 +163,9 @@ test('el gráfico va en escalones: la humedad se mantiene hasta el reporte sigui
   assert.match(c.path, new RegExp(`^M${mid},[\\d.]+H${x18}V[\\d.]+H${X1.toFixed(1)}$`));
   assert.equal(c.gapPath, '');
   assert.equal(c.dots.length, 2);
+  // El relleno: un rectángulo por tramo, cada uno hasta la base.
+  assert.equal(c.areaPath.match(/M/g).length, 2);
+  assert.ok(c.areaPath.endsWith(`V${chart.CHART_GEOMETRY.Y1}Z`));
 });
 
 test('el gráfico parte del valor anterior al periodo y marca punteado un tramo de más de 24 h sin reportes', () => {
@@ -171,6 +174,7 @@ test('el gráfico parte del valor anterior al periodo y marca punteado un tramo 
   assert.ok(c.path.startsWith(`M${X0.toFixed(1)},`)); // desde el borde izquierdo, con el valor que traía
   assert.ok(c.gapPath.startsWith(`M${X0.toFixed(1)},`)); // 46 h sin reportes: punteado
   assert.equal(c.dots.length, 1); // solo el reporte dentro del periodo
+  assert.equal(c.areaPath.match(/M/g).length, 1); // sin relleno donde no se sabe qué pasó
 });
 
 test('la escala del gráfico incluye la calibración y los riegos del periodo quedan marcados', () => {

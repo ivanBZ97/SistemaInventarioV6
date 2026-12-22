@@ -1,0 +1,9 @@
+// El jardín en chico, con su propio cielo de día.
+.scene {
+  overflow: hidden;
+  border-radius: var(--md-shape-lg);
+  background: linear-gradient(180deg, var(--sky-2), var(--sky-3) 45%, var(--sky-4) 80%);
+}
+app-soil-tank {
+  height: 104px;
+}

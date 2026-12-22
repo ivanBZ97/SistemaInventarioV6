@@ -63,8 +63,8 @@ export async function open(path, { height = 1000, data = seed(), ensemble = ENSE
       await page.clock.runFor(2500);
       await page.waitForTimeout(600);
     },
-    /** Texto visible de la pantalla (o de `selector`). */
-    text: (selector = 'ion-content') => page.locator(selector).first().innerText(),
+    /** Texto visible de la pantalla (o de `selector`); los espacios duros entre cifra y unidad cuentan como espacios. */
+    text: async (selector = 'ion-content') => (await page.locator(selector).first().innerText()).replaceAll('\u00a0', ' '),
     /** Salta `ms` en el reloj de la app sin esperarlos. */
     skip: async (ms) => {
       await page.clock.fastForward(ms);

@@ -62,6 +62,15 @@ test('avisa si ese día ya hay un riego anotado', () => {
   assert.equal(log.alreadyWatered(s, '2026-11-07'), null);
 });
 
+test('lo que dice el pasto del último riego: hoy, ayer o hace cuántos días', () => {
+  const said = (...dates) => log.lastWateredText(snap({ irrigations: dates.map((d) => event(d, 8)) }));
+  assert.equal(said(), 'Aún no anotas ningún riego 🌱');
+  assert.equal(said('2026-11-03', '2026-11-09'), 'Hoy ya me regaste 💧');
+  assert.equal(said('2026-11-08'), 'Me regaste ayer 💧');
+  assert.equal(said('2026-10-30'), 'Me regaste hace 10 días 💧');
+  assert.equal(log.lastWateredText(null), 'Aún no anotas ningún riego 🌱');
+});
+
 test('nombres de los días', () => {
   assert.deepEqual(
     log.logDayOptions('2026-11-01').map((d) => d.date),

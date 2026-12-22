@@ -1,26 +1,30 @@
-<ion-header class="ion-no-border">
+<ion-header class="ion-no-border sky-header">
   <ion-toolbar>
     <ion-buttons slot="start"><ion-back-button defaultHref="/dashboard" text="" /></ion-buttons>
-    <ion-title class="md-title-large">Ajustes</ion-title>
+    <ion-title>Ajustes</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
-  @if (loaded()) {
-    <app-irrigation-section />
-    <app-location-section />
-    <app-station-section />
-    <app-sensor-section />
-    <app-notifications-section />
-    <app-widget-section />
-    <app-backup-section />
-    <app-status-section />
-    <div class="bottom-space"></div>
-  }
+  <app-page-scene say="Dime cómo es tu jardín 🌱" />
+  <div class="board">
+    @if (loaded()) {
+      <app-irrigation-section />
+      <app-location-section />
+      <app-station-section />
+      <app-sensor-section />
+      <app-notifications-section />
+      <app-widget-section />
+      <app-backup-section />
+      <app-status-section />
+    }
+  </div>
 </ion-content>
 
-<div class="save-bar">
-  <ion-button expand="block" [disabled]="!loaded() || saving()" (click)="save()">{{
-    saving() ? 'Guardando…' : 'Guardar cambios'
-  }}</ion-button>
-</div>
+<ion-footer class="ion-no-border">
+  <div class="foot">
+    <ion-button expand="block" [disabled]="!loaded() || saving()" (click)="save()">{{
+      saving() ? 'Guardando…' : 'Guardar cambios'
+    }}</ion-button>
+  </div>
+</ion-footer>

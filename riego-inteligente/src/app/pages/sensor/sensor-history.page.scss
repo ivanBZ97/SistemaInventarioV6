@@ -1,9 +1,9 @@
 // Sobre los estilos compartidos de listas (ui/list.scss): aquí las tarjetas llevan relleno propio.
 .card {
-  padding: 12px 16px;
+  padding: 14px 16px;
 }
 .card.empty {
-  margin-top: 16px;
+  margin-top: 20px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -12,7 +12,10 @@
   }
 }
 .chips {
-  padding: 12px 16px;
+  padding: 14px 16px;
+}
+.ranges {
+  padding-top: 20px;
 }
 .note {
   margin: 0 24px;
@@ -20,16 +23,13 @@
 .err {
   color: var(--md-error);
 }
-.bottom-space {
-  height: 24px;
-}
 
 // Cifras del periodo
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin: 0 16px 12px;
+  margin: 0 16px 10px;
 }
 .tile {
   display: flex;
@@ -37,23 +37,32 @@
   gap: 2px;
   min-width: 0;
   padding: 12px;
-  border-radius: var(--md-shape-md);
+  border-radius: 20px;
   background: var(--md-surface-container-low);
+  box-shadow: var(--card-shadow);
   .md-headline-small {
     font-size: 20px;
-    line-height: 28px;
+    line-height: 26px;
     white-space: nowrap;
   }
 }
 
-// Gráfico
+// Gráfico: el color lo pone lo que se mide (azul, el agua; naranja, la temperatura).
+.board {
+  --line: var(--md-data-gain);
+  &.temp {
+    --line: var(--md-data-loss);
+  }
+}
 .chart-card {
-  padding: 12px 8px 8px;
+  padding: 14px 6px 12px 8px;
 }
 .readout {
-  min-height: 20px;
-  padding: 0 8px 4px;
-  color: var(--md-on-surface);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px 4px;
 }
 .chart {
   width: 100%;
@@ -64,15 +73,18 @@
 .grid {
   stroke: var(--md-outline-variant);
   stroke-width: 1;
-  opacity: 0.6;
 }
 .tick {
   fill: var(--md-on-surface-variant);
-  font: 400 9px var(--md-font);
+  font: 600 11px var(--md-font);
+}
+.area {
+  fill: var(--line);
+  opacity: 0.12;
 }
 .line {
   fill: none;
-  stroke: var(--md-primary);
+  stroke: var(--line);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -83,31 +95,30 @@
   opacity: 0.6;
 }
 .report-dot {
-  fill: var(--md-primary);
+  fill: var(--line);
   stroke: var(--md-surface-container-low);
   stroke-width: 1.5;
 }
 .calib {
   stroke: var(--md-on-surface-variant);
-  stroke-width: 1;
+  stroke-width: 1.5;
   stroke-dasharray: 4 3;
-  opacity: 0.7;
 }
 .calib-label {
   fill: var(--md-on-surface-variant);
-  font: 500 8.5px var(--md-font);
+  font: 700 10.5px var(--md-font);
   paint-order: stroke;
   stroke: var(--md-surface-container-low);
-  stroke-width: 3px;
+  stroke-width: 4px;
   stroke-linejoin: round;
 }
 .irr {
-  stroke: var(--md-tertiary);
+  stroke: var(--md-on-surface-variant);
   stroke-width: 1;
   opacity: 0.35;
 }
 .irr-dot {
-  fill: var(--md-tertiary);
+  fill: var(--md-primary);
   stroke: var(--md-surface-container-low);
   stroke-width: 2;
 }
@@ -117,7 +128,7 @@
   opacity: 0.5;
 }
 .focus-dot {
-  fill: var(--md-primary);
+  fill: var(--line);
   stroke: var(--md-surface-container-low);
   stroke-width: 2;
 }
@@ -128,7 +139,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  padding: 4px 8px 0;
+  padding: 4px 10px 0;
   span {
     display: inline-flex;
     align-items: center;
@@ -139,43 +150,42 @@
   display: inline-block;
   width: 14px;
   height: 0;
-  border-top: 2px solid var(--md-primary);
+  border-top: 2px solid var(--line);
 }
 .sw.calib-sw {
-  border-top: 1px dashed var(--md-on-surface-variant);
+  border-top: 1.5px dashed var(--md-on-surface-variant);
 }
 .sw.irr-sw {
   width: 8px;
   height: 8px;
   border: 0;
   border-radius: 50%;
-  background: var(--md-tertiary);
+  background: var(--md-primary);
 }
 
 // Tabla por día
 .table-card {
-  padding: 4px 0;
+  padding: 6px 4px;
   overflow-x: auto;
 }
 table {
   width: 100%;
   border-collapse: collapse;
-  font: 400 14px/20px var(--md-font);
+  font: 600 14.5px/20px var(--md-font);
   color: var(--md-on-surface);
 }
 th,
 td {
-  padding: 8px 12px;
+  padding: 9px 12px;
   text-align: right;
   white-space: nowrap;
 }
 th {
-  font: 500 12px/16px var(--md-font);
+  font: 700 13px/16px var(--md-font);
   color: var(--md-on-surface-variant);
 }
 td {
   border-top: 1px solid var(--md-outline-variant);
-  font-variant-numeric: tabular-nums;
 }
 th:first-child,
 td:first-child {

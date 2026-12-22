@@ -1,41 +1,56 @@
-// Listas, formularios y chips de Material 3 que comparten las pantallas de ajustes e historial.
+// Tarjetas, filas, formularios y botones pequeños que comparten el panel, los ajustes y los historiales.
 // Se incluye en `styleUrls` de cada componente que los usa (los estilos de Angular son por componente).
+@use 'chips';
 
+// Tablero de tarjetas: sube y tapa el paisaje de arriba, con el borde redondeado.
+.board {
+  position: relative;
+  min-height: 40vh;
+  margin-top: -24px;
+  padding: 4px 0 28px;
+  border-radius: 28px 28px 0 0;
+  background: var(--md-surface);
+  // Más abajo del final sigue el mismo color, por si la pantalla es más alta que el contenido.
+  box-shadow: 0 60vh 0 var(--md-surface);
+  color: var(--md-on-surface);
+}
 .section {
-  margin: 24px 24px 8px;
-  color: var(--md-primary);
+  margin: 28px 20px 10px;
+  color: var(--md-on-surface);
 }
 .card {
   margin: 0 16px;
   padding: 8px 0;
   border-radius: var(--md-shape-lg);
   background: var(--md-surface-container-low);
+  box-shadow: var(--card-shadow);
 }
 .intro {
   margin: 8px 16px 0;
 }
 .divider {
   height: 1px;
-  margin: 8px 0;
+  margin: 8px 16px;
   background: var(--md-outline-variant);
 }
 .divider.inset {
-  margin-left: 72px;
+  margin-left: 74px;
 }
 
-// Fila de lista: icono, dos líneas de texto y un control o valor al final.
+// Fila de lista: ícono, dos líneas de texto y un control o valor al final.
 .row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   width: 100%;
-  padding: 12px 16px;
-  min-height: 56px;
+  padding: 10px 16px;
+  min-height: 60px;
   background: none;
   border: 0;
   text-align: left;
   color: inherit;
   font: inherit;
+  text-decoration: none;
 }
 .row.link {
   cursor: pointer;
@@ -43,16 +58,17 @@
 .row.link:disabled {
   cursor: default;
 }
+// Ícono en un cuadro de color suave (los tintes, `.tint-…`, están en global.scss).
 .li-icon {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--md-shape-md);
   display: grid;
   place-items: center;
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  font-size: 20px;
+  background: var(--tint, var(--md-secondary-container));
+  color: var(--on-tint, var(--md-on-secondary-container));
+  font-size: 23px;
 }
 .li-text {
   display: flex;
@@ -61,6 +77,7 @@
   min-width: 0;
 }
 .value {
+  flex: none;
   color: var(--md-primary);
 }
 
@@ -74,59 +91,21 @@
   gap: 12px;
 }
 ion-input[fill='outline'] {
-  --border-radius: 4px;
-  --border-color: var(--md-outline);
+  --border-radius: var(--md-shape-md);
+  --border-width: 1.5px;
+  --border-color: var(--md-outline-variant);
   --highlight-color-focused: var(--md-primary);
+  font-weight: 600;
 }
 .m3-slider {
-  padding: 0 20px;
+  padding: 4px 26px;
 }
 
-// Chips (acciones y opciones)
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 16px;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  // Un texto que no cabe en una línea agranda el chip en vez de salirse.
-  min-height: 32px;
-  padding: 5px 16px 5px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--md-outline);
-  background: transparent;
-  color: var(--md-on-surface-variant);
-  font: 500 14px/20px var(--md-font);
-  text-align: left;
-  letter-spacing: 0.1px;
-  cursor: pointer;
-  ion-icon {
-    font-size: 18px;
-    color: var(--md-primary);
-  }
-}
-a.chip {
-  text-decoration: none;
-}
-.chip.on {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  border-color: transparent;
-}
-.chip:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-// Chips sin icono (opciones de texto): el relleno es parejo, salvo la elegida, que lleva el visto bueno.
-.chips.plain .chip {
-  padding-inline: 12px;
-}
-.chips.plain .chip.on {
-  padding-left: 8px;
 }
 
 // Indicador de estado
@@ -134,7 +113,7 @@ a.chip {
   width: 12px;
   height: 12px;
   flex: none;
-  margin: 0 14px;
+  margin: 0 8px;
   border-radius: 50%;
   background: var(--md-outline);
 }
@@ -161,20 +140,20 @@ a.chip {
 }
 
 .tag {
-  margin-left: 8px;
+  margin-left: 6px;
   padding: 1px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--md-outline-variant);
-  font: 500 11px/16px var(--md-font);
-  color: var(--md-on-surface-variant);
+  border-radius: 8px;
+  background: var(--md-primary-container);
+  font: 700 12px/18px var(--md-font);
+  color: var(--md-on-primary-container);
   vertical-align: middle;
 }
 
 // Resultado de una prueba o diagnóstico
 .report {
   margin: 4px 16px 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: var(--md-shape-md);
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   p {
@@ -189,7 +168,7 @@ a.chip {
     border: 0;
     background: none;
     color: inherit;
-    font: 500 12px/16px var(--md-font);
+    font: 700 13px/18px var(--md-font);
     text-decoration: underline;
     cursor: pointer;
   }

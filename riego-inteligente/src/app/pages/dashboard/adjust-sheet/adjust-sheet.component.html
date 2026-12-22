@@ -1,0 +1,32 @@
+<ion-modal class="md-sheet" [isOpen]="isOpen()" (didDismiss)="close()" [initialBreakpoint]="0.86" [breakpoints]="[0, 0.86]" [handle]="true">
+  <ng-template>
+    <ion-content class="sheet">
+      <h2 class="md-headline-small">Ajustar humedad</h2>
+      <p class="md-body-medium md-variant">¿Cómo ves la tierra hoy? Mueve el control hasta que se parezca y confirma.</p>
+      <div class="scene land phase-day scene-sun">
+        <app-lawn-hero [mood]="mood()" scene="sun" [messages]="messages()" [compact]="true">
+          <app-soil-tank [level]="humidity()" [threshold]="threshold()" />
+        </app-lawn-hero>
+      </div>
+      <div class="sheet-value">
+        <span class="md-display-small">{{ round(humidity()) }} %</span>
+        <span class="md-body-medium md-variant">de humedad · le faltan {{ fmt(value()) }} mm</span>
+      </div>
+      <!-- A la derecha, la tierra llena de agua: el control va al revés que el déficit. -->
+      <ion-range
+        class="m3-slider"
+        [min]="0"
+        [max]="max()"
+        [step]="0.5"
+        [value]="max() - value()"
+        aria-label="Humedad del suelo"
+        (ionInput)="value.set(max() - number($event))"
+      />
+      <div class="sheet-scale md-body-small md-variant"><span>Muy seca</span><span>Muy húmeda</span></div>
+      <div class="sheet-actions">
+        <ion-button fill="clear" (click)="close()">Cancelar</ion-button>
+        <ion-button (click)="apply()">Aplicar</ion-button>
+      </div>
+    </ion-content>
+  </ng-template>
+</ion-modal>

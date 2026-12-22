@@ -1,0 +1,62 @@
+:host {
+  display: block;
+  // Un poco más ancha que la pantalla: al inclinarse no deja huecos en los bordes.
+  margin: 0 -4%;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  will-change: transform;
+  animation: sway calc(var(--time) * var(--gust-time, 1) * 1s) ease-in-out infinite alternate;
+}
+:host(.row-3) {
+  --time: 3.4;
+  --lean: 1.6deg;
+  --base: var(--g3-2);
+  --dark: var(--g3-1);
+  --light: var(--g3-3);
+}
+:host(.row-2) {
+  --time: 2.8;
+  --lean: 2.2deg;
+  --base: var(--g2-2);
+  --dark: var(--g2-1);
+  --light: var(--g2-3);
+  animation-delay: -1.1s;
+}
+:host(.row-1) {
+  --time: 3.1;
+  --lean: 2.8deg;
+  --base: var(--g1-2);
+  --dark: var(--g1-1);
+  --light: var(--g1-3);
+  animation-delay: -2.3s;
+}
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+stop {
+  transition: stop-color 0.8s;
+}
+.dark {
+  stop-color: var(--dark);
+}
+.base {
+  stop-color: var(--base);
+}
+.light {
+  stop-color: var(--light);
+}
+@keyframes sway {
+  from {
+    transform: skewX(calc(var(--lean) * var(--gust, 1) * -1));
+  }
+  to {
+    transform: skewX(calc(var(--lean) * var(--gust, 1)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    animation: none;
+  }
+}

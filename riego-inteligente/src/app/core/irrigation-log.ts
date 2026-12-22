@@ -1,6 +1,6 @@
 // Registro de riegos: qué proponer al anotar uno (de hoy o de otro día), cómo queda el suelo y la lista por mes con su
 // agua y su costo. Funciones puras: las pantallas solo las muestran.
-import { type ISODate, addDays, longDateEs, monthEs, weekdayEs } from './dates';
+import { type ISODate, addDays, diffDays, longDateEs, monthEs, weekdayEs } from './dates';
 import { capitalize, clock, fmt, pad2 } from './format';
 import { litersFor, minutesFor } from './irrigation-core';
 import type { Snapshot } from './irrigation-engine.service';
@@ -103,6 +103,15 @@ export function ofDay(date: ISODate, today: ISODate): string {
   if (date === today) return 'de hoy';
   if (date === addDays(today, -1)) return 'de ayer';
   return `del ${weekdayEs(date)} ${Number(date.slice(8))}`;
+}
+
+/** Lo que dice el pasto en la pantalla de riegos: "Me regaste ayer 💧". */
+export function lastWateredText(snap: Snapshot | null): string {
+  const last = snap?.irrigations.at(-1);
+  if (!snap || !last) return 'Aún no anotas ningún riego 🌱';
+  const days = Math.max(0, diffDays(snap.today, last.date));
+  if (days === 0) return 'Hoy ya me regaste 💧';
+  return days === 1 ? 'Me regaste ayer 💧' : `Me regaste hace ${days} días 💧`;
 }
 
 // ───────────── Lista por mes ─────────────

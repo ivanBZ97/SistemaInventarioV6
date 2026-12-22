@@ -5,6 +5,7 @@ import * as c from '../src/app/core/irrigation-core.ts';
 import * as al from '../src/app/core/alerts.ts';
 import * as rc from '../src/app/core/rain-chance.ts';
 import * as sw from '../src/app/core/soil-water.ts';
+import { thresholdOf } from '../src/app/core/soil-status.ts';
 import * as v from '../src/app/pages/dashboard/dashboard.view.ts';
 
 process.env.TZ = 'America/Santiago';
@@ -87,9 +88,10 @@ test('evaluación con ensambles: se riega pese a la llovizna y la pausa explica 
   assert.equal(front.rainBlockReason, 'forecast');
   assert.equal(front.rainUsefulProbPct, 60);
   assert.equal(al.morningNotification(front, at).body, 'Déficit de 9 mm, pero hay 60% de prob. de 4 mm o más de lluvia hoy.');
-  assert.equal(v.recommendation(snapOf(front)).detail, '60 % de probabilidad de 4 mm o más · 3 mm previstos hoy.');
+  const answer = v.headline(snapOf(front));
+  assert.deepEqual([answer.value, answer.unit, answer.sub], ['60', '%', 'de probabilidad de 4 mm o más · 3 mm previstos hoy']);
   const tiles = v.todayTiles(front);
-  assert.equal(tiles[1].note, '60% de prob. de 4 mm o más');
+  assert.equal(tiles[1].note, '60 % de prob. de 4 mm o más');
 
   // Sin ensambles, los textos de siempre.
   const old = c.evaluate(st(), [wx('2026-11-24', { precipitationProbMax: 70, precipitationMm: 6 })], S, '2026-11-24');
@@ -112,10 +114,9 @@ test('espera la lluvia de mañana con ensambles: solo si ≥ 70 % de los escenar
     al.morningNotification(ev, c.atTime('2026-11-24', al.MORNING)).body,
     /mañana se esperan 12 mm \(75% de prob\. de que basten para reponerlo\)\. Si no llueve, se riega mañana\.$/,
   );
-  assert.equal(
-    v.recommendation(snapOf(ev)).detail,
-    'Mañana se esperan 12 mm, con 75 % de probabilidad de que basten para reponer el déficit de 8,5 mm. Si no llueve, se riega mañana.',
-  );
+  const answer = v.headline(snapOf(ev));
+  assert.deepEqual([answer.kicker, answer.value, answer.unit], ['Espera la lluvia de mañana', '12', 'mm']);
+  assert.equal(answer.sub, 'previstos, con 75 % de probabilidad de que basten. Si no llueve, se riega mañana');
 
   // La mediana de los modelos (12 mm al 90 %) bastaría, pero solo el 60 % de los escenarios trae los 8,6 mm: se riega hoy.
   assert.equal(c.evaluate(st({ deficitMm: 8.5 }), [today, tomorrow(60)], S, '2026-11-24').status, 'irrigate');
@@ -157,17 +158,17 @@ test('hoy con estación: los escenarios del día se llevan a lo que falta (la ll
   assert.equal(later.status, 'paused_rain');
 });
 
-test('franja de 7 días: el detalle y el ícono de lluvia usan la probabilidad de 4 mm', () => {
-  const next = c.forecastNextIrrigation(
+test('próximos días: el detalle de la lluvia usa la probabilidad de 4 mm', () => {
+  const snap = snapOf(null);
+  snap.next = c.forecastNextIrrigation(
     st({ deficitMm: 2 }),
     [wx('2026-11-24'), wx('2026-11-25', { precipitationProbMax: 70, precipitationMm: 0.5, rainMembers: members(100, 20, 5) })],
     S,
     '2026-11-24',
   );
-  const strip = v.forecastStrip({ ...snapOf(null), next });
-  assert.equal(strip[1].usefulRainPct, 20);
-  assert.equal(strip[1].rainy, false); // 70 % de que caiga algo, pero solo 20 % de 4 mm
-  assert.match(v.stripDetail(strip[1], 8), /lluvia 0,5 mm \(20% de 4 mm o más\)$/);
+  const tomorrow = v.forecastDays(snap)[1];
+  assert.equal(tomorrow.usefulRainPct, 20); // 70 % de que caiga algo, pero solo 20 % de 4 mm
+  assert.match(v.forecastDetail(tomorrow, snap).weather, /lluvia de 0,5 mm \(20 % de probabilidad de 4 mm o más\)$/);
 });
 
 // ───────────── Sol sobre el pasto ─────────────
@@ -231,7 +232,7 @@ test('umbral automático en la evaluación: baja los días de mucho consumo; la 
   assert.equal(hot.status, 'irrigate');
   assert.equal(c.thresholdFor(c.startOverseed(st(), '2026-11-24', 'full'), auto, '2026-11-24', 4), 2);
   // Sin evaluación (sin clima), el panel muestra el umbral de los ajustes.
-  assert.equal(v.thresholdOf({ ...snapOf(null, auto) }), 9);
+  assert.equal(thresholdOf({ ...snapOf(null, auto) }), 9);
 });
 
 /** Respuesta de SoilGrids con los valores medios de cada capa (0–5, 5–15 y 15–30 cm) en sus unidades de mapa. */

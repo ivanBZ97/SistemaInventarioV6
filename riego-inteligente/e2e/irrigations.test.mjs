@@ -30,7 +30,7 @@ test('anotar el riego de ayer rehace el cálculo desde ese día y se puede desha
   const last = (await app.stored('irrigations')).at(-1);
   assert.deepEqual([last.date, last.mm, last.minutes], [day(-1), 5, 8]);
   assert.equal((await app.stored('state')).deficitMm, 3.4); // solo lo que se consumió después de ese riego
-  assert.match(await app.text(), /No es necesario regar/);
+  assert.match(await app.text(), /Hoy no hace falta regar/);
 
   await app.undo();
   assert.deepEqual(await app.stored('irrigations'), data.irrigations);
@@ -46,7 +46,8 @@ test('cronómetro: al completarse, el riego se anota solo', async () => {
   await page.getByRole('tab', { name: 'Regar ahora' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await app.settle();
-  assert.match(await app.text('app-watering-bar'), /^13:5\d\s+Terminar/);
+  assert.match(await app.text('app-watering-bar'), /^13:5\d\s+Termina a las 10:14\s+Terminar/);
+  assert.match(await app.text(), /Regando ahora\s+14\s+min\s+para cerrar la llave/);
 
   await page.getByRole('button', { name: 'Pausar' }).click();
   const paused = await app.text('[role="timer"]');

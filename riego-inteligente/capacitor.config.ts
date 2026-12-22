@@ -18,6 +18,8 @@ const config: CapacitorConfig = {
       interval: 15,
       autoStart: true,
     },
+    // Íconos claros en las barras del teléfono: al abrir, detrás está el cielo (después las ajusta system-bars.service.ts)
+    SystemBars: { style: 'DARK' },
     LocalNotifications: {
       smallIcon: 'ic_stat_riego',
       iconColor: '#2f80ed',

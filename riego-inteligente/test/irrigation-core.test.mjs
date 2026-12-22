@@ -104,7 +104,10 @@ test('pasto mascota: escena del clima y frases', () => {
   assert.equal(lm.lawnScene({ ...ev, windWarning: true }), 'wind');
   assert.equal(lm.lawnScene({ ...ev, tempMaxC: 10 }), 'cloud');
   assert.ok(lm.lawnMessages('thirsty', 'sun', { minutes: 15, rainForecastMm: 0, windMaxKmh: 0 })[0].includes('15 min'));
-  assert.ok(lm.lawnMessages('happy', 'rain', { minutes: 0, rainForecastMm: 12, windMaxKmh: 0 }).some((m) => m.includes('lluvia')));
+  // Si viene lluvia, es lo primero que comenta; si hoy toca regar igual, primero pide agua.
+  const rain = { minutes: 15, rainForecastMm: 12, windMaxKmh: 0 };
+  assert.match(lm.lawnMessages('happy', 'rain', { ...rain, status: 'ok' })[0], /Viene lluvia \(12 mm\)/);
+  assert.match(lm.lawnMessages('thirsty', 'rain', { ...rain, status: 'irrigate' })[0], /15 min/);
 });
 
 test('próximo riego: primer día con déficit ≥ umbral y sin lluvia', () => {

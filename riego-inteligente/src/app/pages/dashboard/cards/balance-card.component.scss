@@ -1,0 +1,95 @@
+.read {
+  min-height: 92px;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 2px 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  b {
+    font-size: 21px;
+    font-weight: 800;
+  }
+}
+.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.loss {
+  background: var(--md-data-loss);
+}
+.gain {
+  background: var(--md-data-gain);
+}
+.fix {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-primary);
+  font: 800 14.5px/20px var(--md-font);
+  cursor: pointer;
+  ion-icon {
+    font-size: 18px;
+  }
+}
+
+.plot {
+  --area: 112px;
+  --foot: 30px;
+  position: relative;
+  margin: 10px -6px 0;
+  // La escala va a la izquierda.
+  padding-left: 22px;
+}
+.tick {
+  position: absolute;
+  left: 22px;
+  right: 6px;
+  bottom: calc(var(--foot) + var(--area) * var(--at));
+  border-top: 1px solid var(--md-outline-variant);
+  span {
+    position: absolute;
+    right: calc(100% + 5px);
+    top: -9px;
+    color: var(--md-on-surface-variant);
+    font: 700 11.5px/16px var(--md-font);
+  }
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: var(--area);
+  border-bottom: 1px solid var(--md-outline);
+  i {
+    width: 12px;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+.col {
+  padding: 8px 0 3px;
+  gap: 4px;
+}
+// Hoy aún no termina: la barra es lo que se espera.
+.estimated .bars i {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bars i {
+    transition: none;
+  }
+}

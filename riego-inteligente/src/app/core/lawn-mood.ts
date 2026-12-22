@@ -53,11 +53,7 @@ export function lawnMessages(
     content: ['Estoy bien 🙂 Todavía me queda reserva.', 'Aguanto unos días más sin riego 👍', 'Vigilo mi humedad por ti 🔍'],
     thirsty:
       ev?.status === 'ok'
-        ? [
-            'Me estoy secando 🌤️ Pronto me tocará riego.',
-            'Todavía aguanto, pero no por mucho 💧',
-            'Mira "Próximo riego" para saber cuándo 📅',
-          ]
+        ? ['Me estoy secando 🌤️ Pronto me tocará riego.', 'Todavía aguanto, pero no por mucho 💧', 'Arriba te digo qué día me toca 📅']
         : ev?.status === 'paused_rain'
           ? ['Tengo algo de sed, pero la lluvia me va a ayudar 🌧️', 'Mejor espera la lluvia antes de regar ☔', 'Gracias por cuidarme 💧']
           : [
@@ -76,5 +72,6 @@ export function lawnMessages(
       `🌧️ ¡Viene lluvia (${(ev?.rainForecastMm ?? 0).toLocaleString('es-CL', { maximumFractionDigits: 1 })} mm)! Yo me encargo de beberla.`,
     );
   if (scene === 'wind') extra.push(`💨 Hay viento de ${Math.round(ev?.windMaxKmh ?? 0)} km/h: riega temprano.`);
-  return [...base[mood], ...extra];
+  // Si llueve o va a llover, es lo primero que comenta; salvo que hoy toque regar igual.
+  return scene === 'rain' && ev?.status !== 'irrigate' ? [...extra, ...base[mood]] : [...base[mood], ...extra];
 }

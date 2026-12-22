@@ -1,0 +1,54 @@
+<div class="card">
+  <div class="head">
+    <span class="li-icon tint-water"><ion-icon name="rainy-outline" /></span>
+    <div class="li-text">
+      <span class="md-headline-small">{{ view().mm }} mm</span>
+      <span class="md-body-medium md-variant">Hoy en {{ view().station }}</span>
+    </div>
+    <span [class]="'status md-label-medium ' + view().chip"><i></i>{{ chip[view().chip] }}</span>
+  </div>
+  <p class="md-body-medium md-variant">
+    @if (view().hasToday) {
+      Hasta {{ view().until }} ({{ view().ago | glue }})
+      @if (view().since) {
+        · desde las {{ view().since }}
+      }
+    } @else {
+      Aún no hay lecturas de hoy · última lectura: {{ view().until }}
+    }
+  </p>
+  @if (view().backupNote) {
+    <p class="md-body-small md-variant">{{ view().backupNote | glue }}</p>
+  }
+  @if (view().check) {
+    <p class="md-body-small md-variant">{{ view().check }}</p>
+  }
+  @if (view().anyRain) {
+    <div class="hours" role="group" aria-label="Lluvia por hora">
+      @for (b of view().bars; track b.h) {
+        <button
+          type="button"
+          class="hour"
+          [class.future]="b.future"
+          [class.sel]="selectedHour() === b.h"
+          (click)="selectedHour.set(selectedHour() === b.h ? null : b.h)"
+          [attr.aria-label]="b.h + ' horas: ' + fmt(b.mm) + ' milímetros'"
+        >
+          <i [style.height.%]="b.pct"></i>
+        </button>
+      }
+    </div>
+    <div class="scale md-body-small md-variant"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    @if (hourDetail(); as hd) {
+      <p class="md-body-small">{{ hd }}</p>
+    }
+  }
+  <p class="md-body-medium">
+    @if (view().lastHour) {
+      Última hora: {{ view().lastHour }}&nbsp;mm ·
+    }
+    @if (view().forecast) {
+      {{ view().forecast | glue }}
+    }
+  </p>
+</div>

@@ -1,6 +1,7 @@
 package cl.riego.inteligente;
 
 import android.os.Bundle;
+import androidx.core.content.ContextCompat;
 import cl.riego.inteligente.files.RiegoFilesPlugin;
 import cl.riego.inteligente.widget.RiegoWidgetPlugin;
 import com.getcapacitor.BridgeActivity;
@@ -13,5 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RiegoWidgetPlugin.class);
         registerPlugin(RiegoFilesPlugin.class);
         super.onCreate(savedInstanceState);
+        // Mientras la página carga se ve el cielo de la pantalla de inicio, no un destello blanco.
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(ContextCompat.getColor(this, R.color.sky));
     }
 }

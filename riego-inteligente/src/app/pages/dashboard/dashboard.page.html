@@ -1,20 +1,18 @@
-<app-sky-backdrop [scene]="scene()" [hour]="hour()" />
+<app-sky-backdrop [theme]="garden.sky()" [now]="garden.now()" [class.still]="!gardenVisible()" />
 
 <ion-header class="ion-no-border">
   <ion-toolbar>
-    <div class="appbar">
-      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
-        <rect width="40" height="40" rx="12" class="logo-bg" />
-        <path class="logo-drop" d="M20 8c-5 7-8 11-8 15a8 8 0 0 0 16 0c0-4-3-8-8-15Z" />
-        <path class="logo-leaf" d="M20 31c0-6 2-9 6-11-1 5-3 9-6 11Z" />
-      </svg>
-      <div class="appbar-text">
-        <span class="md-title-large">Riego</span>
+    <div class="bar">
+      <!-- Arriba, el lugar; al bajar y perder de vista la respuesta, su resumen (tocarlo vuelve arriba). -->
+      <button type="button" class="place" [class.away]="!answerVisible()" [tabindex]="answerVisible() ? 0 : -1" routerLink="/settings">
         @if (placeLabel()) {
-          <button type="button" class="loc" routerLink="/settings"><ion-icon name="location-outline" />{{ placeLabel() }}</button>
+          <ion-icon name="location" />{{ placeLabel() }}
         }
-      </div>
-      <ion-button fill="clear" class="icon-btn" routerLink="/settings" aria-label="Ajustes">
+      </button>
+      <button type="button" class="brief" [class.away]="answerVisible()" [tabindex]="answerVisible() ? -1 : 0" (click)="toTop()">
+        {{ answer().short }}
+      </button>
+      <ion-button fill="clear" class="gear" routerLink="/settings" aria-label="Ajustes">
         <ion-icon slot="icon-only" name="settings-outline" />
       </ion-button>
     </div>
@@ -25,364 +23,208 @@
   <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content /></ion-refresher>
 
   @if (updates.available()) {
-    <a class="md-banner update md-body-medium" [href]="apkUrl">
+    <a class="banner" [href]="apkUrl">
       <ion-icon name="download-outline" />
-      <span
-        >Hay una versión nueva de la app
-        @if (updates.release()?.run) {
-          (build {{ updates.release()?.run }})
-        }
-        . Toca para descargarla e instálala encima: conserva tus datos.</span
-      >
+      <span>
+        <b
+          >Hay una versión nueva
+          @if (updates.release()?.run) {
+            (build {{ updates.release()?.run }})
+          }
+        </b>
+        Toca para descargarla e instálala encima: conserva tus datos.
+      </span>
     </a>
   }
   @if (snap(); as s) {
     @if (s.staleWeather || s.error) {
-      <div class="md-banner md-body-medium">{{ s.error ?? 'Sin conexión. Se muestra el último pronóstico guardado.' }}</div>
+      <div class="banner glass" role="status">
+        <ion-icon name="cloud-offline-outline" />
+        <span>{{ s.error ?? 'Sin conexión. Se muestra el último pronóstico guardado.' }}</span>
+      </div>
     }
+  }
 
-    <!-- Tarjeta principal -->
-    <section class="hero">
-      <div class="hero-body">
-        <div class="hero-figure">
-          <span class="md-display-large">{{ humidity() }}<span class="unit">%</span></span>
-          <span class="md-label-large md-variant">Humedad útil del suelo</span>
-        </div>
-        <div class="hero-side">
-          <span class="md-title-large">{{ fmt(deficit()) }} mm</span>
-          <span class="md-body-small md-variant">déficit hídrico</span>
-        </div>
-      </div>
-      <app-lawn-hero
-        class="hero-pet"
-        [bare]="true"
-        [mood]="mood()"
-        [scene]="scene()"
-        [messages]="messages()"
-        [sprinkling]="!!watering.timer()?.runningSince"
-      />
-      <div
-        class="progress"
-        [class]="'progress ' + level()"
-        role="progressbar"
-        [attr.aria-valuenow]="humidity()"
-        aria-valuemin="0"
-        aria-valuemax="100"
-      >
-        <div class="active" [style.width.%]="humidity()"></div>
-        <div class="stop" [style.left.%]="thresholdPct()"></div>
-      </div>
-      <div class="scale md-body-small md-variant">
-        <span>Crítico</span>
-        <span class="scale-thr" [style.left.%]="thresholdLabelPct()">Riego · {{ fmt(threshold()) }} mm</span>
-        <span>Pleno</span>
-      </div>
-      @if (s.state.source !== 'model' || s.rainSource || s.et0Source || s.sensor || s.sensorError) {
-        <div class="hero-tags">
-          @if (sensorTag(); as st) {
-            <a class="tag tag-link" routerLink="/sensor">{{ st }}&nbsp;›</a>
-          }
-          @if (s.state.source === 'manual') {
-            <span class="tag">Ajustado manualmente</span>
-          }
-          @if (s.rainSource) {
-            <span class="tag">Lluvia medida en {{ s.rainSource }}</span>
-          }
-          @if (s.et0Source) {
-            <span class="tag"
-              >ET0 medida en {{ s.et0Source }}
-              @if (s.et0Ratio) {
-                · pronóstico ×{{ fmt(s.et0Ratio, 2) }}
-              }
-            </span>
-          }
-        </div>
-      }
-    </section>
-
-    <!-- Recomendación -->
-    <section class="rec" [class]="'rec ' + status().cls">
-      <div class="rec-icon"><ion-icon [name]="status().icon" /></div>
-      <div class="rec-text">
-        <span class="md-label-medium overline">Recomendación de hoy</span>
-        <span class="md-title-large">{{ status().title }}</span>
-        <span class="md-body-medium">{{ status().detail }}</span>
-      </div>
-      <div class="rec-actions">
-        <ion-button class="md-tonal rec-action" size="small" (click)="openAdjust()">
-          <ion-icon slot="start" name="options-outline" />Ajustar humedad
-        </ion-button>
-        @if (s.evaluation?.status === 'irrigate' && !snoozed()) {
-          <ion-button class="md-tonal rec-action" size="small" (click)="snooze()">
-            <ion-icon slot="start" name="time-outline" />Posponer a mañana
-          </ion-button>
+  <!-- La respuesta del día, en grande sobre el cielo -->
+  <section class="answer" aria-live="polite" [topMargin]="60" (appInView)="answerVisible.set($event)">
+    <h1>{{ answer().kicker }}</h1>
+    @if (answer().value) {
+      <p class="big" [class.word]="answer().value.length > 4">
+        {{ answer().value }}
+        @if (answer().unit) {
+          <span>{{ answer().unit }}</span>
+        }
+      </p>
+    }
+    <p class="sub">{{ answer().sub | glue }}</p>
+    @if (answer().notes.length || canSnooze()) {
+      <div class="notes">
+        @for (n of answer().notes; track n.text) {
+          <span class="note"><ion-icon [name]="n.icon" />{{ n.text | glue }}</span>
+        }
+        @if (canSnooze()) {
+          <button type="button" class="note tap" (click)="snooze()"><ion-icon name="time-outline" />Posponer a mañana</button>
         }
       </div>
-    </section>
+    }
+  </section>
 
-    <!-- Lluvia en tu sector: estación DMC, hasta su última lectura -->
-    @if (live(); as l) {
-      <h2 class="section md-title-medium">Lluvia en tu sector</h2>
-      <div class="live-card">
-        <div class="live-head">
-          <div class="live-icon"><ion-icon name="rainy-outline" /></div>
-          <div class="live-text">
-            <span class="md-label-medium md-variant">Hoy en {{ l.station }}</span>
-            <span class="md-headline-small">{{ l.mm }} mm</span>
-          </div>
-          <span class="live-chip md-label-medium" [class]="'live-chip md-label-medium ' + l.chip">
-            <i class="live-dot"></i>{{ l.chip === 'raining' ? 'Lloviendo' : l.chip === 'live' ? 'En vivo' : 'Sin datos nuevos' }}
+  <!-- El jardín: horizonte, pasto y, bajo la tierra, el agua que queda -->
+  <app-lawn-hero
+    [mood]="mood()"
+    [scene]="garden.scene()"
+    [night]="garden.night()"
+    [messages]="messages()"
+    [sprinkling]="!!watering.timer()?.runningSince"
+    [pauseHidden]="true"
+    (appInView)="gardenVisible.set($event)"
+  >
+    <app-soil-tank [level]="humidity()" [threshold]="thresholdPct()">
+      <div class="soil">
+        <div>
+          <span class="percent">{{ round(humidity()) }}<small>%</small></span>
+          <span class="md-body-medium"
+            >humedad del suelo
+            @if (humidityNote()) {
+              <br />{{ humidityNote() }}
+            }
           </span>
         </div>
-        <p class="md-body-medium md-variant live-sub">
-          @if (l.hasToday) {
-            Hasta {{ l.until }} ({{ l.ago }})
-            @if (l.since) {
-              · desde las {{ l.since }}
-            }
-          } @else {
-            Aún no hay lecturas de hoy · última lectura: {{ l.until }}
+        @if (snap()) {
+          <button type="button" class="note tap" (click)="adjust.open()"><ion-icon name="options-outline" />Ajustar</button>
+        }
+      </div>
+    </app-soil-tank>
+  </app-lawn-hero>
+
+  <div class="board">
+    @if (snap(); as s) {
+      <!-- Lluvia en tu sector: estación DMC, hasta su última lectura -->
+      @if (live(); as l) {
+        <h2 class="section md-title-medium">Lluvia en tu sector</h2>
+        <app-rain-card [view]="l" />
+      }
+
+      @if (s.next?.timeline?.length) {
+        <h2 class="section md-title-medium">Próximos 7 días</h2>
+        <app-forecast-card [snap]="s" />
+      }
+
+      <!-- Hoy -->
+      @if (tiles().length) {
+        <h2 class="section md-title-medium">Hoy en tu jardín</h2>
+        <div class="tiles">
+          @for (t of tiles(); track t.label) {
+            <div class="card tile">
+              <span [class]="'li-icon tint-' + t.tint"><ion-icon [name]="t.icon" /></span>
+              <span class="md-label-medium md-variant">{{ t.label }}</span>
+              <span class="md-headline-small">{{ t.value }}</span>
+              <span class="md-body-small md-variant">{{ t.note | glue }}</span>
+            </div>
           }
-        </p>
-        @if (l.backupNote) {
-          <p class="md-body-small live-check">{{ l.backupNote }}</p>
+        </div>
+        <div class="card list">
+          @if (tomorrow(); as tm) {
+            <div class="row">
+              <span class="li-icon tint-soil"><ion-icon name="trending-up-outline" /></span>
+              <span class="li-text">
+                <span class="md-body-large">Mañana le faltarán {{ tm.value | glue }}</span>
+                <span class="md-body-medium md-variant">{{ tm.note | glue }}</span>
+              </span>
+            </div>
+          }
+          @if (sensorTag(); as st) {
+            <a class="row link" routerLink="/sensor">
+              <span class="li-icon tint-sun"><ion-icon name="thermometer-outline" /></span>
+              <span class="li-text">
+                <span class="md-body-large">{{ st | glue }}</span>
+                <span class="md-body-medium md-variant">Ver el historial del sensor</span>
+              </span>
+              <ion-icon class="go" name="chevron-forward-outline" />
+            </a>
+          }
+        </div>
+        @if (sources(); as text) {
+          <p class="footnote md-body-small md-variant">{{ text }}</p>
         }
-        @if (l.check) {
-          <p class="md-body-small live-check">{{ l.check }}</p>
+      }
+
+      <!-- Corte, abono y resiembra -->
+      <h2 class="section md-title-medium">Cuidados</h2>
+      <div class="card">
+        @for (c of care(); track c.kind) {
+          <div class="row">
+            <button type="button" class="care" (click)="careSheet.open(c.kind)" [attr.aria-label]="c.title + ': ' + c.detail">
+              <span [class]="'li-icon ' + (c.due ? 'tint-alert' : 'tint-leaf')"><ion-icon [name]="careIcon[c.kind]" /></span>
+              <span class="li-text">
+                <span class="md-body-large">{{ c.title }}</span>
+                <span class="md-body-medium md-variant">{{ c.detail | glue }}</span>
+              </span>
+            </button>
+            <button type="button" class="chip" (click)="careSheet.done(c.kind, s.today)" [attr.aria-label]="c.title + ': hecho hoy'">
+              Hecho hoy
+            </button>
+          </div>
         }
-        @if (l.anyRain) {
-          <div class="hours" role="list" aria-label="Lluvia por hora">
-            @for (b of l.bars; track b.h) {
+        <div class="row">
+          <span class="li-icon tint-sun"><ion-icon name="flower-outline" /></span>
+          <div class="li-text">
+            <span class="md-body-large">Modo Resiembra</span>
+            <span class="md-body-medium md-variant">{{ overseedText() | glue }}</span>
+          </div>
+          <ion-toggle [checked]="overseedOn()" (ionChange)="toggleOverseed($event)" aria-label="Modo Resiembra" />
+        </div>
+        @if (overseedOn()) {
+          <div class="chips" role="radiogroup" aria-label="Dónde sembraste">
+            @for (a of seedAreas; track a.id) {
               <button
                 type="button"
-                class="hour"
-                role="listitem"
-                [class.future]="b.future"
-                [class.sel]="selectedHour() === b.h"
-                (click)="selectedHour.set(selectedHour() === b.h ? null : b.h)"
-                [attr.aria-label]="b.h + ' horas: ' + fmt(b.mm) + ' milímetros'"
+                class="chip"
+                role="radio"
+                [class.on]="overseedArea() === a.id"
+                [attr.aria-checked]="overseedArea() === a.id"
+                (click)="setOverseedArea(a.id)"
               >
-                <span class="hour-bar" [style.height.%]="b.pct"></span>
+                @if (overseedArea() === a.id) {
+                  <ion-icon name="checkmark-outline" />
+                }
+                {{ a.label }}
               </button>
             }
           </div>
-          <div class="hours-scale md-body-small md-variant">
-            <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
-          </div>
-          @if (hourDetail(); as hd) {
-            <p class="md-body-small live-detail">{{ hd }}</p>
-          }
-        }
-        <p class="md-body-small md-variant live-foot">
-          @if (l.lastHour) {
-            Última hora: {{ l.lastHour }} mm ·
-          }
-          @if (l.forecast) {
-            {{ l.forecast }}
-          }
-        </p>
-      </div>
-    }
-
-    <!-- Próximo riego -->
-    @if (next(); as n) {
-      <h2 class="section md-title-medium">Próximo riego</h2>
-      <div class="next-card">
-        <div class="next-head">
-          <div class="next-icon"><ion-icon name="calendar-outline" /></div>
-          <div class="next-text">
-            <span class="md-headline-small">{{ n.when }}</span>
-            <span class="md-body-medium md-variant">{{ n.lead }} · unos {{ n.minutes }} min ({{ n.deficit }} mm)</span>
-          </div>
-        </div>
-        <div class="strip" role="list">
-          @for (d of strip(); track d.date; let i = $index) {
-            <button
-              type="button"
-              class="strip-day"
-              role="listitem"
-              [class.irrigate]="d.irrigate"
-              [class.sel]="selectedForecast() === i"
-              (click)="selectedForecast.set(selectedForecast() === i ? null : i)"
-              [attr.aria-label]="d.label + ': déficit ' + fmt(d.deficitMm) + ' milímetros' + (d.irrigate ? ', día de riego' : '')"
-            >
-              <span class="md-label-medium">{{ d.label }}</span>
-              <span class="md-body-small md-variant">{{ d.dayNum }}</span>
-              <span class="gauge"><span class="gauge-fill" [style.height.%]="d.fill"></span></span>
-              <ion-icon class="mark" [name]="d.irrigate ? 'water-outline' : d.rainy ? 'rainy-outline' : 'leaf-outline'" />
-            </button>
-          }
-        </div>
-        @if (stripDetail(); as sd) {
-          <p class="md-body-small strip-detail">{{ sd }}</p>
-        }
-        @for (note of n.notes; track note) {
-          <p class="md-body-small md-variant next-note">{{ note }}</p>
         }
       </div>
-    }
 
-    <!-- Hoy -->
-    @if (tiles().length) {
-      <h2 class="section md-title-medium">Hoy en tu jardín</h2>
-      <div class="tiles">
-        @for (t of tiles(); track t.label) {
-          <div class="tile" [class.warn]="t.warn">
-            <ion-icon [name]="t.icon" />
-            <span class="md-label-medium md-variant">{{ t.label }}</span>
-            <span class="md-headline-small">{{ t.value }}</span>
-            <span class="md-body-small md-variant">{{ t.note }}</span>
-          </div>
-        }
-      </div>
-      @if (tomorrow(); as tm) {
-        <div class="tile wide">
-          <ion-icon name="trending-up-outline" />
-          <div class="wide-text">
-            <span class="md-label-medium md-variant">Déficit estimado para mañana</span>
-            <span class="md-headline-small">{{ tm.value }}</span>
-            <span class="md-body-small md-variant">{{ tm.note }}</span>
-          </div>
-        </div>
-      }
-    }
+      <!-- Balance 7 días -->
+      <h2 class="section md-title-medium">Balance de 7 días</h2>
+      <app-balance-card [snap]="s" (correctRain)="correctRain($event)" />
 
-    <!-- Corte, abono y resiembra -->
-    <h2 class="section md-title-medium">Cuidados</h2>
-    <div class="list-card">
-      @for (c of care(); track c.kind) {
-        <div class="list-item">
-          <button type="button" class="care" (click)="careSheet.open(c.kind)" [attr.aria-label]="c.title + ': ' + c.detail">
-            <span class="li-icon" [class.due]="c.due"><ion-icon [name]="careIcon[c.kind]" /></span>
-            <span class="li-text">
-              <span class="md-body-large">{{ c.title }}</span>
-              <span class="md-body-medium md-variant">{{ c.detail }}</span>
-            </span>
-          </button>
-          <button type="button" class="chip" (click)="careSheet.done(c.kind, s.today)" [attr.aria-label]="c.title + ': hecho hoy'">
-            Hecho hoy
-          </button>
-        </div>
-      }
-      <div class="list-item">
-        <div class="li-icon"><ion-icon name="flower-outline" /></div>
-        <div class="li-text">
-          <span class="md-body-large">Modo Resiembra</span>
-          <span class="md-body-medium md-variant">{{ overseedText() }}</span>
-        </div>
-        <ion-toggle [checked]="overseedOn()" (ionChange)="toggleOverseed($event)" aria-label="Modo Resiembra" />
-      </div>
-      @if (overseedOn()) {
-        <div class="seed-area" role="radiogroup" aria-label="Dónde sembraste">
-          <button
-            type="button"
-            class="chip"
-            role="radio"
-            [class.on]="overseedArea() === 'full'"
-            [attr.aria-checked]="overseedArea() === 'full'"
-            (click)="setOverseedArea('full')"
-          >
-            @if (overseedArea() === 'full') {
-              <ion-icon name="checkmark-outline" />
-            }
-            Todo el jardín
-          </button>
-          <button
-            type="button"
-            class="chip"
-            role="radio"
-            [class.on]="overseedArea() === 'patches'"
-            [attr.aria-checked]="overseedArea() === 'patches'"
-            (click)="setOverseedArea('patches')"
-          >
-            @if (overseedArea() === 'patches') {
-              <ion-icon name="checkmark-outline" />
-            }
-            Por sectores
-          </button>
-        </div>
-      }
-    </div>
-
-    <!-- Balance 7 días -->
-    <h2 class="section md-title-medium">Balance de 7 días</h2>
-    <div class="chart-card">
-      @if (selectedDay(); as d) {
-        <div class="chart-head">
-          <span class="md-title-small">{{ d.title }}</span>
-          <div class="chart-kpis">
-            <div>
-              <i class="dot loss"></i><span class="md-title-large">{{ d.loss }}</span
-              ><span class="md-body-small md-variant"> mm perdidos</span>
-            </div>
-            <div>
-              <i class="dot gain"></i><span class="md-title-large">{{ d.gain }}</span
-              ><span class="md-body-small md-variant"> mm repuestos</span>
-            </div>
-          </div>
-          <span class="md-body-small md-variant">{{ d.detail }}</span>
-          @if (d.canCorrect) {
-            <ion-button fill="clear" size="small" class="fix-rain" (click)="correctRain(d.date)">
-              <ion-icon slot="start" name="rainy-outline" />Corregir lluvia de este día
-            </ion-button>
-          }
-        </div>
-      }
-      <svg
-        viewBox="0 0 320 152"
-        class="chart"
-        role="img"
-        aria-label="Agua perdida por evapotranspiración frente a agua repuesta por riego y lluvia"
-      >
-        <line x1="8" [attr.y1]="chartH + 0.5" x2="312" [attr.y2]="chartH + 0.5" class="axis" />
-        @for (b of bars(); track $index; let i = $index) {
-          <g class="day" [class.sel]="selectedIndex() === i" (click)="selected.set(i)">
-            <rect class="hit" [attr.x]="b.slotX + 2" y="2" [attr.width]="b.slot - 4" [attr.height]="chartH + 20" rx="10" />
-            <rect
-              [attr.x]="b.etc.x"
-              [attr.y]="b.etc.y"
-              [attr.width]="b.w"
-              [attr.height]="b.etc.h"
-              rx="5"
-              class="loss"
-              [class.est]="b.day.estimated"
-            />
-            <rect [attr.x]="b.water.x" [attr.y]="b.water.y" [attr.width]="b.w" [attr.height]="b.water.h" rx="5" class="gain" />
-            <text [attr.x]="b.lx" [attr.y]="chartH + 16" class="tick">{{ b.label }}</text>
-          </g>
-        }
-      </svg>
-      <div class="legend md-body-small md-variant">
-        <span><i class="dot loss"></i>Evapotranspiración (ETc)</span>
-        <span><i class="dot gain"></i>Riego + lluvia</span>
-      </div>
-    </div>
-
-    <!-- Últimos 30 días -->
-    @if (month(); as m) {
+      <!-- Últimos 30 días -->
       <h2 class="section md-title-medium">Últimos 30 días</h2>
-      <div class="tiles">
-        @for (t of m; track t.label) {
-          <div class="tile">
-            <span class="md-label-medium md-variant">{{ t.label }}</span>
-            <span class="md-headline-small">{{ t.value }}</span>
-            <span class="md-body-small md-variant">{{ t.note }}</span>
-          </div>
+      <div class="card">
+        @if (month(); as figures) {
+          <dl class="figures">
+            @for (f of figures; track f.label) {
+              <div>
+                <dt class="md-label-medium md-variant">{{ f.label }}</dt>
+                <dd class="md-headline-small">{{ f.value }}</dd>
+                <dd class="md-body-small md-variant">{{ f.note }}</dd>
+              </div>
+            }
+          </dl>
+          <div class="divider"></div>
         }
+        <a class="row link" routerLink="/riegos">
+          <span class="li-icon tint-water"><ion-icon name="water-outline" /></span>
+          <span class="li-text">
+            <span class="md-body-large">Todos los riegos</span>
+            <span class="md-body-medium md-variant">Agua y costo por mes, anotar uno que faltó o borrar uno equivocado</span>
+          </span>
+          <ion-icon class="go" name="chevron-forward-outline" />
+        </a>
       </div>
     }
-    <a class="tile wide link" routerLink="/riegos">
-      <ion-icon name="water-outline" />
-      <span class="wide-text">
-        <span class="md-body-large">Todos los riegos</span>
-        <span class="md-body-small md-variant">Agua y costo por mes, anotar uno que faltó o borrar uno equivocado</span>
-      </span>
-      <ion-icon class="go" name="chevron-forward-outline" />
-    </a>
-    <div class="bottom-space"></div>
-  } @else {
-    <div class="md-banner md-body-medium">Calculando balance hídrico…</div>
-  }
+  </div>
 </ion-content>
 
 <!-- Acciones de riego, siempre a mano y sin tapar nada; con el cronómetro en marcha, cuánto falta. -->
@@ -391,11 +233,11 @@
     @if (watering.timer()) {
       <app-watering-bar />
     } @else {
-      <button type="button" class="action" [class.main]="status().cls === 'water'" (click)="irrigate.open('water')">
+      <button type="button" class="do" [class.main]="answer().tone === 'water'" (click)="irrigate.open('water')">
         <ion-icon name="play" />Regar ahora
       </button>
-      <button type="button" class="action" [class.main]="status().cls !== 'water'" (click)="irrigate.open('log')">
-        <ion-icon name="water-outline" />Registrar riego
+      <button type="button" class="do" [class.main]="answer().tone !== 'water'" (click)="irrigate.open('log')">
+        <ion-icon name="create-outline" />Registrar riego
       </button>
     }
   </div>
@@ -403,39 +245,4 @@
 
 <app-irrigate-sheet #irrigate (loggedToday)="hero()?.water()" />
 <app-care-sheet #careSheet />
-
-<!-- Hoja inferior: ajuste manual con vista previa -->
-<ion-modal
-  class="md-sheet"
-  [isOpen]="adjustOpen()"
-  (didDismiss)="adjustOpen.set(false)"
-  [initialBreakpoint]="0.8"
-  [breakpoints]="[0, 0.8]"
-  [handle]="true"
->
-  <ng-template>
-    <ion-content class="sheet">
-      <h2 class="md-headline-small">Ajustar humedad</h2>
-      <p class="md-body-medium md-variant">¿Cómo ves la tierra hoy? Mueve el control y confirma.</p>
-      <app-lawn-hero [mood]="previewMood()" [scene]="'sun'" [messages]="previewMessages()" [compact]="true" />
-      <div class="sheet-value">
-        <span class="md-display-small">{{ fmt(adjustValue()) }} mm</span>
-        <span class="md-body-small md-variant">de déficit</span>
-      </div>
-      <ion-range
-        class="m3-slider"
-        [min]="0"
-        [max]="adjustMax()"
-        [step]="0.5"
-        [value]="adjustValue()"
-        aria-label="Déficit en milímetros"
-        (ionInput)="adjustValue.set(number($event))"
-      />
-      <div class="sheet-scale md-body-small md-variant"><span>Muy húmeda</span><span>Muy seca</span></div>
-      <div class="sheet-actions">
-        <ion-button fill="clear" (click)="adjustOpen.set(false)">Cancelar</ion-button>
-        <ion-button (click)="applyAdjust()">Aplicar</ion-button>
-      </div>
-    </ion-content>
-  </ng-template>
-</ion-modal>
+<app-adjust-sheet #adjust />

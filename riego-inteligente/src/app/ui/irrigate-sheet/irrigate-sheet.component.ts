@@ -50,9 +50,11 @@ export class IrrigateSheetComponent {
   readonly mode = signal<IrrigateMode>('log');
   /** Día del riego que se anota (al regar ahora, siempre hoy). */
   readonly date = signal<ISODate>(toISODate(new Date()));
-  readonly minutes = signal(DEFAULT_MINUTES);
+  private readonly picked = signal(DEFAULT_MINUTES);
   /** true: "lo recomendado", que repone todo el déficit (no los minutos redondeados). */
   readonly full = signal(false);
+  /** Los minutos elegidos; lo recomendado sigue al cálculo, que puede cambiar con la hoja abierta (lluvia recién medida). */
+  readonly minutes = computed(() => (this.full() ? (this.recommended() ?? this.picked()) : this.picked()));
   /** Avisar para cambiar de parte (riego a mano). */
   readonly byParts = signal(false);
   readonly saving = signal(false);
@@ -87,7 +89,7 @@ export class IrrigateSheetComponent {
   }
 
   pick(minutes: number, full: boolean): void {
-    this.minutes.set(minutes);
+    this.picked.set(minutes);
     this.full.set(full);
   }
 

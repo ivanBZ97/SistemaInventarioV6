@@ -217,8 +217,9 @@ export interface ForecastDay {
   rainBlock: boolean;
   /** No se riega porque la lluvia del día siguiente repone el déficit. */
   waitForRain: boolean;
-  /** Día en que tocaría regar. */
+  /** Día en que tocaría regar (puede haber más de uno en la semana). */
   irrigate: boolean;
+  tempMaxC: number;
 }
 
 export interface NextIrrigation {
@@ -280,12 +281,10 @@ export function forecastNextIrrigation(
       usefulRainPct: rainChancePct(dayForecast, RAIN_SUM_BLOCK_MM),
       rainBlock,
       waitForRain,
-      irrigate: false,
+      irrigate: current >= threshold && !rainBlock && !snoozed,
+      tempMaxC: w.tempMaxC,
     };
-    if (!found && current >= threshold && !rainBlock && !snoozed) {
-      day.irrigate = true;
-      found = day;
-    }
+    if (day.irrigate) found ??= day;
     if (!found && !delayedByRain && day.effectiveRainMm > 0) delayedByRain = w.date;
     timeline.push(day);
     // Ese día se riega: se repone todo el déficit que haya en ese momento.

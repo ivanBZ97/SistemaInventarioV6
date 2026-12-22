@@ -9,6 +9,8 @@ No tiene servidor: los datos y las claves se guardan en el teléfono.
 
 ## Qué hace
 
+- **La respuesta de hoy en grande** sobre un jardín animado: el cielo sigue la hora y el clima, y bajo el pasto se ve el
+  agua que le queda al suelo y dónde toca regar.
 - **Balance hídrico** con ET0 FAO-56 × Kc estacional (× factor de sombra), lluvia efectiva y riegos registrados. Si
   después llega algo de un día pasado (la lluvia que midió la estación, un riego olvidado), se rehace desde ese día.
 - **Pausa por lluvia con ~200 escenarios** (ensambles de Open-Meteo): solo si es probable que lluevan 4 mm o más.
@@ -54,12 +56,12 @@ riego-inteligente/
 │   │   ├── storage-keys.ts              # claves del almacenamiento local
 │   │   └── *.service.ts                 # servicios Angular: motor, clima, avisos, worker, ubicación, sensor
 │   ├── pages/
-│   │   ├── dashboard/          # panel: dashboard.view.ts (textos y cifras, puro) + página
+│   │   ├── dashboard/          # panel: dashboard.view.ts (textos y cifras, puro) + página, tarjetas y hoja de ajuste
 │   │   ├── irrigations/        # lista de riegos por mes
 │   │   ├── settings/           # settings-form.ts (borrador) + una sección por componente
 │   │   └── sensor/             # historial del sensor: sensor-chart.ts (geometría, pura) + página
-│   └── ui/                     # pasto ilustrado (y su versión para el widget), hojas de riego y cuidados, cronómetro, estilos
-├── scripts/widget-art.mjs      # genera los dibujos del widget para Android (npm run widget:art)
+│   └── ui/                     # mascot/, landscape/, sky-backdrop/, soil-tank/ (jardín ilustrado), hojas, cronómetro, estilos
+├── scripts/android-art.mjs     # genera los dibujos de Android: widget, ícono y pantalla de inicio (npm run android:art)
 ├── test/                       # pruebas unitarias (node:test) de todo lo puro
 ├── e2e/                        # pruebas de extremo a extremo (Playwright) sobre la app compilada
 └── android/                    # proyecto nativo; en java/cl/riego/inteligente/: widget/, alerts/ (avisos del worker) y files/
@@ -143,9 +145,17 @@ almacén cada ~15 min (`RUNNER_KV.widget`); Android redibuja apenas cambia esa c
 usa lo más reciente y elige el cuadro de la fecha de hoy, así que a medianoche pasa solo al de mañana (se redibuja
 cada 30 min); si no hay datos de hoy, muestra al pasto durmiendo.
 
-Los dibujos (pasto en sus cinco ánimos, fondos e iconos) son VectorDrawables generados con la misma geometría del
-pasto ilustrado de la app: `npm run widget:art` los reescribe en `android/app/src/main/res/drawable/widget_*.xml` y
-una prueba avisa si quedaron desactualizados. Los iconos vienen de Ionicons (MIT).
+## Diseño
+
+- **El jardín.** La mascota es un solo dibujo (`ui/mascot/mascot-art.ts`) para la app, el widget, el ícono y la pantalla de
+  inicio. Los colores del paisaje salen de las clases `phase-…` y `scene-…` de la pantalla (`_landscape-colors.scss`):
+  detrás de los textos blancos, el contraste debe ser de 4,5 o más.
+- **Animaciones** solo con `transform` y `opacity`, detenidas cuando no se ven y con "Quitar animaciones" del teléfono.
+- **Tarjetas** claras u oscuras según el tema del teléfono; colores y tipografía (Nunito, licencia OFL, incluida en la
+  app) en `global.scss`.
+- **Dibujos de Android.** Son VectorDrawables generados: `npm run android:art` los reescribe en
+  `android/app/src/main/res/drawable/` y una prueba avisa si quedaron desactualizados. Con `-- --png` rehace además el
+  ícono para Android 7 y la vista previa del widget. Los iconos vienen de Ionicons (MIT).
 
 ## Desarrollo
 

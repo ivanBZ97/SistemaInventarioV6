@@ -62,7 +62,7 @@ test('copia de seguridad: guarda sin claves, restaura tras confirmar y se puede 
     await app.settle();
   };
   await choose(path);
-  assert.match(await page.locator('ion-alert').innerText(), /Es del lunes 9 de noviembre y trae 3 riegos anotados\./);
+  assert.match(await app.text('ion-alert'), /Es del lunes 9 de noviembre y trae 3 riegos anotados\./);
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
   await app.settle();
   assert.deepEqual(await app.stored('settings'), data.settings);

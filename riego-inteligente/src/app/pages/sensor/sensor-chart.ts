@@ -5,7 +5,7 @@ import { clock, dayMonth, decimal } from '../../core/format';
 import type { SensorSample } from '../../core/sensor-history';
 
 /** Lienzo del gráfico, en unidades del viewBox: tamaño y área de trazado. */
-export const CHART_GEOMETRY = { W: 320, H: 176, X0: 30, X1: 312, Y0: 10, Y1: 146 } as const;
+export const CHART_GEOMETRY = { W: 340, H: 214, X0: 28, X1: 332, Y0: 12, Y1: 180 } as const;
 const { X0, X1, Y0, Y1 } = CHART_GEOMETRY;
 
 /** Un tramo de más de 24 h sin reportes se dibuja punteado: no se sabe qué pasó en medio. */
@@ -23,6 +23,8 @@ export interface SensorChart {
   path: string;
   /** Tramos sin reportes por más de 24 h. */
   gapPath: string;
+  /** Relleno suave bajo la línea (sin los tramos sin reportes). */
+  areaPath: string;
   /** Un punto por reporte (vacío si son demasiados). */
   dots: Point[];
   /** Líneas horizontales de la escala (% de humedad). */
@@ -106,6 +108,11 @@ export function sensorChart(input: SensorChartInput): SensorChart {
   const pts = [...(prior ? [{ t: t0, soil: prior.soil }] : []), ...visible];
   let path = '';
   let gapPath = '';
+  // El relleno es un rectángulo por tramo entre reportes: baja hasta la base y vuelve.
+  let areaPath = '';
+  const fill = (from: number, to: number, soil: number) => {
+    areaPath += `M${px(from)},${Y1}V${py(soil)}H${px(to)}V${Y1}Z`;
+  };
   pts.forEach((s, i) => {
     if (i === 0) {
       path += `M${px(s.t)},${py(s.soil)}`;
@@ -117,6 +124,7 @@ export function sensorChart(input: SensorChartInput): SensorChart {
       path += `M${px(s.t)},${py(prev.soil)}`;
     } else {
       path += `H${px(s.t)}`;
+      fill(prev.t, s.t, prev.soil);
     }
     path += `V${py(s.soil)}`;
   });
@@ -125,7 +133,10 @@ export function sensorChart(input: SensorChartInput): SensorChart {
   const end = Math.min(now, t1);
   if (last && end > last.t) {
     if (end - last.t > LONG_GAP_MS) gapPath += `M${px(last.t)},${py(last.soil)}H${px(end)}`;
-    else path += `H${px(end)}`;
+    else {
+      path += `H${px(end)}`;
+      fill(last.t, end, last.soil);
+    }
   }
 
   const step = hi - lo > 40 ? 20 : 10;
@@ -135,6 +146,7 @@ export function sensorChart(input: SensorChartInput): SensorChart {
   return {
     path,
     gapPath,
+    areaPath,
     dots: visible.length <= MAX_DOTS ? visible.map((s) => ({ x: x(s.t), y: y(s.soil) })) : [],
     grid,
     calib: [

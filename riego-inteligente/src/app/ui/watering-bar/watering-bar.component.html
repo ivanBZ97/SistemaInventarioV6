@@ -1,15 +1,17 @@
 @if (view(); as v) {
   <section class="bar" aria-label="Riego en curso">
     <div class="line">
-      <span class="left" role="timer">{{ v.left }}</span>
+      <div class="text">
+        <span class="left" role="timer">{{ v.left }}</span>
+        <span class="md-body-small">{{ v.part ? v.part + ' · ' : '' }}{{ v.detail }}</span>
+      </div>
       <button type="button" class="round" (click)="watering.toggle()" [attr.aria-label]="v.paused ? 'Seguir regando' : 'Pausar'">
         <ion-icon [name]="v.paused ? 'play' : 'pause'" />
       </button>
-      <button type="button" class="end md-label-large" (click)="watering.finish()">Terminar</button>
+      <button type="button" class="end" (click)="watering.finish()">Terminar</button>
     </div>
-    <p class="md-body-medium">{{ v.part ? v.part + ' · ' : '' }}{{ v.detail }}</p>
     <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="round(v.pct)">
-      <div class="fill" [style.width.%]="v.pct"></div>
+      <div class="fill" [style.transform]="'scaleX(' + v.pct / 100 + ')'"></div>
     </div>
   </section>
 }

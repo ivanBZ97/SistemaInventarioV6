@@ -1,4 +1,4 @@
-<h2 class="section md-title-small">Estación meteorológica</h2>
+<h2 class="section md-title-medium">Estación meteorológica</h2>
 <div class="card">
   <p class="md-body-medium md-variant intro">
     Usa la lluvia (la de hoy, casi en tiempo real) y la evapotranspiración (ET0) medidas por una estación real cerca de tu jardín en lugar
@@ -7,7 +7,7 @@
 
   <!-- Dirección Meteorológica de Chile -->
   <div class="row">
-    <div class="li-icon"><ion-icon name="radio-outline" /></div>
+    <div class="li-icon tint-wind"><ion-icon name="radio-outline" /></div>
     <div class="li-text">
       <span class="md-body-large">{{ form.dmc()?.name ?? 'Dirección Meteorológica de Chile' }}</span>
       <span class="md-body-medium md-variant">{{ dmcSummary() }}</span>
@@ -116,7 +116,7 @@
   </div>
   @if (form.agromet(); as a) {
     <div class="row">
-      <div class="li-icon"><ion-icon name="radio-outline" /></div>
+      <div class="li-icon tint-wind"><ion-icon name="radio-outline" /></div>
       <div class="li-text">
         <span class="md-body-large">{{ a.stationName }}</span>
         <span class="md-body-medium md-variant">A {{ km(a.distanceKm) }} km de tu jardín</span>

@@ -1,0 +1,225 @@
+// Los colores del paisaje según la hora y el clima. Se declaran como variables en `.land` (la pantalla o el
+// encabezado que dibuja el paisaje) y todo lo de adentro —cielo, cordillera, colinas, pasto y tierra— las usa.
+// Las clases las arma `skyClasses` (sky-theme.ts); `grass-…` la pone el pasto según su sed.
+@use 'sass:color';
+@use 'sass:list';
+@use 'sass:map';
+
+// Pasto: por estado, las tres hileras de atrás hacia adelante; cada una con hoja oscura, base y hoja clara.
+$grass: (
+  fresh: (
+    #3f9f52 #4cae58 #79cf6b,
+    #3a9a4e #3fa553 #86d873,
+    #2d8a45 #2b8443 #6fca63,
+  ),
+  thirsty: (
+    #8f9f45 #8fa24a #c2c768,
+    #83933f #7f9142 #c9ca70,
+    #6f8238 #6a7e38 #b4bb5e,
+  ),
+  wilted: (
+    #a38f4e #a08d4f #d0bd7d,
+    #94803f #8d7a41 #d3c084,
+    #7f6d38 #776636 #bba869,
+  ),
+);
+
+// Luz de cada momento: qué color tiñe el pasto y cuánto.
+$light: (
+  '.land': #ffffff 0%,
+  '.land.phase-dawn': #7a4f78 14%,
+  '.land.phase-dusk': #2b2960 30%,
+  '.land.scene-cloud': #4c6276 14%,
+  '.land.scene-rain': #2a3f55 26%,
+  '.land.phase-dawn.scene-cloud, .land.phase-dawn.scene-rain, .land.phase-dusk.scene-cloud, .land.phase-dusk.scene-rain': #2a3050 36%,
+  '.land.phase-night, .land.phase-night.scene-cloud, .land.phase-night.scene-rain': #08122f 62%,
+);
+
+@mixin grass($rows, $tint) {
+  @for $i from 1 through 3 {
+    $row: list.nth($rows, $i);
+    @each $part in 1, 2, 3 {
+      $c: color.mix(list.nth($tint, 1), list.nth($row, $part), list.nth($tint, 2));
+      --g#{4 - $i}-#{$part}: #{$c};
+    }
+  }
+}
+
+@each $selector, $tint in $light {
+  #{$selector} {
+    @include grass(map.get($grass, fresh), $tint);
+    @each $state in thirsty, wilted {
+      .grass-#{$state} {
+        @include grass(map.get($grass, $state), $tint);
+      }
+    }
+  }
+}
+
+// ───────── Cielo, cordillera y tierra ─────────
+
+.land {
+  // De arriba al horizonte. Los dos primeros van detrás de textos blancos: contraste de 4,5 o más.
+  --sky-1: #1259bf;
+  --sky-2: #1c69c9;
+  --sky-3: #86c3f5;
+  --sky-4: #dff1fd;
+  --cloud-1: #ffffff;
+  --cloud-2: #cfe4f7;
+  // Nubes altas, detrás de los textos: apenas más claras que el cielo.
+  --cloud-high: var(--cloud-2);
+  --rock-1: #7488b4;
+  --rock-2: #b9d2ea;
+  --snow-1: #ffffff;
+  --snow-2: #dbe9f7;
+  --slope: rgba(38, 62, 112, 0.2);
+  --foothill-1: #7fb39a;
+  --foothill-2: #a9d3b4;
+  --hill-1: #8fd07a;
+  --hill-2: #57ad58;
+  --tree: #2f8a4e;
+  --haze: rgba(223, 241, 253, 0.75);
+  --soil-1: #6b4a35;
+  --soil-2: #3d291e;
+  --water-1: #2273c8;
+  --water-2: #174f9c;
+  // Movimiento: cuánto exagera el viento el vaivén del pasto y cuánto lo apura.
+  --gust: 1;
+  --gust-time: 1;
+}
+.land.scene-wind {
+  --gust: 2.6;
+  --gust-time: 0.5;
+}
+.land.phase-dawn {
+  --sky-1: #3a4fa6;
+  --sky-2: #7759a8;
+  --sky-3: #f2a58f;
+  --sky-4: #ffe0ae;
+  --cloud-1: #ffe9dd;
+  --cloud-2: #e9b3b4;
+  --rock-1: #66669a;
+  --rock-2: #c79aac;
+  --snow-1: #fff0e6;
+  --snow-2: #f3c5bf;
+  --foothill-1: #8a93a0;
+  --foothill-2: #c0a9a4;
+  --hill-1: #8dbb78;
+  --hill-2: #599a5b;
+  --tree: #377a53;
+  --haze: rgba(255, 214, 170, 0.6);
+}
+// Arrebol: al atardecer la cordillera se tiñe de rosado.
+.land.phase-dusk {
+  --sky-1: #27307f;
+  --sky-2: #6d4a9c;
+  --sky-3: #e8788a;
+  --sky-4: #ffc58a;
+  --cloud-1: #ffc9b8;
+  --cloud-2: #b9719a;
+  --rock-1: #574f8c;
+  --rock-2: #b0719a;
+  --snow-1: #ffd9cc;
+  --snow-2: #f0a0a6;
+  --foothill-1: #6f6f92;
+  --foothill-2: #a07b96;
+  --hill-1: #6c9f70;
+  --hill-2: #437f56;
+  --tree: #2c6249;
+  --haze: rgba(255, 178, 140, 0.5);
+}
+.land.scene-cloud {
+  --sky-1: #35536f;
+  --sky-2: #4a6a88;
+  --sky-3: #a3bccf;
+  --sky-4: #d9e4ec;
+  --cloud-1: #f3f7fa;
+  --cloud-2: #b9cad8;
+  --cloud-high: #58789a;
+  --rock-1: #768aa6;
+  --rock-2: #b2c4d4;
+  --snow-1: #f3f7fb;
+  --snow-2: #d3dfea;
+  --foothill-1: #83a598;
+  --foothill-2: #a8c0b4;
+  --hill-1: #7fb87a;
+  --hill-2: #55985c;
+  --tree: #387950;
+}
+.land.scene-rain {
+  --sky-1: #26364a;
+  --sky-2: #43586f;
+  --sky-3: #7489a0;
+  --sky-4: #a5b5c4;
+  --cloud-1: #8ea0b3;
+  --cloud-2: #58697d;
+  --rock-1: #55677f;
+  --rock-2: #8497ab;
+  --snow-1: #c8d4e0;
+  --snow-2: #9aabbe;
+  --foothill-1: #5f7f7c;
+  --foothill-2: #7d9893;
+  --hill-1: #5f9a68;
+  --hill-2: #3f7a50;
+  --tree: #2a5c44;
+  --haze: rgba(165, 181, 196, 0.5);
+}
+.land.phase-dawn.scene-cloud,
+.land.phase-dawn.scene-rain,
+.land.phase-dusk.scene-cloud,
+.land.phase-dusk.scene-rain {
+  --sky-1: #2c3352;
+  --sky-2: #55557a;
+  --sky-3: #94808f;
+  --sky-4: #c9aca2;
+  --cloud-1: #a79bb0;
+  --cloud-2: #655f7e;
+  --cloud-high: var(--cloud-2);
+  --rock-1: #51547a;
+  --rock-2: #8b7f98;
+  --snow-1: #d6c8d0;
+  --snow-2: #ab9bae;
+  --foothill-1: #5d6b7b;
+  --foothill-2: #7d8288;
+  --hill-1: #57876a;
+  --hill-2: #3b6b52;
+  --tree: #275243;
+  --haze: rgba(190, 165, 170, 0.45);
+}
+.land.phase-night,
+.land.phase-night.scene-cloud,
+.land.phase-night.scene-rain {
+  --sky-1: #060b26;
+  --sky-2: #101c49;
+  --sky-3: #223a72;
+  --sky-4: #3b5a94;
+  --cloud-1: #5a6ea6;
+  --cloud-2: #33467c;
+  --rock-1: #27345f;
+  --rock-2: #3b5287;
+  --snow-1: #a9bbe6;
+  --snow-2: #6f86bd;
+  --slope: rgba(6, 12, 40, 0.35);
+  --foothill-1: #22395c;
+  --foothill-2: #2c4a6b;
+  --hill-1: #1f5349;
+  --hill-2: #17413d;
+  --tree: #0f3335;
+  --haze: rgba(70, 104, 160, 0.35);
+  --soil-1: #3a2b28;
+  --soil-2: #1d1617;
+  --water-1: #2560a8;
+  --water-2: #143f80;
+}
+.land.phase-night.scene-cloud,
+.land.phase-night.scene-rain {
+  --sky-1: #0a0f1e;
+  --sky-2: #151d33;
+  --sky-3: #273450;
+  --sky-4: #3c4d6b;
+  --cloud-1: #465574;
+  --cloud-2: #2a3650;
+  --cloud-high: var(--cloud-2);
+  --snow-1: #8796b5;
+  --snow-2: #5c6c8f;
+}

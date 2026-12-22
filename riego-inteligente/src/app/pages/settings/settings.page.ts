@@ -1,5 +1,7 @@
 import { Component, type OnInit, inject, signal } from '@angular/core';
-import { IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { IonBackButton, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { GardenService } from '../../ui/garden.service';
+import { PageSceneComponent } from '../../ui/page-header/page-scene.component';
 import { SettingsForm } from './settings-form';
 import { BackupSectionComponent } from './sections/backup-section.component';
 import { IrrigationSectionComponent } from './sections/irrigation-section.component';
@@ -21,6 +23,7 @@ import { WidgetSectionComponent } from './sections/widget-section.component';
     IonButton,
     IonButtons,
     IonContent,
+    IonFooter,
     IonHeader,
     IonTitle,
     IonToolbar,
@@ -28,6 +31,7 @@ import { WidgetSectionComponent } from './sections/widget-section.component';
     IrrigationSectionComponent,
     LocationSectionComponent,
     NotificationsSectionComponent,
+    PageSceneComponent,
     SensorSectionComponent,
     StationSectionComponent,
     StatusSectionComponent,
@@ -35,10 +39,12 @@ import { WidgetSectionComponent } from './sections/widget-section.component';
   ],
   providers: [SettingsForm],
   templateUrl: './settings.page.html',
-  styleUrl: './settings.page.scss',
+  styleUrls: ['../../ui/list.scss', './settings.page.scss'],
+  host: { '[class]': 'garden.skyClasses()' },
 })
 export class SettingsPage implements OnInit {
   readonly form = inject(SettingsForm);
+  readonly garden = inject(GardenService);
 
   readonly loaded = signal(false);
   readonly saving = signal(false);

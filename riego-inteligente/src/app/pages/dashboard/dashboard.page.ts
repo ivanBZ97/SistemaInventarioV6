@@ -1,4 +1,4 @@
-import { Component, type OnDestroy, type OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type OnDestroy, type OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   AlertController,
@@ -7,8 +7,6 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
-  IonModal,
-  IonRange,
   IonRefresher,
   IonRefresherContent,
   IonToggle,
@@ -16,68 +14,69 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
-  calendarOutline,
   checkmarkOutline,
   chevronForwardOutline,
+  cloudOfflineOutline,
+  createOutline,
   cutOutline,
   downloadOutline,
-  flagOutline,
   flowerOutline,
   leafOutline,
-  locationOutline,
+  location,
   optionsOutline,
   play,
+  rainy,
   rainyOutline,
   settingsOutline,
+  sunnyOutline,
   thermometerOutline,
   timeOutline,
   trendingUpOutline,
-  umbrellaOutline,
+  water,
   waterOutline,
 } from 'ionicons/icons';
 import type { ISODate } from '../../core/dates';
 import { fmt } from '../../core/format';
-import { round1 } from '../../core/irrigation-core';
 import { IrrigationEngineService } from '../../core/irrigation-engine.service';
 import { CARE_KINDS, careView } from '../../core/lawn-care';
-import { drynessLevel, lawnMessages, lawnMood, lawnScene } from '../../core/lawn-mood';
+import { lawnMessages } from '../../core/lawn-mood';
 import { LocationService } from '../../core/location.service';
 import type { CareKind, OverseedArea } from '../../core/models';
+import { deficitOf, humidityOf, thresholdOf } from '../../core/soil-status';
 import { APK_URL } from '../../core/update';
 import { UpdateService } from '../../core/update.service';
 import { BalanceChangesService } from '../../ui/balance-changes.service';
 import { CareSheetComponent } from '../../ui/care-sheet/care-sheet.component';
-import { inputChecked, inputNumber } from '../../ui/ion-events';
+import { GardenService } from '../../ui/garden.service';
+import { GluePipe } from '../../ui/glue.pipe';
+import { windOutline } from '../../ui/icons';
+import { InViewDirective } from '../../ui/in-view.directive';
+import { inputChecked } from '../../ui/ion-events';
 import { IrrigateSheetComponent } from '../../ui/irrigate-sheet/irrigate-sheet.component';
 import { LawnHeroComponent } from '../../ui/lawn-hero/lawn-hero.component';
 import { SkyBackdropComponent } from '../../ui/sky-backdrop/sky-backdrop.component';
-import { hourOfDay } from '../../ui/sky-backdrop/sky-theme';
 import { SnackbarService } from '../../ui/snackbar.service';
+import { SoilTankComponent } from '../../ui/soil-tank/soil-tank.component';
 import { WateringBarComponent } from '../../ui/watering-bar/watering-bar.component';
 import { WateringService } from '../../ui/watering-bar/watering.service';
+import { AdjustSheetComponent } from './adjust-sheet/adjust-sheet.component';
+import { BalanceCardComponent } from './cards/balance-card.component';
+import { ForecastCardComponent } from './cards/forecast-card.component';
+import { RainCardComponent } from './cards/rain-card.component';
 import {
-  WEEK_CHART,
-  adjustMax,
-  deficitOf,
-  evaluationNow,
-  forecastStrip,
-  hourDetail,
-  humidityOf,
+  dataSources,
+  deficitWhileWatering,
+  headline,
+  humidityNote,
   liveRainView,
   longDate,
-  monthTiles,
-  nextIrrigationView,
-  normalThresholdOf,
+  monthFigures,
   overseedText,
   placeLabel,
-  recommendation,
-  selectedDayView,
   sensorTag,
-  stripDetail,
-  thresholdOf,
   todayTiles,
   tomorrowView,
-  weekBars,
+  wateringHeadline,
 } from './dashboard.view';
 
 /**
@@ -85,11 +84,10 @@ import {
  * ~0,5 MB (12 h de lecturas), así que consultar más seguido gasta datos sin ganar mucho.
  */
 const LIVE_REFRESH_MS = 10 * 60_000;
-/** Cada cuánto se actualizan los textos "hace X min". */
-const CLOCK_TICK_MS = 30_000;
 
 /**
- * Pantalla principal: estado del pasto, recomendación de hoy, lluvia medida, próximo riego y balance de la semana.
+ * Pantalla principal: la respuesta de hoy sobre el jardín (con el agua que le queda al suelo) y, abajo, la lluvia medida,
+ * los próximos días, los cuidados y el balance de la semana.
  * Los textos y cifras salen de funciones puras (dashboard.view.ts); aquí solo hay estado de la pantalla y acciones.
  */
 @Component({
@@ -105,16 +103,24 @@ const CLOCK_TICK_MS = 30_000;
     IonToggle,
     IonRefresher,
     IonRefresherContent,
-    IonModal,
-    IonRange,
+    AdjustSheetComponent,
+    BalanceCardComponent,
     CareSheetComponent,
+    ForecastCardComponent,
+    GluePipe,
+    InViewDirective,
     IrrigateSheetComponent,
     LawnHeroComponent,
+    RainCardComponent,
     SkyBackdropComponent,
+    SoilTankComponent,
     WateringBarComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.page.html',
-  styleUrls: ['../../ui/sheet.scss', './dashboard.page.scss'],
+  styleUrls: ['../../ui/list.scss', './dashboard.page.scss'],
+  // El paisaje toma sus colores de estas clases (ui/landscape): cambian con la hora y el clima.
+  host: { '[class]': 'garden.skyClasses()' },
 })
 export class DashboardPage implements OnInit, OnDestroy {
   private engine = inject(IrrigationEngineService);
@@ -124,137 +130,105 @@ export class DashboardPage implements OnInit, OnDestroy {
   private snackbar = inject(SnackbarService);
   private router = inject(Router);
 
+  /** El cielo, el clima y el reloj de la pantalla. */
+  readonly garden = inject(GardenService);
   readonly updates = inject(UpdateService);
   /** Riego en curso con el cronómetro. */
   readonly watering = inject(WateringService);
   readonly snap = this.engine.snapshot;
   readonly hero = viewChild(LawnHeroComponent);
+  private readonly content = viewChild(IonContent);
   readonly apkUrl = APK_URL;
-  readonly fmt = fmt;
-  readonly number = inputNumber;
-  readonly chartH = WEEK_CHART.height;
+  readonly round = Math.round;
 
-  /** Reloj para los textos "hace X min". */
-  readonly now = signal(Date.now());
-  /** Hora local del día: el cielo cambia con ella. */
-  readonly hour = computed(() => hourOfDay(this.now()));
-  private timers: ReturnType<typeof setInterval>[] = [];
+  private readonly now = this.garden.now;
+  private liveTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor() {
     addIcons({
-      calendarOutline,
       checkmarkOutline,
       chevronForwardOutline,
+      cloudOfflineOutline,
+      createOutline,
       cutOutline,
       downloadOutline,
-      flagOutline,
       flowerOutline,
       leafOutline,
-      locationOutline,
+      location,
       optionsOutline,
       play,
+      rainy,
       rainyOutline,
       settingsOutline,
+      sunnyOutline,
       thermometerOutline,
       timeOutline,
       trendingUpOutline,
-      umbrellaOutline,
+      water,
       waterOutline,
+      windOutline,
     });
   }
 
-  // ───────────── Tarjeta principal ─────────────
-  readonly deficit = computed(() => deficitOf(this.snap()));
-  readonly humidity = computed(() => Math.round(humidityOf(this.snap(), this.deficit())));
-  readonly threshold = computed(() => thresholdOf(this.snap()));
-  /** Marcador "aquí se riega": humedad útil equivalente al umbral. */
-  readonly thresholdPct = computed(() => humidityOf(this.snap(), this.threshold()));
-  /** Etiqueta del umbral: sobre el marcador, pero sin chocar con "Crítico" ni "Pleno" en los extremos. */
-  readonly thresholdLabelPct = computed(() => Math.min(70, Math.max(30, this.thresholdPct())));
-  readonly level = computed(() => drynessLevel(this.deficit(), normalThresholdOf(this.snap())));
+  // ───────────── La respuesta del día ─────────────
   readonly placeLabel = computed(() => placeLabel(this.snap()));
-  readonly sensorTag = computed(() => sensorTag(this.snap(), this.now()));
-
-  // El pasto ilustrado: ánimo, clima de fondo y lo que dice al tocarlo.
-  private readonly evNow = computed(() => evaluationNow(this.snap()?.evaluation));
-  readonly mood = computed(() => lawnMood(this.deficit(), normalThresholdOf(this.snap()), this.snap()?.evaluation?.status ?? 'ok'));
-  readonly scene = computed(() => {
-    const ev = this.evNow();
-    return ev ? lawnScene(ev) : 'sun';
+  readonly answer = computed(() => {
+    const timer = this.watering.timer();
+    return timer ? wateringHeadline(timer, this.now()) : headline(this.snap());
   });
-  readonly messages = computed(() => lawnMessages(this.mood(), this.scene(), this.evNow()));
-
-  // ───────────── Recomendación ─────────────
-  readonly status = computed(() => recommendation(this.snap()));
-  /** Hoy se pospuso el riego ("Posponer a mañana"). */
-  readonly snoozed = computed(() => {
+  readonly canSnooze = computed(() => {
     const s = this.snap();
-    return !!s && s.state.snoozedDate === s.today;
+    return s?.evaluation?.status === 'irrigate' && s.state.snoozedDate !== s.today && !this.watering.timer();
   });
+  /** Al bajar, la barra de arriba muestra la respuesta en pocas palabras y el jardín descansa. */
+  readonly answerVisible = signal(true);
+  readonly gardenVisible = signal(true);
 
-  // ───────────── Lluvia en tu sector ─────────────
-  readonly selectedHour = signal<number | null>(null);
+  // ───────────── El jardín ─────────────
+  /** Déficit de ahora: mientras se riega, baja. */
+  private readonly deficit = computed(() => {
+    const s = this.snap();
+    return deficitWhileWatering(deficitOf(s), this.watering.timer(), this.now(), s?.settings.sprinklerRateMmMin ?? 0);
+  });
+  readonly humidity = computed(() => humidityOf(this.snap(), this.deficit()));
+  readonly humidityNote = computed(() => humidityNote(this.snap()));
+  /** Humedad a la que toca regar. */
+  readonly thresholdPct = computed(() => humidityOf(this.snap(), thresholdOf(this.snap())));
+  readonly mood = computed(() => this.garden.moodAt(this.deficit()));
+  readonly messages = computed(() => lawnMessages(this.mood(), this.garden.scene(), this.garden.evaluation()));
+
+  // ───────────── Tarjetas ─────────────
   readonly live = computed(() => liveRainView(this.snap(), this.now()));
-  readonly hourDetail = computed(() => hourDetail(this.live(), this.selectedHour()));
-
-  // ───────────── Próximo riego ─────────────
-  readonly selectedForecast = signal<number | null>(null);
-  readonly next = computed(() => nextIrrigationView(this.snap()));
-  readonly strip = computed(() => forecastStrip(this.snap()));
-  readonly stripDetail = computed(() => {
-    const i = this.selectedForecast();
-    return i === null ? null : stripDetail(this.strip()[i], this.threshold());
-  });
-
-  // ───────────── Hoy en el jardín ─────────────
   readonly tiles = computed(() => todayTiles(this.snap()?.evaluation));
   readonly tomorrow = computed(() => tomorrowView(this.snap()?.evaluation));
-  readonly month = computed(() => monthTiles(this.snap()?.month));
+  readonly sensorTag = computed(() => sensorTag(this.snap(), this.now()));
+  readonly sources = computed(() => dataSources(this.snap()));
+  readonly month = computed(() => monthFigures(this.snap()?.month));
 
-  // ───────────── Modo Resiembra ─────────────
-  readonly overseedOn = computed(() => (this.snap()?.overseedDaysLeft ?? 0) > 0);
-  readonly overseedArea = computed<OverseedArea>(() => this.snap()?.state.overseedArea ?? 'patches');
-  readonly overseedText = computed(() => overseedText(this.snap()?.overseedDaysLeft ?? 0, this.overseedArea()));
-
-  // ───────────── Gráfico de 7 días ─────────────
-  readonly selected = signal<number | null>(null);
-  readonly bars = computed(() => weekBars(this.snap()?.chart ?? []));
-  /** Día elegido en el gráfico (por defecto, hoy: el último). */
-  readonly selectedIndex = computed(() => this.selected() ?? this.bars().length - 1);
-  readonly selectedDay = computed(() => {
-    const bar = this.bars()[this.selectedIndex()];
-    return bar ? selectedDayView(bar.day, this.snap()) : null;
-  });
-
-  // ───────────── Corte y abono ─────────────
+  // ───────────── Corte, abono y resiembra ─────────────
   readonly care = computed(() => {
     const snap = this.snap();
     return snap ? CARE_KINDS.map((kind) => careView(kind, snap.care, snap.today, snap.overseedDaysLeft > 0)) : [];
   });
   readonly careIcon: Record<CareKind, string> = { mow: 'cut-outline', feed: 'leaf-outline' };
-
-  // ───────────── Ajuste manual (hoja inferior) ─────────────
-  readonly adjustOpen = signal(false);
-  readonly adjustValue = signal(0);
-  /** Fin del control: el suelo sin agua útil. */
-  readonly adjustMax = computed(() => adjustMax(this.snap()));
-  readonly previewMood = computed(() => {
-    const mm = this.adjustValue();
-    return lawnMood(mm, normalThresholdOf(this.snap()), mm >= this.threshold() ? 'irrigate' : 'ok');
-  });
-  readonly previewMessages = computed(() => [`${Math.round(humidityOf(this.snap(), this.adjustValue()))}% de humedad útil`]);
+  readonly overseedOn = computed(() => (this.snap()?.overseedDaysLeft ?? 0) > 0);
+  readonly overseedArea = computed<OverseedArea>(() => this.snap()?.state.overseedArea ?? 'patches');
+  readonly overseedText = computed(() => overseedText(this.snap()?.overseedDaysLeft ?? 0, this.overseedArea()));
+  readonly seedAreas: { id: OverseedArea; label: string }[] = [
+    { id: 'full', label: 'Todo el jardín' },
+    { id: 'patches', label: 'Por sectores' },
+  ];
 
   // ───────────── Ciclo de vida ─────────────
 
   async ngOnInit(): Promise<void> {
-    this.timers.push(setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS));
-    this.timers.push(setInterval(() => void this.liveRefresh(), LIVE_REFRESH_MS));
+    this.liveTimer = setInterval(() => void this.liveRefresh(), LIVE_REFRESH_MS);
     const snap = await this.engine.ready();
     if (!snap.settings.locationSet) await this.askLocation();
   }
 
   ngOnDestroy(): void {
-    this.timers.forEach(clearInterval);
+    clearInterval(this.liveTimer);
   }
 
   /** Lluvia nueva de la estación: si cambia la decisión, se reprograman los avisos. */
@@ -263,7 +237,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     try {
       const before = this.snap()?.evaluation;
       const after = (await this.engine.refresh()).evaluation;
-      this.now.set(Date.now());
+      this.garden.tick();
       if (before?.status !== after?.status || before?.rainMeasuredMm !== after?.rainMeasuredMm) await this.changes.sync();
     } catch (e) {
       console.warn('No se pudo refrescar la lluvia de la estación', e);
@@ -276,9 +250,13 @@ export class DashboardPage implements OnInit, OnDestroy {
       await this.engine.refresh(true);
       await this.changes.sync();
     } finally {
-      this.now.set(Date.now());
+      this.garden.tick();
       void (ev?.target as HTMLIonRefresherElement | undefined)?.complete();
     }
+  }
+
+  toTop(): void {
+    void this.content()?.scrollToTop(400);
   }
 
   /** Hoy no se puede regar: se silencia el aviso de hoy y se recalcula para mañana. */
@@ -314,18 +292,6 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (!Number.isFinite(mm) || mm < 0) return this.snackbar.show('Ingresa los milímetros como un número (0 o más).');
     await this.engine.correctRain(date, mm);
     await this.changes.done(`Lluvia corregida a ${fmt(mm)} mm. Balance recalculado.`);
-  }
-
-  openAdjust(): void {
-    this.adjustValue.set(round1(this.deficit()));
-    this.adjustOpen.set(true);
-  }
-
-  async applyAdjust(): Promise<void> {
-    const mm = this.adjustValue();
-    this.adjustOpen.set(false);
-    await this.engine.setDeficit(mm);
-    await this.changes.done(`Déficit ajustado a ${fmt(mm)} mm`);
   }
 
   // ───────────── Modo Resiembra ─────────────

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El cielo con que parte la app: el de día y, con el tema oscuro, el de noche (iguales en src/index.html). -->
+<resources>
+    <color name="sky">#1259bf</color>
+</resources>

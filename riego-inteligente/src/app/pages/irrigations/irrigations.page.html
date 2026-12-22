@@ -1,47 +1,51 @@
-<ion-header class="ion-no-border">
+<ion-header class="ion-no-border sky-header">
   <ion-toolbar>
     <ion-buttons slot="start"><ion-back-button defaultHref="/dashboard" text="" /></ion-buttons>
-    <ion-title class="md-title-large">Riegos</ion-title>
+    <ion-title>Riegos</ion-title>
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <div class="chips">
-    <button type="button" class="chip" (click)="irrigate.open('log')"><ion-icon name="add-outline" />Anotar un riego</button>
-    @if (months().length) {
-      <button type="button" class="chip" (click)="copyCsv()"><ion-icon name="copy-outline" />Copiar CSV</button>
-    }
-  </div>
-
-  @for (m of months(); track m.key) {
-    <h2 class="section md-title-small">{{ m.label }}</h2>
-    <p class="summary md-body-medium">
-      {{ m.summary }}<br /><span class="md-variant">{{ m.water }}</span>
-    </p>
-    <div class="card">
-      @for (r of m.rows; track r.at) {
-        <div class="row">
-          <div class="li-text">
-            <span class="md-body-large">{{ r.day }} · {{ r.minutes }} min</span>
-            <span class="md-body-medium md-variant">{{ r.water }} · {{ r.detail }}</span>
-          </div>
-          <button type="button" class="remove" (click)="changes.remove(r.at)" [attr.aria-label]="'Borrar el riego: ' + r.day">
-            <ion-icon name="trash-outline" />
-          </button>
-        </div>
+  <app-page-scene [say]="say()" />
+  <div class="board">
+    <div class="chips top">
+      <button type="button" class="chip on" (click)="irrigate.open('log')"><ion-icon name="add-outline" />Anotar un riego</button>
+      @if (months().length) {
+        <button type="button" class="chip" (click)="copyCsv()"><ion-icon name="copy-outline" />Copiar CSV</button>
       }
     </div>
-  } @empty {
-    <div class="card empty">
-      <p class="md-body-large">Aún no hay riegos anotados.</p>
-      <p class="md-body-medium md-variant">Aparecen aquí al registrarlos en el panel, en el aviso de la mañana o con el cronómetro.</p>
-    </div>
-  }
 
-  <p class="note md-body-small md-variant">
-    Si anotas un riego de otro día o borras uno, la app rehace el cálculo desde ese día (los últimos 30 días).
-    @if (missing(); as text) {
-      {{ text }}
+    @for (m of months(); track m.key) {
+      <h2 class="section md-title-medium">{{ m.label }}</h2>
+      <p class="summary md-body-medium">
+        {{ m.summary }}<br /><span class="md-variant">{{ m.water }}</span>
+      </p>
+      <div class="card">
+        @for (r of m.rows; track r.at) {
+          <div class="row">
+            <span class="li-icon tint-water"><ion-icon name="water" /></span>
+            <div class="li-text">
+              <span class="md-body-large">{{ r.day }} · {{ r.minutes }} min</span>
+              <span class="md-body-medium md-variant">{{ r.water }} · {{ r.detail }}</span>
+            </div>
+            <button type="button" class="remove" (click)="changes.remove(r.at)" [attr.aria-label]="'Borrar el riego: ' + r.day">
+              <ion-icon name="trash-outline" />
+            </button>
+          </div>
+        }
+      </div>
+    } @empty {
+      <div class="card empty">
+        <p class="md-body-large">Aún no hay riegos anotados.</p>
+        <p class="md-body-medium md-variant">Aparecen aquí al registrarlos en el panel, en el aviso de la mañana o con el cronómetro.</p>
+      </div>
     }
-  </p>
+
+    <p class="note md-body-small md-variant">
+      Si anotas un riego de otro día o borras uno, la app rehace el cálculo desde ese día (los últimos 30 días).
+      @if (missing(); as text) {
+        {{ text }}
+      }
+    </p>
+  </div>
 </ion-content>
 <app-irrigate-sheet #irrigate [canWater]="false" />

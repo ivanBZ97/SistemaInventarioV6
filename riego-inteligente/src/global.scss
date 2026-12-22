@@ -1,3 +1,4 @@
+@use './app/ui/landscape/landscape-colors';
 @import '@ionic/angular/css/core.css';
 @import '@ionic/angular/css/normalize.css';
 @import '@ionic/angular/css/structure.css';
@@ -6,89 +7,100 @@
 @import '@ionic/angular/css/flex-utils.css';
 @import '@ionic/angular/css/display.css';
 
+// Nunito (licencia OFL, en assets/fonts): redonda y amable, como la mascota. Va dentro de la app: no se descarga nada.
+@font-face {
+  font-family: 'Nunito';
+  src: url('/assets/fonts/nunito.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: block;
+}
+
 /*
- * Sistema de diseño: Material Design 3, esquema tonal generado desde un verde semilla (#2E7D4F).
- * Todos los componentes usan estos tokens (--md-*); Ionic se mapea encima.
+ * Colores de la app (nombres de Material 3, --md-*); Ionic se mapea encima. Las pantallas tienen dos partes: arriba, el
+ * paisaje (sus colores cambian con la hora y el clima: ver ui/landscape) y abajo, tarjetas claras u oscuras según el
+ * tema del teléfono.
  */
 :root {
   --md-primary: #1b6c3a;
   --md-on-primary: #ffffff;
-  --md-primary-container: #a6f2b6;
-  --md-on-primary-container: #00210c;
+  --md-primary-container: #c9f2d1;
+  --md-on-primary-container: #0b3a1d;
   --md-secondary: #506352;
-  --md-secondary-container: #d3e8d3;
-  --md-on-secondary-container: #0e1f12;
-  --md-tertiary: #2f6475;
+  --md-secondary-container: #dcefdd;
+  --md-on-secondary-container: #143922;
+  --md-tertiary: #1f66b8;
   --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #b8eafe;
-  --md-on-tertiary-container: #001f28;
-  --md-error: #ba1a1a;
-  --md-error-container: #ffdad6;
-  --md-on-error-container: #410002;
-  --md-warning: #8a5100;
-  --md-warning-container: #ffdcbe;
-  --md-on-warning-container: #2c1600;
-  --md-surface: #f6fbf3;
-  --md-surface-dim: #d7dbd4;
-  --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f0f5ed;
-  --md-surface-container: #eaefe7;
-  --md-surface-container-high: #e4eae2;
-  --md-surface-container-highest: #dfe4dc;
-  --md-on-surface: #171d18;
-  --md-on-surface-variant: #414942;
-  --md-outline: #717972;
-  --md-outline-variant: #c1c9c0;
-  --md-inverse-surface: #2c322c;
-  --md-inverse-on-surface: #edf2ea;
-  --md-scrim: rgba(0, 0, 0, 0.32);
+  --md-tertiary-container: #dbeaff;
+  --md-on-tertiary-container: #0e3a6b;
+  --md-error: #b3261e;
+  --md-error-container: #ffdeda;
+  --md-on-error-container: #5a0a05;
+  --md-warning: #8a4b00;
+  --md-warning-container: #ffe6c7;
+  --md-on-warning-container: #4a2800;
+  // Fondo de la pantalla y tarjetas
+  --md-surface: #eef5ee;
+  --md-surface-container-low: #ffffff;
+  --md-surface-container: #f6faf5;
+  --md-surface-container-high: #ffffff;
+  --md-surface-container-highest: #e1eae1;
+  --md-on-surface: #14211a;
+  --md-on-surface-variant: #4a574e;
+  --md-outline: #75827a;
+  --md-outline-variant: #d3ddd3;
+  --md-inverse-surface: #23302a;
+  --md-inverse-on-surface: #ecf4ed;
+  --card-shadow: 0 1px 2px rgba(18, 48, 32, 0.06), 0 8px 24px rgba(18, 48, 32, 0.06);
 
-  /* Serie de datos (gráfico): pérdida vs. reposición */
-  --md-data-loss: #c26b1a;
-  --md-data-gain: var(--md-tertiary);
+  // Series de datos (gráficos): agua que entra y agua que se va. Validados para daltonismo sobre la tarjeta.
+  --md-data-gain: #2f86e4;
+  --md-data-gain-soft: rgba(47, 134, 228, 0.16);
+  --md-data-loss: #e76a1f;
+  // Lo elegido con el dedo dentro de una tarjeta (un día, una hora).
+  --md-selected: rgba(20, 60, 35, 0.07);
 
-  --md-font: 'Google Sans', 'Google Sans Text', Roboto, 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --md-shape-xs: 4px;
-  --md-shape-sm: 8px;
-  --md-shape-md: 12px;
-  --md-shape-lg: 16px;
-  --md-shape-xl: 28px;
-  --md-elev-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
-  --md-elev-3: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
+  --md-font: 'Nunito', Roboto, 'Segoe UI', system-ui, sans-serif;
+  --md-shape-xs: 6px;
+  --md-shape-sm: 10px;
+  --md-shape-md: 14px;
+  --md-shape-lg: 24px;
+  --md-shape-xl: 30px;
 }
 
 @mixin dark-tokens {
   --md-primary: #8bd69c;
   --md-on-primary: #00391a;
-  --md-primary-container: #005228;
-  --md-on-primary-container: #a6f2b6;
+  --md-primary-container: #1d4a2c;
+  --md-on-primary-container: #c4f3cd;
   --md-secondary: #b7ccb8;
-  --md-secondary-container: #394b3b;
-  --md-on-secondary-container: #d3e8d3;
-  --md-tertiary: #9ccee1;
-  --md-on-tertiary: #003545;
-  --md-tertiary-container: #144c5c;
-  --md-on-tertiary-container: #b8eafe;
+  --md-secondary-container: #24382b;
+  --md-on-secondary-container: #d0e9d5;
+  --md-tertiary: #8fc3ff;
+  --md-on-tertiary: #06305c;
+  --md-tertiary-container: #17375a;
+  --md-on-tertiary-container: #d5e8ff;
   --md-error: #ffb4ab;
-  --md-error-container: #93000a;
+  --md-error-container: #7a1a14;
   --md-on-error-container: #ffdad6;
-  --md-warning: #ffb870;
-  --md-warning-container: #693c00;
-  --md-on-warning-container: #ffdcbe;
-  --md-surface: #0f1510;
-  --md-surface-dim: #0f1510;
-  --md-surface-container-lowest: #0a0f0b;
-  --md-surface-container-low: #171d18;
-  --md-surface-container: #1b211c;
-  --md-surface-container-high: #252b26;
-  --md-surface-container-highest: #303631;
-  --md-on-surface: #dfe4dc;
-  --md-on-surface-variant: #c1c9c0;
-  --md-outline: #8b938b;
-  --md-outline-variant: #414942;
-  --md-inverse-surface: #dfe4dc;
-  --md-inverse-on-surface: #2c322c;
-  --md-data-loss: #f0a35e;
+  --md-warning: #ffc17f;
+  --md-warning-container: #56340c;
+  --md-on-warning-container: #ffe3c4;
+  --md-surface: #0c1310;
+  --md-surface-container-low: #16211b;
+  --md-surface-container: #111a15;
+  --md-surface-container-high: #1d2a23;
+  --md-surface-container-highest: #2b3a32;
+  --md-on-surface: #e7f0e9;
+  --md-on-surface-variant: #b5c3b9;
+  --md-outline: #84928a;
+  --md-outline-variant: #2e3c34;
+  --md-inverse-surface: #e2ebe3;
+  --md-inverse-on-surface: #1c2721;
+  --card-shadow: none;
+  --md-data-gain: #338ced;
+  --md-data-gain-soft: rgba(51, 140, 237, 0.22);
+  --md-data-loss: #e76624;
+  --md-selected: rgba(220, 245, 228, 0.09);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -97,13 +109,65 @@
   }
 }
 
-/* Ionic ← Material 3 */
+// Tintes de los íconos (cuadro suave y dibujo del mismo color): agua, sol, pasto, viento, tierra y avisos.
+.tint-water {
+  --tint: #dbeaff;
+  --on-tint: #1a5fb0;
+}
+.tint-sun {
+  --tint: #ffedc7;
+  --on-tint: #915000;
+}
+.tint-leaf {
+  --tint: #d8f3dc;
+  --on-tint: #1b6c3a;
+}
+.tint-wind {
+  --tint: #d6f1f2;
+  --on-tint: #126270;
+}
+.tint-soil {
+  --tint: #f5e5d6;
+  --on-tint: #84491f;
+}
+.tint-alert {
+  --tint: #ffe1dc;
+  --on-tint: #a8321f;
+}
+@media (prefers-color-scheme: dark) {
+  .tint-water {
+    --tint: #17375a;
+    --on-tint: #9ccaff;
+  }
+  .tint-sun {
+    --tint: #46340f;
+    --on-tint: #ffd17f;
+  }
+  .tint-leaf {
+    --tint: #1d4029;
+    --on-tint: #98e0a9;
+  }
+  .tint-wind {
+    --tint: #153c41;
+    --on-tint: #93dde6;
+  }
+  .tint-soil {
+    --tint: #41301f;
+    --on-tint: #ecc49d;
+  }
+  .tint-alert {
+    --tint: #572520;
+    --on-tint: #ffb9ae;
+  }
+}
+
+/* Ionic ← colores de la app */
 :root {
   --ion-font-family: var(--md-font);
   --ion-background-color: var(--md-surface);
-  --ion-background-color-rgb: 246, 251, 243;
+  --ion-background-color-rgb: 238, 245, 238;
   --ion-text-color: var(--md-on-surface);
-  --ion-text-color-rgb: 23, 29, 24;
+  --ion-text-color-rgb: 20, 33, 26;
   --ion-toolbar-background: var(--md-surface);
   --ion-toolbar-color: var(--md-on-surface);
   --ion-toolbar-border-color: transparent;
@@ -122,8 +186,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ion-background-color-rgb: 15, 21, 16;
-    --ion-text-color-rgb: 223, 228, 220;
+    --ion-background-color-rgb: 12, 19, 16;
+    --ion-text-color-rgb: 231, 240, 233;
     --ion-color-primary-rgb: 139, 214, 156;
     --ion-color-primary-shade: #7abc89;
     --ion-color-primary-tint: #97daa6;
@@ -131,142 +195,184 @@
 }
 
 body {
-  background: var(--md-surface);
+  // Detrás de las pantallas, el cielo con que parte la app (index.html).
+  background: transparent;
   color: var(--md-on-surface);
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Escala tipográfica M3 */
-.md-display-large {
-  font-size: 57px;
-  line-height: 64px;
-  font-weight: 400;
-  letter-spacing: -0.25px;
-}
+/* Escala tipográfica (nombres de Material 3, medidas para Nunito) */
 .md-display-small {
-  font-size: 36px;
+  font-size: 38px;
   line-height: 44px;
-  font-weight: 400;
+  font-weight: 800;
+  letter-spacing: -0.8px;
 }
 .md-headline-small {
   font-size: 24px;
-  line-height: 32px;
-  font-weight: 400;
+  line-height: 30px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
 }
 .md-title-large {
-  font-size: 22px;
+  font-size: 21px;
   line-height: 28px;
-  font-weight: 400;
+  font-weight: 800;
 }
 .md-title-medium {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 24px;
-  font-weight: 500;
-  letter-spacing: 0.15px;
+  font-weight: 800;
 }
 .md-title-small {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 20px;
-  font-weight: 500;
-  letter-spacing: 0.1px;
+  font-weight: 800;
 }
 .md-body-large {
   font-size: 16px;
-  line-height: 24px;
-  letter-spacing: 0.5px;
+  line-height: 22px;
+  font-weight: 700;
 }
 .md-body-medium {
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 20px;
-  letter-spacing: 0.25px;
+  font-weight: 500;
 }
 .md-body-small {
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
 }
 .md-label-large {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 20px;
-  font-weight: 500;
-  letter-spacing: 0.1px;
+  font-weight: 800;
 }
 .md-label-medium {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
+  font-weight: 700;
 }
 .md-variant {
   color: var(--md-on-surface-variant);
 }
 
-/* Botones M3: alto 40, totalmente redondeados */
+/* Botones: altos y redondos */
 ion-button {
-  --border-radius: 20px;
+  --border-radius: 24px;
   --box-shadow: none;
-  min-height: 40px;
+  min-height: 46px;
   text-transform: none;
-  font-weight: 500;
-  letter-spacing: 0.1px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0;
 }
 ion-button.md-tonal {
   --background: var(--md-secondary-container);
   --color: var(--md-on-secondary-container);
   --background-activated: var(--md-secondary-container);
 }
-ion-button[fill='outline'] {
-  --border-color: var(--md-outline);
-  --border-width: 1px;
-}
 
-/* Slider M3 */
+/* Control deslizante: barra gruesa y perilla grande, fácil de tomar con el dedo */
 ion-range.m3-slider {
-  --bar-background: var(--md-secondary-container);
+  --bar-background: var(--md-surface-container-highest);
   --bar-background-active: var(--md-primary);
-  --bar-height: 6px;
-  --bar-border-radius: 3px;
+  --bar-height: 10px;
+  --bar-border-radius: 5px;
   --knob-background: var(--md-primary);
-  --knob-size: 20px;
-  --knob-box-shadow: none;
+  --knob-size: 28px;
+  --knob-box-shadow: 0 0 0 5px var(--md-surface-container-low), 0 2px 8px 5px rgba(0, 0, 0, 0.1);
 }
 
-/* Tarjetas M3 */
-ion-card {
-  --background: var(--md-surface-container-low);
-  --color: var(--md-on-surface);
-  border-radius: var(--md-shape-lg);
-  box-shadow: none;
-  margin: 12px 16px;
-}
-
-/* Interruptor M3 */
+/* Interruptor */
 ion-toggle {
   --track-background: var(--md-surface-container-highest);
   --track-background-checked: var(--md-primary);
-  --handle-background: var(--md-outline);
-  --handle-background-checked: var(--md-on-primary);
-  --handle-box-shadow: none;
+  --handle-background: #ffffff;
+  --handle-background-checked: #ffffff;
+  --handle-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --handle-width: 24px;
+  --handle-height: 24px;
+  --handle-max-height: 24px;
+  --handle-spacing: 3px;
+  --handle-border-radius: 12px;
+  &::part(track) {
+    width: 50px;
+    height: 30px;
+    border-radius: 15px;
+    overflow: visible;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  ion-toggle {
+    --handle-background: var(--md-on-surface-variant);
+    --handle-background-checked: var(--md-on-primary);
+  }
 }
 
-/* Hoja inferior (modal) M3 */
+/* Hoja inferior */
 ion-modal.md-sheet {
   --background: var(--md-surface-container-low);
-  --border-radius: var(--md-shape-xl);
-  --backdrop-opacity: 0.32;
+  --border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+  --backdrop-opacity: 0.4;
 }
 
-/* Snackbar M3 */
+/* Aviso breve al pie */
 ion-toast.md-snackbar {
   --background: var(--md-inverse-surface);
   --color: var(--md-inverse-on-surface);
-  --border-radius: var(--md-shape-xs);
-  --button-color: var(--md-primary-container);
+  --border-radius: var(--md-shape-md);
+  --button-color: #8fe3a4;
+  font-size: 15px;
+  font-weight: 600;
+  &::part(button) {
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  ion-toast.md-snackbar {
+    --button-color: #1b6c3a;
+  }
 }
 
 ion-alert {
   --background: var(--md-surface-container-high);
+  font-weight: 600;
   .alert-wrapper {
     border-radius: var(--md-shape-xl) !important;
   }
+  .alert-title {
+    font-weight: 800;
+  }
+  .alert-button {
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+/* Encabezado de las pantallas con paisaje: el cielo de ahora (`.land`, en la pantalla) con texto blanco. */
+ion-header.sky-header {
+  background: var(--sky-1);
+  ion-toolbar {
+    --background: transparent;
+    --color: #ffffff;
+    --border-width: 0;
+    --ion-toolbar-color: #ffffff;
+  }
+  ion-title {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0;
+  }
+}
+
+/* Lo que se mueve descansa mientras no está a la vista (ver InViewDirective). */
+.still,
+.still * {
+  animation-play-state: paused !important;
 }

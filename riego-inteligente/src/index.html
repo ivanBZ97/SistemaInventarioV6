@@ -9,6 +9,18 @@
       content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <meta name="color-scheme" content="light dark" />
+    <style>
+      /* Mientras la app carga: el cielo de su pantalla de inicio (android/…/values/colors.xml y values-night). */
+      html {
+        background: #1259bf;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: #0b1538;
+        }
+      }
+    </style>
+    <link rel="preload" href="/assets/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <app-root></app-root>

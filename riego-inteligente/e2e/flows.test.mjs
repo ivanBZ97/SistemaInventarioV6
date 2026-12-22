@@ -4,15 +4,14 @@ import { test } from 'node:test';
 import { TODAY, day, seed } from './fixtures.mjs';
 import { open, origin } from './harness.mjs';
 
-test('panel: muestra el estado del pasto, la recomendación y la lluvia medida', async () => {
+test('panel: muestra la respuesta del día, el agua del suelo y la lluvia medida', async () => {
   const app = await open('/dashboard', { height: 3400 });
-  const text = await app.page.locator('ion-content').first().innerText();
+  const text = await app.text();
   assert.match(text, /57\s*%/); // 6,4 mm de déficit menos la lluvia de hoy
-  assert.match(text, /No es necesario regar/);
+  assert.match(text, /Hoy no hace falta regar\s+Mañana\s+toca regar: unos \d+ min, entre 06:30 y 08:30/);
   assert.match(text, /Hoy ya llovieron 0,6 mm en El Milagro/);
   assert.match(text, /Sensor: 92 % \(hace 20 min\) · solo informativo/);
   assert.match(text, /Lluvia en tu sector[\s\S]*Hasta las 09:30 \(hace 30 min\)/);
-  assert.match(text, /Próximo riego\s+Mañana/);
   assert.match(text, /Últimos 30 días[\s\S]*Riegos\s+3/);
   await app.close();
 });
@@ -28,14 +27,14 @@ test('panel: una llovizna probable ya no pausa el riego (ensambles); sin ellos, 
     return data;
   };
   const app = await open('/dashboard', { height: 3400, data: drizzle(), ensemble: { 0: [10, 5], 2: [80, 8] } });
-  const text = await app.page.locator('ion-content').first().innerText();
-  assert.match(text, /Riega 16 minutos hoy/);
-  assert.match(text, /10% de prob\. de 4 mm o más/);
+  const text = await app.text();
+  assert.match(text, /Hoy toca regar\s+16\s+min\s+≈ 228 litros · entre 06:30 y 08:30/);
+  assert.match(text, /10 % de prob\. de 4 mm o más/);
   assert.ok((await app.stored('weatherCache')).ensemble?.rain[TODAY], 'guarda los escenarios de lluvia');
   await app.close();
 
   const without = await open('/dashboard', { height: 3400, data: drizzle(), ensemble: null });
-  assert.match(await without.page.locator('ion-content').first().innerText(), /Riego en pausa por lluvia\s+80% de probabilidad/);
+  assert.match(await without.text(), /Riego en pausa por lluvia\s+80\s+%\s+de probabilidad de lluvia/);
   await without.close();
 });
 
@@ -109,10 +108,7 @@ test('ajustes: la calculadora del balde propone la tasa y una latitud vacía no 
   await page.getByText('Riego a mano: calcular').click();
   await page.locator('ion-input[label="Se llenó en"] input').fill('54');
   await app.settle();
-  assert.match(
-    await page.locator('app-irrigation-section').innerText(),
-    /22,2 L\/min en 24 m² = 0,93 mm\/min\. Un riego de 8 mm serían unos 9 min/,
-  );
+  assert.match(await app.text('app-irrigation-section'), /22,2 L\/min en 24 m² = 0,93 mm\/min\. Un riego de 8 mm serían unos 9 min/);
   await page.getByText('Usar 0,93 mm/min').click();
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await app.settle();
@@ -132,7 +128,7 @@ test('ajustes: umbral automático con el suelo de SoilGrids y pasto a la sombra'
   await app.settle();
   await page.getByText('Detectar el suelo de mi zona').click();
   await app.settle();
-  const section = await page.locator('app-irrigation-section').innerText();
+  const section = await app.text('app-irrigation-section');
   assert.match(section, /Según SoilGrids: 57 % de arena y 18 % de arcilla en los primeros 30 cm → franco arenoso, con 15 % de agua útil\./);
   assert.match(section, /Agua útil: 15 % × 15 cm de raíces = 22,5 mm\. Se riega al gastar el 40 % \(9 mm\)/);
   await page.getByRole('radio', { name: 'Sombra', exact: true }).click();
@@ -147,8 +143,8 @@ test('ajustes: umbral automático con el suelo de SoilGrids y pasto a la sombra'
   // En el panel, el umbral de hoy: 4,6 mm de ET0 × 0,8 × 0,65 (sombra) = 2,4 mm de consumo → p = 0,50 → 11,3 mm.
   await page.goto(`${origin}/#/dashboard`);
   await app.settle();
-  const panel = await page.locator('ion-content').first().innerText();
-  assert.match(panel, /Riego · 11,3 mm/);
+  const panel = await app.text();
+  assert.match(panel, /Se riega al 50 %/); // 11,3 de los 22,5 mm que guarda el suelo
   assert.match(panel, /Consumo del pasto\s+2,4 mm\s+ETc · Kc 0,8 · sombra ×0,65/);
   await app.close();
 });
@@ -158,7 +154,7 @@ test('ajustes: probar el sensor, calibrarlo (se guarda al tiro) y usarlo en el b
   const { page } = app;
   await page.getByText('Probar sensor').click();
   await app.settle();
-  const report = await page.locator('app-sensor-section .report').innerText();
+  const report = await app.text('app-sensor-section .report');
   assert.match(report, /SRW-PM01: humedad del suelo 92 % · 25,4 °C · batería 100 %/);
   assert.match(report, /Con tu calibración equivale a 1,3 mm de déficit/);
 
@@ -179,14 +175,14 @@ test('ajustes: probar el sensor, calibrarlo (se guarda al tiro) y usarlo en el b
 test('historial del sensor: periodos, gráfico con calibración y copia en CSV', async () => {
   const app = await open('/sensor', { height: 1700 });
   const { page } = app;
-  const week = await page.locator('ion-content').innerText();
+  const week = await app.text();
   assert.match(week, /Ahora\s+92 %/);
   assert.match(week, /húmedo 100 %[\s\S]*toca regar 52 %/);
   assert.match(week, /Por día · 7 días/);
 
   await page.getByRole('radio', { name: '24 h' }).click();
   await app.settle();
-  assert.match(await page.locator('ion-content').innerText(), /Por día · 24 h/);
+  assert.match(await app.text(), /Por día · 24 h/);
 
   await page.getByText('Copiar CSV').click();
   await app.settle();
@@ -203,15 +199,15 @@ test('sensor dañado: "solo mide temperatura" lo saca del riego y el historial m
   const sensor = (await app.stored('settings')).soilSensor;
   assert.equal(sensor.tempOnly, true);
   assert.equal(sensor.enabled, false);
-  const text = await page.locator('app-sensor-section').innerText();
+  const text = await app.text('app-sensor-section');
   assert.doesNotMatch(text, /Ahora está recién regado/); // sin calibración
   await page.getByText('Probar sensor').click();
   await app.settle();
-  assert.match(await page.locator('app-sensor-section .report').innerText(), /temperatura del suelo 25,4 °C/);
+  assert.match(await app.text('app-sensor-section .report'), /temperatura del suelo 25,4 °C/);
 
   await page.getByText('Ver historial').click();
   await app.settle();
-  const history = await page.locator('app-sensor-history').innerText();
+  const history = await app.text('app-sensor-history');
   assert.match(history, /Ahora\s+\d+(,\d)? °C/);
   assert.match(history, /Mín °C/);
   assert.doesNotMatch(history, /toca regar/);

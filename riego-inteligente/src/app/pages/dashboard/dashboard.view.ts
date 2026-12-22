@@ -1,60 +1,16 @@
 // Textos y cifras del Dashboard a partir del snapshot del motor. Funciones puras (sin Angular): la pantalla solo
 // las muestra, y se pueden probar sin levantar la app.
-import { DAY_MS, type ISODate, atTime, longDateEs, toISODate, weekdayEs } from '../../core/dates';
+import { DAY_MS, type ISODate, MINUTE_MS, atTime, longDateEs, toISODate, weekdayEs } from '../../core/dates';
 import { LIVE_FRESH_MS } from '../../core/dmc';
 import { capitalize, clock, fmt, pad2 } from '../../core/format';
 import type { Snapshot } from '../../core/irrigation-engine.service';
-import { type ForecastDay, type MonthSummary, humidityPct, litersFor } from '../../core/irrigation-core';
-import { baseThreshold, deficitCap, usefulWaterMm } from '../../core/soil-water';
+import { type ForecastDay, type MonthSummary, litersFor, minutesFor } from '../../core/irrigation-core';
 import type { ChartDay, Evaluation, OverseedArea } from '../../core/models';
+import { humidityOf, thresholdOf } from '../../core/soil-status';
+import { type WateringTimer, elapsedOf } from '../../core/watering-timer';
 
 /** Ventana en que se recomienda regar (nunca de noche). */
 const WINDOW = 'entre 06:30 y 08:30';
-
-/** Umbral de riego usado si aún no hay ajustes cargados. */
-const DEFAULT_THRESHOLD_MM = 8;
-
-// ───────────── Tarjeta principal ─────────────
-
-/** Déficit actual (mm): el evaluado hoy o, sin clima, el último guardado. */
-export function deficitOf(snap: Snapshot | null): number {
-  return snap?.evaluation?.deficitMm ?? snap?.state.deficitMm ?? 0;
-}
-
-/** Umbral de hoy: el de Ajustes (fijo o automático), o el de siembra (2 mm) si hay Resiembra de todo el jardín. */
-export function thresholdOf(snap: Snapshot | null): number {
-  return snap?.evaluation?.thresholdMm ?? (snap ? baseThreshold(snap.settings) : DEFAULT_THRESHOLD_MM);
-}
-
-/** Umbral normal del jardín, sin el de siembra: con él se miden el color y el ánimo del pasto. */
-export function normalThresholdOf(snap: Snapshot | null): number {
-  return snap?.evaluation?.baseThresholdMm ?? (snap ? baseThreshold(snap.settings) : DEFAULT_THRESHOLD_MM);
-}
-
-/** Humedad útil (%) que corresponde a un déficit, según el suelo y las raíces de Ajustes. */
-export function humidityOf(snap: Snapshot | null, deficitMm: number): number {
-  return humidityPct(deficitMm, snap ? usefulWaterMm(snap.settings) : undefined);
-}
-
-/** Hasta dónde llega el control de "Ajustar humedad": suelo sin agua útil (o el déficit actual, si es mayor). */
-export function adjustMax(snap: Snapshot | null): number {
-  const dry = snap ? Math.min(usefulWaterMm(snap.settings), deficitCap(snap.settings)) : 15;
-  return Math.ceil(Math.max(dry, deficitOf(snap)) * 2) / 2;
-}
-
-/** "62 % de probabilidad de 4 mm o más" (ensambles) o, sin ellos, "50% de probabilidad" (de que llueva algo). */
-function rainChanceText(ev: Evaluation): string {
-  const useful = ev.rainUsefulProbPct;
-  return useful !== null && useful !== undefined
-    ? `${useful} % de probabilidad de 4 mm o más`
-    : `${Math.round(ev.rainProbPct)}% de probabilidad`;
-}
-
-/** La evaluación con el pronóstico de lluvia de lo que queda de hoy (si la estación ya midió parte del día). */
-export function evaluationNow(ev: Evaluation | null | undefined): Evaluation | null {
-  if (!ev || ev.rainForecastLeftMm === null) return ev ?? null;
-  return { ...ev, rainForecastMm: ev.rainForecastLeftMm, rainProbPct: ev.rainForecastLeftMm >= 1 ? ev.rainProbPct : 0 };
-}
 
 /** "Buin · 458 m" */
 export function placeLabel(snap: Snapshot | null): string {
@@ -85,97 +41,172 @@ export function sensorTag(snap: Snapshot | null, now: number): string | null {
   return `Sensor: ${fmt(r.soilPct)} % (${ago})${used}`;
 }
 
-// ───────────── Recomendación ─────────────
-
-export interface Recommendation {
-  /** Estilo de la tarjeta. */
-  cls: 'water' | 'ok' | 'neutral';
-  icon: string;
-  title: string;
-  detail: string;
+/** De dónde sale la humedad del suelo, si no es del cálculo de siempre. */
+export function humidityNote(snap: Snapshot | null): string | null {
+  return snap?.state.source === 'manual' ? 'ajustada por ti' : snap?.state.source === 'sensor' ? 'según el sensor' : null;
 }
 
-/** Qué hacer hoy, en palabras: regar (y cuánto), esperar la lluvia o nada. */
-export function recommendation(snap: Snapshot | null): Recommendation {
+/** Mediciones reales que reemplazan al pronóstico: "Lluvia medida en El Milagro · ET0 medida en…". */
+export function dataSources(snap: Snapshot | null): string | null {
+  if (!snap) return null;
+  const parts = [
+    ...(snap.rainSource ? [`Lluvia medida en ${snap.rainSource}`] : []),
+    ...(snap.et0Source ? [`ET0 medida en ${snap.et0Source}` + (snap.et0Ratio ? ` (pronóstico ×${fmt(snap.et0Ratio, 2)})` : '')] : []),
+  ];
+  return parts.length ? parts.join(' · ') : null;
+}
+
+// ───────────── La respuesta del día ─────────────
+
+/** Lo primero que se ve: qué hacer hoy, con un número (o una palabra) en grande. */
+export interface Headline {
+  /** Qué tipo de respuesta es: regar, no hace falta, lluvia, esperar o sin datos. */
+  tone: 'water' | 'ok' | 'rain' | 'wait' | 'none';
+  /** "Hoy toca regar" */
+  kicker: string;
+  /** "11" "min", "3" "días" o "Mañana" (sin unidad). */
+  value: string;
+  unit: string;
+  /** "≈ 245 litros · entre 06:30 y 08:30" */
+  sub: string;
+  /** Avisos cortos: viento, parches sembrados, lluvia que ya cayó. */
+  notes: { icon: string; text: string }[];
+  /** En pocas palabras, para la barra de arriba al bajar por la pantalla. */
+  short: string;
+}
+
+const plain = (kicker: string, sub: string): Headline => ({ tone: 'none', kicker, value: '', unit: '', sub, notes: [], short: kicker });
+
+/** "jueves 24" o, si es de otro mes, "jueves 1 de enero" */
+function dayText(date: ISODate, today: ISODate): string {
+  return date.slice(0, 7) === today.slice(0, 7) ? `${weekdayEs(date)} ${Number(date.slice(8))}` : longDateEs(date);
+}
+
+export function headline(snap: Snapshot | null): Headline {
   const ev = snap?.evaluation;
-  if (!snap || !ev) return { cls: 'neutral', icon: 'umbrella-outline', title: 'Sin datos del clima', detail: snap?.error ?? 'Cargando…' };
-  const mm = fmt(ev.deficitMm);
-  if (ev.status === 'irrigate' && snap.state.snoozedDate === snap.today) {
-    return {
-      cls: 'neutral',
-      icon: 'time-outline',
-      title: 'Riego pospuesto para mañana',
-      detail: `Hoy no se riega. Mañana se recalcula con el déficit que haya (hoy ${mm} mm).`,
-    };
-  }
-  const patches = ev.overseed === 'patches' ? ' Rocía también los parches sembrados unos 30 s.' : '';
-  if (ev.status === 'irrigate') {
-    const wind = ev.windWarning ? ` Viento de ${Math.round(ev.windMaxKmh)} km/h: riega temprano.` : '';
-    if (ev.overseed === 'full') {
-      return {
-        cls: 'water',
-        icon: 'water-outline',
-        title: `Riego de siembra: ${ev.minutes} min`,
-        detail: `Riego corto en todo el jardín para mantener húmeda la semilla. Si hace calor, repite a las 13:00.${wind}`,
-      };
-    }
-    const liters = litersFor(ev.deficitMm, snap.settings.lawnAreaM2);
-    return {
-      cls: 'water',
-      icon: 'water-outline',
-      title: `Riega ${ev.minutes} minutos hoy`,
-      detail: `${capitalize(WINDOW)}. Déficit acumulado de ${mm} mm${liters ? ` (≈ ${fmt(liters, 0)} L)` : ''}.${wind}${patches}`,
-    };
-  }
+  if (!snap) return plain('Un momento…', 'Calculando el agua del suelo');
+  if (!ev) return plain('Sin datos del clima', snap.error ?? 'Cargando…');
+  if (ev.status === 'irrigate') return snap.state.snoozedDate === snap.today ? snoozedHeadline(ev) : waterHeadline(ev, snap);
   const station = snap.backup?.name ?? snap.settings.dmc?.name ?? 'la estación';
-  const fell = ev.rainMeasuredMm ?? 0;
-  if (ev.status === 'paused_rain') {
-    switch (ev.rainBlockReason) {
-      case 'tomorrow': {
-        const cover = ev.rainTomorrowCoverProbPct;
-        return {
-          cls: 'neutral',
-          icon: 'umbrella-outline',
-          title: 'Espera la lluvia de mañana',
-          detail:
-            cover !== null && cover !== undefined
-              ? `Mañana se esperan ${fmt(ev.rainTomorrowMm)} mm, con ${cover} % de probabilidad de que basten para reponer el déficit de ${mm} mm. Si no llueve, se riega mañana.`
-              : `Mañana se esperan ${fmt(ev.rainTomorrowMm)} mm (${Math.round(ev.rainTomorrowProbPct)} %): reponen el déficit de ${mm} mm sin regar hoy. Si no llueve, se riega mañana.`,
-        };
-      }
-      case 'raining':
-        return {
-          cls: 'neutral',
-          icon: 'rainy-outline',
-          title: 'Está lloviendo en tu sector',
-          detail: `${fmt(fell)} mm hoy en ${station}. Espera a que pare: la app descuenta lo que cae.`,
-        };
-      case 'measured':
-        return {
-          cls: 'neutral',
-          icon: 'rainy-outline',
-          title: 'Riego en pausa por lluvia',
-          detail: `Hoy ya llovieron ${fmt(fell)} mm en ${station}.`,
-        };
-      default:
-        return {
-          cls: 'neutral',
-          icon: 'umbrella-outline',
-          title: 'Riego en pausa por lluvia',
-          detail:
-            ev.rainForecastLeftMm !== null
-              ? `${rainChanceText(ev)} · ${fmt(ev.rainForecastLeftMm)} mm previstos para lo que queda de hoy.`
-              : `${rainChanceText(ev)} · ${fmt(ev.rainForecastMm)} mm previstos hoy.`,
-        };
+  return ev.status === 'paused_rain' ? rainHeadline(ev, station) : okHeadline(ev, snap, station);
+}
+
+const patchesNote = (ev: Evaluation) =>
+  ev.overseed === 'patches' ? [{ icon: 'flower-outline', text: 'Rocía los parches sembrados unos 30 s' }] : [];
+
+function waterHeadline(ev: Evaluation, snap: Snapshot): Headline {
+  const seed = ev.overseed === 'full';
+  const liters = litersFor(ev.deficitMm, snap.settings.lawnAreaM2);
+  return {
+    tone: 'water',
+    kicker: seed ? 'Hoy toca riego de siembra' : 'Hoy toca regar',
+    value: String(ev.minutes),
+    unit: 'min',
+    sub: seed
+      ? 'Corto, para mantener húmeda la semilla. Si hace calor, repite a las 13:00'
+      : `${liters ? `≈ ${fmt(liters, 0)} litros` : `${fmt(ev.deficitMm)} mm`} · ${WINDOW}`,
+    notes: [
+      ...(ev.windWarning ? [{ icon: 'wind-outline', text: `Viento de ${Math.round(ev.windMaxKmh)} km/h: riega temprano` }] : []),
+      ...patchesNote(ev),
+    ],
+    short: `Hoy: ${ev.minutes} min de riego`,
+  };
+}
+
+function snoozedHeadline(ev: Evaluation): Headline {
+  return {
+    tone: 'wait',
+    kicker: 'Riego pospuesto para',
+    value: 'Mañana',
+    unit: '',
+    sub: `Se vuelve a calcular en la mañana (hoy eran ${ev.minutes} min)`,
+    notes: [],
+    short: 'Riego pospuesto para mañana',
+  };
+}
+
+/** Sin riego por lluvia: la que ya cayó (mm) o la probabilidad de que llueva lo suficiente (%). */
+function rainHeadline(ev: Evaluation, station: string): Headline {
+  const fell = fmt(ev.rainMeasuredMm ?? 0);
+  const rain = (kicker: string, value: string, unit: string, sub: string): Headline => ({
+    tone: 'rain',
+    kicker,
+    value,
+    unit,
+    sub,
+    notes: patchesNote(ev),
+    short: kicker,
+  });
+  switch (ev.rainBlockReason) {
+    case 'tomorrow': {
+      const cover = ev.rainTomorrowCoverProbPct;
+      const chance =
+        cover !== null && cover !== undefined
+          ? `${cover} % de probabilidad de que basten`
+          : `${Math.round(ev.rainTomorrowProbPct)} % de probabilidad`;
+      return rain('Espera la lluvia de mañana', fmt(ev.rainTomorrowMm), 'mm', `previstos, con ${chance}. Si no llueve, se riega mañana`);
+    }
+    case 'raining':
+      return rain('Está lloviendo en tu sector', fell, 'mm', `hoy en ${station}. Espera a que pare`);
+    case 'measured':
+      return rain('Riego en pausa por lluvia', fell, 'mm', `ya cayeron hoy en ${station}`);
+    default: {
+      const useful = ev.rainUsefulProbPct;
+      const [chance, of] = useful !== null && useful !== undefined ? [useful, 'de 4 mm o más'] : [ev.rainProbPct, 'de lluvia'];
+      const expected =
+        ev.rainForecastLeftMm !== null
+          ? `${fmt(ev.rainForecastLeftMm)} mm previstos para lo que queda de hoy`
+          : `${fmt(ev.rainForecastMm)} mm previstos hoy`;
+      return rain('Riego en pausa por lluvia', String(Math.round(chance)), '%', `de probabilidad ${of} · ${expected}`);
     }
   }
-  const threshold = `Se riega al llegar a ${fmt(thresholdOf(snap))} mm de déficit.`;
-  return {
-    cls: 'ok',
-    icon: 'leaf-outline',
-    title: 'No es necesario regar',
-    detail: (fell > 0 ? `Hoy ya llovieron ${fmt(fell)} mm en ${station}. ` : 'El suelo tiene humedad suficiente. ') + threshold + patches,
+}
+
+/** Hoy no se riega: cuánto falta para el próximo riego. */
+function okHeadline(ev: Evaluation, snap: Snapshot, station: string): Headline {
+  const fell = ev.rainMeasuredMm ?? 0;
+  const base = {
+    tone: 'ok' as const,
+    kicker: 'Hoy no hace falta regar',
+    notes: [...(fell > 0 ? [{ icon: 'rainy-outline', text: `Hoy ya llovieron ${fmt(fell)} mm en ${station}` }] : []), ...patchesNote(ev)],
   };
+  const next = snap.next;
+  if (!next || next.daysAhead < 1) {
+    return { ...base, value: '', unit: '', sub: 'El suelo tiene humedad suficiente', short: base.kicker };
+  }
+  if (next.daysAhead === 1) {
+    return { ...base, value: 'Mañana', unit: '', sub: `toca regar: unos ${next.minutes} min, ${WINDOW}`, short: 'Próximo riego: mañana' };
+  }
+  const day = dayText(next.date, snap.today);
+  return {
+    ...base,
+    value: String(next.daysAhead),
+    unit: 'días',
+    sub: `Próximo riego: ${day}, unos ${next.minutes} min`,
+    short: `Próximo riego: ${day}`,
+  };
+}
+
+/** Con el cronómetro en marcha, la respuesta es cuánto falta para cerrar la llave. */
+export function wateringHeadline(timer: WateringTimer, now: number): Headline {
+  const paused = timer.runningSince === null;
+  const left = Math.max(1, Math.ceil(timer.targetMin - elapsedOf(timer, now) / MINUTE_MS));
+  return {
+    tone: 'water',
+    kicker: paused ? 'Riego en pausa' : 'Regando ahora',
+    value: String(left),
+    unit: 'min',
+    sub: paused ? 'quedan por regar' : 'para cerrar la llave: el teléfono te avisa',
+    notes: [],
+    short: paused ? 'Riego en pausa' : `Regando: quedan ${left} min`,
+  };
+}
+
+/** Déficit (mm) descontando lo que ya cayó con el cronómetro: el agua del suelo sube mientras se riega. */
+export function deficitWhileWatering(deficitMm: number, timer: WateringTimer | null, now: number, rateMmMin: number): number {
+  if (!timer) return deficitMm;
+  const share = elapsedOf(timer, now) / (timer.targetMin * MINUTE_MS);
+  return Math.max(0, deficitMm - share * (timer.mm ?? timer.targetMin * rateMmMin));
 }
 
 // ───────────── Lluvia en tu sector (casi en tiempo real) ─────────────
@@ -276,114 +307,116 @@ export function hourDetail(view: LiveRainView | null, hour: number | null): stri
   return `${pad2(hour)}:00–${pad2((hour + 1) % 24)}:00 · ${fmt(view.bars[hour].mm)} mm`;
 }
 
-// ───────────── Próximo riego (pronóstico) ─────────────
+// ───────────── Próximos 7 días ─────────────
 
-export interface NextIrrigationView {
-  when: string;
-  lead: string;
-  minutes: number;
-  deficit: string;
-  notes: string[];
-  /** Estimado más allá del pronóstico disponible. */
-  beyond: boolean;
-}
-
-export function nextIrrigationView(snap: Snapshot | null): NextIrrigationView | null {
-  const next = snap?.next;
-  if (!snap || !next) return null;
-  const days = next.daysAhead;
-  const notes: string[] = [];
-  if (next.beyondForecast) notes.push('Estimado más allá del pronóstico disponible; se irá ajustando.');
-  if (next.delayedByRain === snap.today) notes.push('La lluvia de hoy retrasa el riego.');
-  else if (next.delayedByRain) notes.push(`La lluvia prevista del ${weekdayEs(next.delayedByRain)} retrasa el riego.`);
-  return {
-    when: days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : capitalize(longDateEs(next.date)),
-    lead: days === 0 ? capitalize(WINDOW) : days === 1 ? `Mañana ${WINDOW}` : `En ${days} días, ${WINDOW}`,
-    minutes: next.minutes,
-    deficit: fmt(next.deficitMm),
-    notes,
-    beyond: next.beyondForecast,
-  };
-}
-
-export interface StripDay extends ForecastDay {
+export interface ForecastColumn extends ForecastDay {
+  /** "Hoy", "Mar", "Mié"… */
   label: string;
-  dayNum: number;
-  /** Déficit relativo al umbral (0–100). */
-  fill: number;
-  rainy: boolean;
+  /** Humedad útil del suelo al empezar el día (0–100). */
+  level: number;
+  /** "6 mm" si se espera lluvia; vacío si no. */
+  rain: string;
 }
 
-/** Franja de los próximos 7 días: barra = déficit relativo al umbral. */
-export function forecastStrip(snap: Snapshot | null): StripDay[] {
-  const threshold = thresholdOf(snap);
+/** Cómo va bajando el agua del suelo en los próximos días, con los riegos y las lluvias previstas. */
+export function forecastDays(snap: Snapshot | null): ForecastColumn[] {
   return (snap?.next?.timeline ?? []).slice(0, 7).map((d, i) => ({
     ...d,
     label: i === 0 ? 'Hoy' : capitalize(weekdayEs(d.date).slice(0, 3)),
-    dayNum: Number(d.date.slice(8)),
-    fill: Math.min(100, (d.deficitMm / threshold) * 100),
-    rainy: d.rainMm >= 1 || (d.usefulRainPct ?? d.rainProbPct) >= 50,
+    level: humidityOf(snap, d.deficitMm),
+    rain: d.rainMm >= 0.5 ? `${fmt(d.rainMm, d.rainMm >= 10 ? 0 : 1)} mm` : '',
   }));
 }
 
-export function stripDetail(day: StripDay | undefined, thresholdMm: number): string | null {
-  if (!day) return null;
+export interface ForecastDetail {
+  /** "Hoy" o "Jueves 24 de diciembre" */
+  title: string;
+  /** "Toca regar unos 12 min (11,3 mm), entre 06:30 y 08:30" */
+  what: string;
+  /** "Máxima de 31° · sin lluvia" */
+  weather: string;
+}
+
+export function forecastDetail(day: ForecastColumn, snap: Snapshot): ForecastDetail {
   const what = day.irrigate
-    ? 'Día de riego'
+    ? `Toca regar unos ${minutesFor(day.deficitMm, snap.settings.sprinklerRateMmMin)} min (${fmt(day.deficitMm)} mm), ${WINDOW}`
     : day.waitForRain
-      ? 'Sin riego: llueve al día siguiente'
+      ? 'Sin riego: la lluvia del día siguiente alcanza'
       : day.rainBlock
-        ? 'Riego bloqueado por lluvia'
-        : day.deficitMm >= thresholdMm
-          ? 'Pospuesto'
-          : 'Sin riego';
+        ? 'Sin riego, por la lluvia'
+        : day.deficitMm >= thresholdOf(snap)
+          ? 'Riego pospuesto'
+          : `Sin riego: el suelo amanece con ${Math.round(day.level)} % de humedad`;
   const chance =
     day.usefulRainPct !== null && day.usefulRainPct !== undefined
-      ? `${day.usefulRainPct}% de 4 mm o más`
-      : `${Math.round(day.rainProbPct)}%`;
-  return `${capitalize(longDateEs(day.date))} · ${what} · déficit ${fmt(day.deficitMm)} mm · lluvia ${fmt(day.rainMm)} mm (${chance})`;
+      ? `${day.usefulRainPct} % de probabilidad de 4 mm o más`
+      : `${Math.round(day.rainProbPct)} % de probabilidad`;
+  return {
+    title: day.date === snap.today ? 'Hoy' : capitalize(longDateEs(day.date)),
+    what,
+    weather: `Máxima de ${Math.round(day.tempMaxC)}° · ` + (day.rain ? `lluvia de ${day.rain} (${chance})` : 'sin lluvia'),
+  };
+}
+
+/** Lo que hay que saber del próximo riego: si cae más allá de la semana o si la lluvia lo atrasa. */
+export function forecastNotes(snap: Snapshot | null): string[] {
+  const next = snap?.next;
+  if (!snap || !next) return [];
+  const notes: string[] = [];
+  if (next.beyondForecast) {
+    notes.push(`Próximo riego: cerca del ${longDateEs(next.date)}. Está más allá del pronóstico; la fecha se irá ajustando.`);
+  } else if (next.daysAhead > 6) {
+    notes.push(`Próximo riego: ${longDateEs(next.date)}, unos ${next.minutes} min.`);
+  }
+  if (next.delayedByRain === snap.today) notes.push('La lluvia de hoy retrasa el riego.');
+  else if (next.delayedByRain) notes.push(`La lluvia prevista del ${weekdayEs(next.delayedByRain)} retrasa el riego.`);
+  return notes;
 }
 
 // ───────────── Mosaicos ─────────────
 
 export interface Tile {
-  icon?: string;
+  icon: string;
+  /** Color del ícono (`.tint-…` en global.scss). */
+  tint: 'water' | 'sun' | 'leaf' | 'wind' | 'alert';
   label: string;
   value: string;
   note: string;
-  warn?: boolean;
 }
 
 /** Hoy en el jardín: temperatura, lluvia prevista, viento y consumo del pasto. */
 export function todayTiles(ev: Evaluation | null | undefined): Tile[] {
   if (!ev) return [];
   return [
-    { icon: 'thermometer-outline', label: 'Temp. máxima', value: `${Math.round(ev.tempMaxC)}°`, note: 'Hoy' },
+    { icon: 'sunny-outline', tint: 'sun', label: 'Máxima', value: `${Math.round(ev.tempMaxC)}°`, note: 'hoy' },
     ev.rainForecastLeftMm !== null
       ? {
           icon: 'rainy-outline',
+          tint: 'water',
           label: 'Lluvia prevista',
           value: `${fmt(ev.rainForecastLeftMm)} mm`,
           note: `lo que falta de hoy (el día: ${fmt(ev.rainForecastMm)} mm)`,
         }
       : {
           icon: 'rainy-outline',
+          tint: 'water',
           label: 'Lluvia prevista',
           value: `${fmt(ev.rainForecastMm)} mm`,
           note:
             ev.rainUsefulProbPct !== null && ev.rainUsefulProbPct !== undefined
-              ? `${ev.rainUsefulProbPct}% de prob. de 4 mm o más`
-              : `${Math.round(ev.rainProbPct)}% de prob.`,
+              ? `${ev.rainUsefulProbPct} % de prob. de 4 mm o más`
+              : `${Math.round(ev.rainProbPct)} % de prob.`,
         },
     {
-      icon: 'flag-outline',
-      label: 'Viento máx.',
+      icon: 'wind-outline',
+      tint: ev.windWarning ? 'alert' : 'wind',
+      label: 'Viento máximo',
       value: `${Math.round(ev.windMaxKmh)} km/h`,
-      note: ev.windWarning ? 'Fuerte: riega temprano' : 'Normal',
-      warn: ev.windWarning,
+      note: ev.windWarning ? 'fuerte: riega temprano' : 'normal',
     },
     {
       icon: 'leaf-outline',
+      tint: 'leaf',
       label: 'Consumo del pasto',
       value: `${fmt(ev.etcTodayMm)} mm`,
       note: `ETc · Kc ${fmt(ev.kc, 2)}` + (ev.exposureFactor && ev.exposureFactor !== 1 ? ` · sombra ×${fmt(ev.exposureFactor, 2)}` : ''),
@@ -401,7 +434,7 @@ export function tomorrowView(ev: Evaluation | null | undefined): { value: string
 }
 
 /** Últimos 30 días, en cifras (null si aún no hay días ni riegos registrados). */
-export function monthTiles(month: MonthSummary | undefined): Tile[] | null {
+export function monthFigures(month: MonthSummary | undefined): { label: string; value: string; note: string }[] | null {
   if (!month || (!month.days && !month.irrigations)) return null;
   return [
     { label: 'Riegos', value: String(month.irrigations), note: month.irrigations === 1 ? 'vez' : 'veces' },
@@ -429,47 +462,43 @@ export function overseedText(daysLeft: number, area: OverseedArea): string {
     : `Por sectores · ${days}. El pasto se riega normal; rocía lo sembrado 30 s cada día.`;
 }
 
-// ───────────── Gráfico de 7 días ─────────────
-
-/** Alto del área de barras y ancho de cada día, en unidades del viewBox (320 × 152). */
-export const WEEK_CHART = { height: 128, slot: 300 / 7, barWidth: 10 } as const;
-
-export interface WeekBar {
-  day: ChartDay;
-  label: string;
-  /** Columna del día (para el toque y el resaltado). */
-  slotX: number;
-  slot: number;
-  /** Barra de pérdida (ETc) y de reposición (riego + lluvia). */
-  etc: { x: number; y: number; h: number };
-  water: { x: number; y: number; h: number };
-  w: number;
-  /** Centro de la columna (etiqueta del día). */
-  lx: number;
-}
+// ───────────── Balance de 7 días ─────────────
 
 /** Fecha larga con mayúscula inicial: "Lunes, 9 de noviembre". */
 export function longDate(date: ISODate): string {
   return capitalize(atTime(date, { hour: 12, minute: 0 }).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }));
 }
 
-export function weekBars(days: ChartDay[]): WeekBar[] {
-  const { height, slot, barWidth } = WEEK_CHART;
+/** Un día del gráfico: alto de sus dos barras, en porcentaje del área. */
+export interface WeekBar {
+  day: ChartDay;
+  label: string;
+  /** Lo que gastó el pasto (ETc) y lo que recibió (riego + lluvia). */
+  loss: number;
+  gain: number;
+}
+
+export interface WeekChart {
+  bars: WeekBar[];
+  /** Líneas de la escala: cifra (mm) y altura (%). */
+  ticks: { label: string; at: number }[];
+}
+
+/** Escala con números redondos: a lo más tres líneas sobre el cero. */
+export function weekChart(days: ChartDay[]): WeekChart {
   const max = Math.max(4, ...days.map((d) => Math.max(d.etcMm, d.replenishedMm)));
-  const h = (v: number) => Math.max(v > 0 ? 3 : 0, (v / max) * (height - 12));
-  return days.map((day, i) => {
-    const x = 10 + i * slot;
-    return {
+  const step = [2, 4, 5, 10, 20, 50].find((v) => max / v <= 3) ?? 100;
+  const top = Math.ceil(max / step) * step;
+  const pct = (mm: number) => (mm > 0 ? Math.max(2.5, (mm / top) * 100) : 0);
+  return {
+    bars: days.map((day) => ({
       day,
       label: capitalize(weekdayEs(day.date).slice(0, 3)),
-      slotX: x,
-      slot,
-      etc: { x: x + slot / 2 - 11, y: height - h(day.etcMm), h: h(day.etcMm) },
-      water: { x: x + slot / 2 + 1, y: height - h(day.replenishedMm), h: h(day.replenishedMm) },
-      w: barWidth,
-      lx: x + slot / 2,
-    };
-  });
+      loss: pct(day.etcMm),
+      gain: pct(day.replenishedMm),
+    })),
+    ticks: Array.from({ length: top / step }, (_, i) => ({ label: String((i + 1) * step), at: (((i + 1) * step) / top) * 100 })),
+  };
 }
 
 export interface SelectedDay {

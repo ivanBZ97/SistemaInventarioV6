@@ -1,0 +1,57 @@
+.strip {
+  position: relative;
+  height: 150px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 34%, var(--sky-3) 66%, var(--sky-4));
+}
+app-horizon {
+  --horizon: 118px;
+}
+.lawn {
+  position: absolute;
+  inset: auto 0 0;
+  height: 58px;
+  background: linear-gradient(180deg, var(--g3-2), var(--g1-2));
+}
+.g3,
+.g1 {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.g3 {
+  top: -30px;
+}
+.g1 {
+  bottom: 8px;
+}
+app-mascot {
+  position: absolute;
+  right: 20px;
+  bottom: 32px;
+  width: 104px;
+}
+p {
+  position: absolute;
+  right: 138px;
+  bottom: 66px;
+  max-width: calc(100% - 158px);
+  margin: 0;
+  padding: 8px 13px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #17342a;
+  font: 700 14.5px/19px var(--md-font);
+  box-shadow: 0 6px 20px rgba(8, 40, 60, 0.2);
+  &::after {
+    content: '';
+    position: absolute;
+    right: -6px;
+    bottom: 11px;
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+}

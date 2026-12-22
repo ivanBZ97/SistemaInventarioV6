@@ -18,6 +18,11 @@ export function decimal(v: number, digits = 1): string {
   return String(Math.round(v * k) / k).replace('.', ',');
 }
 
+/** Une cada cifra con su unidad (espacio duro): que "4 mm" o "5 %" nunca queden partidos en dos líneas. */
+export function glue(text: string): string {
+  return text.replace(/(\d) (?=(?:%|mm|min|h|s|L|litros|días|km|km\/h|°C)(?![a-zñáéíóú]))/g, '$1\u00a0');
+}
+
 /** Distancia con un decimal fijo: 4 → "4,0". */
 export const km = (v: number) => v.toFixed(1).replace('.', ',');
 

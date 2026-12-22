@@ -1,66 +1,143 @@
-import { ChangeDetectionStrategy, Component, type OnDestroy, computed, effect, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type OnDestroy, computed, effect, input, signal } from '@angular/core';
 import type { Mood, Scene } from '../../core/lawn-mood';
-import { BODY, layoutBlades, puffFor, puffX } from './pet-motion';
+import { GrassComponent } from '../landscape/grass.component';
+import { HorizonComponent } from '../landscape/horizon.component';
+import { noise } from '../landscape/landscape-art';
+import type { MascotMood } from '../mascot/mascot-art';
+import { MascotComponent } from '../mascot/mascot.component';
 
-const RAIN_X = Array.from({ length: 16 }, (_, i) => 20 + i * 19 + (i % 3) * 4);
-const SPRINKLE_X = Array.from({ length: 14 }, (_, i) => 70 + i * 14);
+/** Al despertarlo de noche, cuánto se queda despierto sin que lo toquen. */
+const AWAKE_MS = 15_000;
+/** Lluvia de la pistola de riego al anotar un riego. */
+const SPLASH_MS = 3200;
 
-/** Pasto mascota: su cara, color y postura reflejan la humedad; el fondo refleja el clima. */
+/** Gotas del riego: repartidas por todo el pasto, cada una a su tiempo. */
+const DROPS = Array.from({ length: 26 }, (_, i) => ({
+  x: ((i + noise(i + 5) * 0.9) / 26) * 100,
+  y: 8 + noise(i + 45) * 74,
+  delay: -noise(i + 85) * 0.9,
+}));
+
+/** Margaritas del pasto contento (en % del ancho y píxeles desde el borde de abajo). */
+const FLOWERS = [
+  { x: 6, y: 62, s: 0.8 },
+  { x: 58, y: 58, s: 0.75 },
+  { x: 70, y: 26, s: 1 },
+  { x: 84, y: 66, s: 0.7 },
+  { x: 92, y: 34, s: 0.95 },
+];
+
+/**
+ * El jardín: el horizonte, el pasto en tres hileras y la mascota diciendo cómo está; debajo va la tierra (`ng-content`).
+ * Se dibuja sobre el cielo de la pantalla, dentro de un elemento `.land` (de ahí salen los colores según la hora y el
+ * clima).
+ */
 @Component({
   selector: 'app-lawn-hero',
+  imports: [GrassComponent, HorizonComponent, MascotComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './lawn-hero.component.html',
+  template: `
+    <app-horizon [scene]="scene()" />
+    <div class="lawn">
+      <app-grass class="g3" [row]="3" />
+      <app-grass class="g2" [row]="2" />
+      @if (shownMood() === 'happy' || shownMood() === 'sleep') {
+        @for (f of flowers; track f.x) {
+          <svg
+            class="flower"
+            aria-hidden="true"
+            viewBox="-10 -10 20 30"
+            [style.left.%]="f.x"
+            [style.bottom.px]="f.y"
+            [style.width.px]="18 * f.s"
+          >
+            <path class="stem" d="M0 0V20" />
+            @for (a of [0, 60, 120, 180, 240, 300]; track a) {
+              <ellipse class="petal" cy="-5" rx="2.8" ry="4.4" [attr.transform]="'rotate(' + a + ')'" />
+            }
+            <circle class="pistil" r="3" />
+          </svg>
+        }
+      }
+      <div class="actors">
+        @if (watering() && !night()) {
+          <svg class="rainbow" aria-hidden="true" viewBox="0 0 240 124">
+            @for (c of rainbow; track c; let i = $index) {
+              <path
+                [attr.d]="'M' + (8 + i * 7) + ' 124a' + (112 - i * 7) + ' ' + (112 - i * 7) + ' 0 0 1 ' + (224 - i * 14) + ' 0'"
+                [attr.stroke]="c"
+              />
+            }
+          </svg>
+        }
+        <app-mascot [mood]="shownMood()" [watering]="watering()" [night]="night()" (poked)="poke()" />
+        <div role="status">
+          @for (m of [message()]; track m) {
+            @if (m) {
+              <div class="bubble">{{ m }}</div>
+            }
+          }
+        </div>
+      </div>
+      <app-grass class="g1" [row]="1" />
+      @if (watering()) {
+        <div class="shower" aria-hidden="true">
+          @for (d of drops; track $index) {
+            <i [style.left.%]="d.x" [style.top.%]="d.y" [style.animation-delay.s]="d.delay"></i>
+          }
+        </div>
+      }
+      @if (scene() === 'rain') {
+        <div class="rain" aria-hidden="true"></div>
+      }
+    </div>
+    <ng-content />
+  `,
   styleUrl: './lawn-hero.component.scss',
-  host: { '[class]': '"mood-" + shownMood() + " scene-" + scene() + (compact() ? " compact" : "") + (bare() ? " bare" : "")' },
+  host: { '[class]': '"grass-" + dryness() + (compact() ? " compact" : "")' },
 })
 export class LawnHeroComponent implements OnDestroy {
   readonly mood = input.required<Mood>();
   readonly scene = input.required<Scene>();
   readonly messages = input<string[]>([]);
+  /** De noche, si está bien, el pasto duerme. */
+  readonly night = input(false);
+  /** Más bajo, para las hojas inferiores. */
   readonly compact = input(false);
-  /** Sin cielo propio: el pasto se dibuja sobre el fondo de la pantalla. */
-  readonly bare = input(false);
-  /** Se está regando (cronómetro en marcha): el aspersor sigue mientras dure. */
+  /** Se está regando (cronómetro en marcha): cae agua mientras dure. */
   readonly sprinkling = input(false);
 
   private readonly tapIndex = signal(0);
-  /** Unos segundos de aspersor, al anotar un riego. */
+  /** Unos segundos de agua, al anotar un riego. */
   private readonly splash = signal(false);
-  readonly watering = computed(() => this.sprinkling() || this.splash());
-  readonly bouncing = signal(false);
-  private timers: ReturnType<typeof setTimeout>[] = [];
+  private readonly awake = signal(false);
+  protected readonly watering = computed(() => this.sprinkling() || this.splash());
 
-  readonly reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  readonly shownMood = computed<Mood>(() => (this.watering() ? 'happy' : this.mood()));
-  readonly message = computed(() => {
+  protected readonly shownMood = computed<MascotMood>(() => {
+    const mood = this.mood();
+    if (this.watering()) return 'happy';
+    return this.night() && !this.awake() && (mood === 'happy' || mood === 'content') ? 'sleep' : mood;
+  });
+  /** Color del pasto: verde, seco o muy seco. */
+  protected readonly dryness = computed(() => {
+    const mood = this.watering() ? 'happy' : this.mood();
+    return mood === 'thirsty' || mood === 'wilted' ? mood : 'fresh';
+  });
+  protected readonly message = computed(() => {
     if (this.watering()) return '¡Ahhh, qué rico! 💦';
+    if (this.shownMood() === 'sleep') return 'Zzz… 😴 Tócame para despertarme.';
     const list = this.messages();
     return list.length ? list[this.tapIndex() % list.length] : '';
   });
 
-  readonly rainX = RAIN_X;
-  readonly sprinkleX = SPRINKLE_X;
-  readonly body = BODY;
-
-  readonly blades = computed(() => layoutBlades(this.shownMood()));
-
-  /** Efectos flotantes (corazones, gotas) que salen al tocar al pasto. */
-  readonly puffs = signal<{ id: number; x: number; ch: string }[]>([]);
-  private puffCount = 0;
-  private lastMood: Mood | null = null;
+  protected readonly drops = DROPS;
+  protected readonly flowers = FLOWERS;
+  protected readonly rainbow = ['#ff6b6b', '#ffb44a', '#ffe766', '#6fdc7d', '#58b7ff', '#a78bfa'];
+  private splashTimer: ReturnType<typeof setTimeout> | undefined;
+  private awakeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    // Cuando el ánimo cambia (llegó la lluvia, se regó, se secó) el pasto da un saltito.
-    effect(() => {
-      const mood = this.shownMood();
-      untracked(() => {
-        if (this.lastMood !== null && mood !== this.lastMood) this.hop();
-        this.lastMood = mood;
-      });
-    });
-
-    // al cambiar de ánimo/mensajes la primera frase vuelve a mostrarse
+    // Al cambiar de ánimo o de mensajes vuelve a decir la primera frase.
     effect(() => {
       this.messages();
       this.mood();
@@ -68,37 +145,24 @@ export class LawnHeroComponent implements OnDestroy {
     });
   }
 
-  /** Toque en el pasto: salta con rebote elástico, dice otra frase y suelta un efecto (corazón, gota…). */
-  poke(): void {
-    this.tapIndex.update((i) => i + 1);
-    this.hop();
-    const n = ++this.puffCount;
-    const puff = { id: n, x: puffX(n), ch: puffFor(this.shownMood(), n) };
-    this.puffs.update((list) => [...list.slice(-3), puff]);
-    this.later(() => this.puffs.update((list) => list.filter((p) => p.id !== puff.id)), 1400);
+  /** Lo tocaron: si dormía despierta; si no, dice otra frase. */
+  protected poke(): void {
+    if (this.shownMood() === 'sleep') this.tapIndex.set(0);
+    else this.tapIndex.update((i) => i + 1);
+    this.awake.set(true);
+    clearTimeout(this.awakeTimer);
+    this.awakeTimer = setTimeout(() => this.awake.set(false), AWAKE_MS);
   }
 
-  /** Salto del pasto (también cuando cambia de ánimo: se nota que reacciona). */
-  private hop(): void {
-    this.bouncing.set(false);
-    // Un instante sin la clase reinicia la animación aunque se toque varias veces seguidas.
-    this.later(() => {
-      this.bouncing.set(true);
-      this.later(() => this.bouncing.set(false), 800);
-    }, 20);
-  }
-
-  /** Animación de riego (aspersor + celebración). */
+  /** Celebra un riego recién anotado: agua, arcoíris y el pasto feliz. */
   water(): void {
     this.splash.set(true);
-    this.later(() => this.splash.set(false), 2800);
-  }
-
-  private later(fn: () => void, ms: number): void {
-    this.timers.push(setTimeout(fn, ms));
+    clearTimeout(this.splashTimer);
+    this.splashTimer = setTimeout(() => this.splash.set(false), SPLASH_MS);
   }
 
   ngOnDestroy(): void {
-    this.timers.forEach(clearTimeout);
+    clearTimeout(this.splashTimer);
+    clearTimeout(this.awakeTimer);
   }
 }

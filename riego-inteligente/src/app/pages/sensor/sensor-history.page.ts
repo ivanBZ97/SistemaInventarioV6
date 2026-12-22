@@ -17,6 +17,8 @@ import { ageText, clock, dayMonth, decimal } from '../../core/format';
 import { IrrigationEngineService } from '../../core/irrigation-engine.service';
 import { type SensorSample, dailySensorSummary, sensorCsv } from '../../core/sensor-history';
 import { SensorHistoryService } from '../../core/sensor-history.service';
+import { GardenService } from '../../ui/garden.service';
+import { PageSceneComponent } from '../../ui/page-header/page-scene.component';
 import { SnackbarService } from '../../ui/snackbar.service';
 import { CHART_GEOMETRY, sensorChart, timeAt } from './sensor-chart';
 
@@ -44,14 +46,27 @@ function when(t: number): string {
 /** Historial de mediciones del sensor de suelo: cifras del periodo, gráfico y tabla por día. */
 @Component({
   selector: 'app-sensor-history',
-  imports: [IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonIcon, IonRefresher, IonRefresherContent],
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonButtons,
+    IonBackButton,
+    IonContent,
+    IonIcon,
+    IonRefresher,
+    IonRefresherContent,
+    PageSceneComponent,
+  ],
   templateUrl: './sensor-history.page.html',
   styleUrls: ['../../ui/list.scss', './sensor-history.page.scss'],
+  host: { '[class]': 'garden.skyClasses()' },
 })
 export class SensorHistoryPage implements OnInit {
   private engine = inject(IrrigationEngineService);
   private history = inject(SensorHistoryService);
   private snackbar = inject(SnackbarService);
+  readonly garden = inject(GardenService);
 
   readonly geo = CHART_GEOMETRY;
   readonly viewBox = `0 0 ${CHART_GEOMETRY.W} ${CHART_GEOMETRY.H}`;
@@ -118,6 +133,12 @@ export class SensorHistoryPage implements OnInit {
   );
 
   readonly latest = computed(() => this.series().at(-1) ?? null);
+  /** Lo que dice el pasto arriba: la última medición. */
+  readonly say = computed(() => {
+    const last = this.latest();
+    if (!last) return 'Aún no me tomas la temperatura 🌡️';
+    return this.tempMode() ? `Mi patio está a ${num(last.soil, ' °C')} 🌡️` : `Mi sensor marca ${num(last.soil, ' %')} 💧`;
+  });
   readonly rangeLabel = computed(() => (this.range() === 'all' ? 'todo' : this.rangeOf().label));
   private readonly rangeOf = computed(() => RANGES.find((r) => r.id === this.range()) ?? RANGES[1]);
 

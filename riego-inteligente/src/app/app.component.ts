@@ -8,6 +8,7 @@ import { NotificationService } from './core/notification.service';
 import { UpdateService } from './core/update.service';
 import { WidgetService } from './core/widget.service';
 import { BalanceChangesService } from './ui/balance-changes.service';
+import { SystemBarsService } from './ui/system-bars.service';
 import { WateringService } from './ui/watering-bar/watering.service';
 
 @Component({
@@ -23,12 +24,14 @@ export class AppComponent implements OnInit {
   private watering = inject(WateringService);
   private updates = inject(UpdateService);
   private widget = inject(WidgetService);
+  private systemBars = inject(SystemBarsService);
 
   /**
    * Arranque: el balance (es lo que se ve) y, con él listo, los avisos y el worker. Cada paso es independiente:
    * si uno falla (p. ej. Android niega un permiso), los demás siguen.
    */
   async ngOnInit(): Promise<void> {
+    this.systemBars.start();
     void this.updates.check();
     // El widget de la pantalla de inicio recibe cada cálculo del balance, empezando por el primero.
     this.widget.start();

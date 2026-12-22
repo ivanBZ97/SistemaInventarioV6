@@ -13,10 +13,14 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Lo que hay detrás de la página: el cielo (con un WebView antiguo se ve bajo la hora y la batería) -->
+        <item name="android:windowBackground">@color/sky</item>
     </style>
 
-
+    <!-- Al abrir la app: el pasto en su cielo, hasta que la página dibuja el jardín -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/sky</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

@@ -1,0 +1,40 @@
+// Lo que comparten los gráficos de 7 días (pronóstico y balance): una columna por día que se puede tocar, con el detalle
+// del día elegido arriba.
+.card {
+  padding: 16px;
+}
+.read {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 64px;
+}
+.cols {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font: 700 13px/18px var(--md-font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s;
+  &.sel {
+    background: var(--md-selected);
+    color: var(--md-on-surface);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .col {
+    transition: none;
+  }
+}
