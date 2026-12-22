@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget: la lluvia de adelante, más rápida -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="700"
+    android:fromXDelta="0"
+    android:fromYDelta="0"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="infinite"
+    android:repeatMode="restart"
+    android:toXDelta="-5.8333%"
+    android:toYDelta="25%" />

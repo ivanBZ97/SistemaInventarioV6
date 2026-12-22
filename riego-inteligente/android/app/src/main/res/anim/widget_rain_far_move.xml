@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget: la lluvia del fondo baja justo lo que mide un tramo del dibujo (RAIN_FALL en widget-scene.ts) -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="1100"
+    android:fromXDelta="0"
+    android:fromYDelta="0"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="infinite"
+    android:repeatMode="restart"
+    android:toXDelta="-5.8333%"
+    android:toYDelta="25%" />

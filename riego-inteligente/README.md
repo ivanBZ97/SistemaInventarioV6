@@ -128,8 +128,14 @@ matan procesos en segundo plano: excluye la app del ahorro de batería (<https:/
 
 **Agregarlo:** Ajustes → **Widget** → "Agregar a la pantalla de inicio" (si el launcher lo permite), o mantener
 presionado un espacio libre de la pantalla de inicio → Widgets → Riego Inteligente → **Riego de hoy**. Se puede
-estirar: alto, la mascota crece; ancho, queda a la derecha del texto. Un toque abre la app. En Ajustes → Widget →
+estirar: alto, la mascota crece; ancho, queda a la derecha del texto. Un toque fuera de la mascota abre la app. En Ajustes → Widget →
 "Tu nombre (opcional)" se elige cómo te llama el pasto.
+
+**Se mueve y responde (Android 12+):** la mascota respira, pestañea y se mece con el pasto; pasan las nubes, cae la lluvia
+o titilan las estrellas. Al tocar a la mascota salta o se ríe y contesta; dormida, un toque abre la app. Como un widget no
+puede correr código en la pantalla de inicio, son dibujos que se animan solos (`ui/mascot/widget-motion.ts` genera los
+`AnimatedVectorDrawable` y sus vistas; `WidgetMotion.java` los pone). Android los pausa cuando la pantalla de inicio no
+se ve, y quedan quietos con el ahorro de batería o si se quitaron las animaciones en Accesibilidad.
 
 Es el jardín de la app en chico: arriba el número y la frase; al fondo la cordillera; la mascota entre las hojas y,
 abajo, la tierra con el agua que le queda al suelo (el mismo % de la pantalla principal). El color del cielo dice qué

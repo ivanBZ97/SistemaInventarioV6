@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/android-art.ts). No editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="448dp"
+    android:viewportWidth="480"
+    android:viewportHeight="448">
+    <group>
+        <group android:translateX="0" android:translateY="0">
+            <path android:pathData="M6.2 50.7l-2 8M11.5 24.6l-2 8M28.0 67.4l-2 8M29.8 6.5l-2 8M46.1 52.0l-2 8M49.4 2.0l-2 8M57.9 35.8l-2 8M75.9 107.8l-2 8M78.3 22.1l-2 8M92.9 7.9l-2 8M96.5 49.7l-2 8M108.8 47.8l-2 8M122.7 98.4l-2 8M126.3 59.3l-2 8M138.8 80.8l-2 8M148.8 17.9l-2 8M157.5 92.3l-2 8M162.8 72.4l-2 8M172.4 78.7l-2 8M184.2 101.5l-2 8M197.0 73.9l-2 8M200.9 15.4l-2 8M213.5 57.9l-2 8M226.7 100.5l-2 8M229.5 81.9l-2 8M248.1 100.0l-2 8M248.7 1.7l-2 8M260.7 15.9l-2 8M275.8 79.1l-2 8M278.1 29.8l-2 8M291.8 77.0l-2 8M298.8 101.4l-2 8M310.8 97.8l-2 8M319.6 36.5l-2 8M331.6 103.0l-2 8M340.3 99.9l-2 8M348.1 111.6l-2 8M355.4 2.6l-2 8M368.6 5.1l-2 8M372.9 84.2l-2 8M386.4 105.1l-2 8M391.7 77.3l-2 8M404.1 2.5l-2 8M419.8 84.0l-2 8M422.0 55.1l-2 8M430.3 29.8l-2 8M443.5 84.1l-2 8M452.8 107.4l-2 8M466.7 69.9l-2 8M472.9 21.0l-2 8M484.3 91.7l-2 8M488.5 59.4l-2 8M504.4 25.7l-2 8M512.2 101.6l-2 8M522.3 14.6l-2 8M533.8 83.1l-2 8M541.0 9.9l-2 8M545.6 67.8l-2 8M558.7 44.9l-2 8M571.9 37.0l-2 8M579.9 35.8l-2 8M591.0 84.6l-2 8"
+                android:strokeAlpha="0.38"
+                android:strokeColor="#ffffff"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="-28" android:translateY="112">
+            <path android:pathData="M6.2 50.7l-2 8M11.5 24.6l-2 8M28.0 67.4l-2 8M29.8 6.5l-2 8M46.1 52.0l-2 8M49.4 2.0l-2 8M57.9 35.8l-2 8M75.9 107.8l-2 8M78.3 22.1l-2 8M92.9 7.9l-2 8M96.5 49.7l-2 8M108.8 47.8l-2 8M122.7 98.4l-2 8M126.3 59.3l-2 8M138.8 80.8l-2 8M148.8 17.9l-2 8M157.5 92.3l-2 8M162.8 72.4l-2 8M172.4 78.7l-2 8M184.2 101.5l-2 8M197.0 73.9l-2 8M200.9 15.4l-2 8M213.5 57.9l-2 8M226.7 100.5l-2 8M229.5 81.9l-2 8M248.1 100.0l-2 8M248.7 1.7l-2 8M260.7 15.9l-2 8M275.8 79.1l-2 8M278.1 29.8l-2 8M291.8 77.0l-2 8M298.8 101.4l-2 8M310.8 97.8l-2 8M319.6 36.5l-2 8M331.6 103.0l-2 8M340.3 99.9l-2 8M348.1 111.6l-2 8M355.4 2.6l-2 8M368.6 5.1l-2 8M372.9 84.2l-2 8M386.4 105.1l-2 8M391.7 77.3l-2 8M404.1 2.5l-2 8M419.8 84.0l-2 8M422.0 55.1l-2 8M430.3 29.8l-2 8M443.5 84.1l-2 8M452.8 107.4l-2 8M466.7 69.9l-2 8M472.9 21.0l-2 8M484.3 91.7l-2 8M488.5 59.4l-2 8M504.4 25.7l-2 8M512.2 101.6l-2 8M522.3 14.6l-2 8M533.8 83.1l-2 8M541.0 9.9l-2 8M545.6 67.8l-2 8M558.7 44.9l-2 8M571.9 37.0l-2 8M579.9 35.8l-2 8M591.0 84.6l-2 8"
+                android:strokeAlpha="0.38"
+                android:strokeColor="#ffffff"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="-56" android:translateY="224">
+            <path android:pathData="M6.2 50.7l-2 8M11.5 24.6l-2 8M28.0 67.4l-2 8M29.8 6.5l-2 8M46.1 52.0l-2 8M49.4 2.0l-2 8M57.9 35.8l-2 8M75.9 107.8l-2 8M78.3 22.1l-2 8M92.9 7.9l-2 8M96.5 49.7l-2 8M108.8 47.8l-2 8M122.7 98.4l-2 8M126.3 59.3l-2 8M138.8 80.8l-2 8M148.8 17.9l-2 8M157.5 92.3l-2 8M162.8 72.4l-2 8M172.4 78.7l-2 8M184.2 101.5l-2 8M197.0 73.9l-2 8M200.9 15.4l-2 8M213.5 57.9l-2 8M226.7 100.5l-2 8M229.5 81.9l-2 8M248.1 100.0l-2 8M248.7 1.7l-2 8M260.7 15.9l-2 8M275.8 79.1l-2 8M278.1 29.8l-2 8M291.8 77.0l-2 8M298.8 101.4l-2 8M310.8 97.8l-2 8M319.6 36.5l-2 8M331.6 103.0l-2 8M340.3 99.9l-2 8M348.1 111.6l-2 8M355.4 2.6l-2 8M368.6 5.1l-2 8M372.9 84.2l-2 8M386.4 105.1l-2 8M391.7 77.3l-2 8M404.1 2.5l-2 8M419.8 84.0l-2 8M422.0 55.1l-2 8M430.3 29.8l-2 8M443.5 84.1l-2 8M452.8 107.4l-2 8M466.7 69.9l-2 8M472.9 21.0l-2 8M484.3 91.7l-2 8M488.5 59.4l-2 8M504.4 25.7l-2 8M512.2 101.6l-2 8M522.3 14.6l-2 8M533.8 83.1l-2 8M541.0 9.9l-2 8M545.6 67.8l-2 8M558.7 44.9l-2 8M571.9 37.0l-2 8M579.9 35.8l-2 8M591.0 84.6l-2 8"
+                android:strokeAlpha="0.38"
+                android:strokeColor="#ffffff"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="-84" android:translateY="336">
+            <path android:pathData="M6.2 50.7l-2 8M11.5 24.6l-2 8M28.0 67.4l-2 8M29.8 6.5l-2 8M46.1 52.0l-2 8M49.4 2.0l-2 8M57.9 35.8l-2 8M75.9 107.8l-2 8M78.3 22.1l-2 8M92.9 7.9l-2 8M96.5 49.7l-2 8M108.8 47.8l-2 8M122.7 98.4l-2 8M126.3 59.3l-2 8M138.8 80.8l-2 8M148.8 17.9l-2 8M157.5 92.3l-2 8M162.8 72.4l-2 8M172.4 78.7l-2 8M184.2 101.5l-2 8M197.0 73.9l-2 8M200.9 15.4l-2 8M213.5 57.9l-2 8M226.7 100.5l-2 8M229.5 81.9l-2 8M248.1 100.0l-2 8M248.7 1.7l-2 8M260.7 15.9l-2 8M275.8 79.1l-2 8M278.1 29.8l-2 8M291.8 77.0l-2 8M298.8 101.4l-2 8M310.8 97.8l-2 8M319.6 36.5l-2 8M331.6 103.0l-2 8M340.3 99.9l-2 8M348.1 111.6l-2 8M355.4 2.6l-2 8M368.6 5.1l-2 8M372.9 84.2l-2 8M386.4 105.1l-2 8M391.7 77.3l-2 8M404.1 2.5l-2 8M419.8 84.0l-2 8M422.0 55.1l-2 8M430.3 29.8l-2 8M443.5 84.1l-2 8M452.8 107.4l-2 8M466.7 69.9l-2 8M472.9 21.0l-2 8M484.3 91.7l-2 8M488.5 59.4l-2 8M504.4 25.7l-2 8M512.2 101.6l-2 8M522.3 14.6l-2 8M533.8 83.1l-2 8M541.0 9.9l-2 8M545.6 67.8l-2 8M558.7 44.9l-2 8M571.9 37.0l-2 8M579.9 35.8l-2 8M591.0 84.6l-2 8"
+                android:strokeAlpha="0.38"
+                android:strokeColor="#ffffff"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

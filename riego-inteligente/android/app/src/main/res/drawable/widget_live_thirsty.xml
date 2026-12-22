@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/widget-motion.ts). No editar a mano. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/widget_mascot_thirsty">
+    <target android:name="breath">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="1" android:valueTo="1.028" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+                <objectAnimator android:propertyName="scaleX" android:valueType="floatType" android:valueFrom="1" android:valueTo="0.985" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair0">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="-2.61" android:valueTo="2.61" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="2.61" android:valueTo="-2.61" android:duration="800" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair2">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="-2.61" android:valueTo="2.61" android:duration="800" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair3">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="1.958" android:valueTo="-1.958" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair4">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="-1.958" android:valueTo="1.958" android:duration="800" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair5">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="1.958" android:valueTo="-1.958" android:duration="800" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="hair6">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="-1.044" android:valueTo="1.044" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="arm0">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="-4.75" android:valueTo="4.75" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="arm1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="4.75" android:valueTo="-4.75" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="eyes">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="1" android:valueTo="0.08" android:duration="2400" android:repeatCount="infinite" android:repeatMode="reverse">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.955 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sweat">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueType="floatType" android:valueFrom="-4" android:valueTo="26" android:duration="2400" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0C0.5 0 0.9 0.6 1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sweat0">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueType="floatType" android:valueFrom="1" android:valueTo="0" android:duration="2400" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0C0.5 0 0.9 0.6 1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sweat1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueType="floatType" android:valueFrom="0.8" android:valueTo="0" android:duration="2400" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0C0.5 0 0.9 0.6 1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

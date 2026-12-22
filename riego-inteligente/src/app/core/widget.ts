@@ -32,6 +32,8 @@ export interface WidgetFrame {
   label: string;
   /** Agua que queda en el suelo (%), la misma de la pantalla principal; falta si no hay datos. */
   soil?: number;
+  /** Lo que responde el pasto al tocarlo (una por toque, en orden). Dormido no lleva: ahí un toque abre la app. */
+  touch?: string[];
 }
 
 /** Lo que la app y el worker le entregan al widget (JSON). */
@@ -80,6 +82,14 @@ const LINES = {
   okFar: ['Todo verde{n}.', 'Estoy feliz{n}.'],
   idle: ['Toca para despertarme{n}.'],
 } as const;
+
+/** Lo que dice al tocarlo, según su ánimo. Cortas: caben en una línea con el nombre. */
+const TOUCH: Record<Mood, readonly string[]> = {
+  happy: ['¡Yupi{n}!', '¡Jaja, cosquillas!', '¡Otra vez{n}!'],
+  content: ['¡Hola{n}!', '¡Jiji, cosquillas!', '¡Arriba{n}!'],
+  thirsty: ['¡Agüita{n}!', 'Jeje… tengo sed.', 'Con agua salto más.'],
+  wilted: ['Agua{n}…', 'No tengo fuerzas.', 'Un poquito de agua…'],
+};
 
 /** Desde esta hora, si aún no se riega, el pasto apura: "Tic tac". */
 export const WATER_LATE_HOUR = 12;
@@ -265,6 +275,11 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
   return daysAhead >= 1 ? { ...waitFrame(date, daysAhead, next.date, mood, name, false), soil: soilAt(day.deficitMm) } : null;
 }
 
+function withTouch(frame: WidgetFrame, name: string): WidgetFrame {
+  if (frame.mascot === 'sleep') return frame;
+  return { ...frame, touch: TOUCH[frame.mascot].map((t) => t.replace('{n}', name ? `, ${name}` : '')) };
+}
+
 /** Lo que se le entrega al widget: hoy, mañana (si se puede prever) y el cuadro de reserva. */
 export function widgetData(input: WidgetInput): WidgetData {
   const name = widgetName(input.settings);
@@ -274,7 +289,7 @@ export function widgetData(input: WidgetInput): WidgetData {
   return {
     v: WIDGET_DATA_VERSION,
     at: input.now.getTime(),
-    frames: tomorrow ? [today, tomorrow] : [today],
+    frames: (tomorrow ? [today, tomorrow] : [today]).map((f) => withTouch(f, name)),
     idle: idleFrame(name),
   };
 }

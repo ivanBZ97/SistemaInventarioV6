@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget: la lluvia del fondo baja justo lo que mide un tramo del dibujo (RAIN_FALL en widget-scene.ts) -->
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android"
+    android:animation="@anim/widget_rain_far_move"
+    android:delay="0" />

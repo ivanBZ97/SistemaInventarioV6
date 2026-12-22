@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/android-art.ts). No editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="340dp"
+    android:height="112dp"
+    android:viewportWidth="340"
+    android:viewportHeight="112">
+    <group>
+        <group android:translateX="60" android:translateY="-44" android:scaleX="0.86" android:scaleY="0.86">
+            <path android:pathData="M19 46a19 19 0 0 0 0 38h172a19 19 0 0 0 0 -38ZM23 54a23 23 0 1 0 46 0a23 23 0 1 0 -46 0ZM54 42a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM93 34a33 33 0 1 0 66 0a33 33 0 1 0 -66 0ZM142 52a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.09" />
+        </group>
+        <group android:translateX="196" android:translateY="-30" android:scaleX="0.8" android:scaleY="0.8">
+            <path android:pathData="M17 38a17 17 0 0 0 0 34h136a17 17 0 0 0 0 -34ZM22 46a22 22 0 1 0 44 0a22 22 0 1 0 -44 0ZM49 32a31 31 0 1 0 62 0a31 31 0 1 0 -62 0ZM95 42a25 25 0 1 0 50 0a25 25 0 1 0 -50 0Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.09" />
+        </group>
+        <group android:translateX="-60" android:translateY="-6" android:scaleX="0.8" android:scaleY="0.8">
+            <path android:pathData="M19 46a19 19 0 0 0 0 38h172a19 19 0 0 0 0 -38ZM23 54a23 23 0 1 0 46 0a23 23 0 1 0 -46 0ZM54 42a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM93 34a33 33 0 1 0 66 0a33 33 0 1 0 -66 0ZM142 52a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.08" />
+        </group>
+    </group>
+</vector>

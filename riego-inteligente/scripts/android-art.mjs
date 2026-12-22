@@ -41,7 +41,7 @@ if (process.argv.includes('--png')) {
     sized(sceneSvg(name, 'water'), `position:absolute;left:0;width:100%;bottom:${bottom}px;height:${height}px`);
   const preview = `<div style="zoom:3;position:relative;width:170px;height:170px;border-radius:22px;overflow:hidden;color:#fff;text-align:center;font-family:Roboto,'Noto Sans',Arial,sans-serif;background:linear-gradient(${top},${mid} ${SKY_MID * 100}%,${low})">
     ${layer('sky', 27, 143)}${layer('land', 41, 58)}${layer('back', 30, 30)}
-    <div style="position:absolute;inset:auto 0 31px;height:70px">${sized(mascotSvg('thirsty'), 'height:100%')}</div>
+    <div style="position:absolute;inset:auto 0 31px;height:90px">${sized(mascotSvg('thirsty'), 'height:100%')}</div>
     ${layer('front', 27, 20)}${layer('soil', 0, 27)}
     <div style="position:absolute;inset:auto 14px 0;height:24px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px">
       Suelo 38 %<div style="flex:1;height:10px;border-radius:5px;background:#0007"><div style="width:38%;height:100%;border-radius:5px;background:linear-gradient(90deg,#38a3f5,#7fd0ff)"></div></div>

@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextPaint;
 import android.util.DisplayMetrics;
 import android.util.SizeF;
@@ -24,7 +26,7 @@ import java.util.Map;
 /**
  * Widget de la pantalla de inicio: el jardín de la app en chico, con el número grande y la frase del pasto sobre el cielo,
  * la mascota entre las hojas y el agua que queda en la tierra. Se redibuja cuando la app o el worker dejan datos nuevos y, además, cada 30 min (así cambia
- * de día aunque nadie lo actualice). Un toque abre la app.
+ * de día aunque nadie lo actualice). Un toque abre la app; tocar a la mascota la hace saltar (WidgetMotion).
  */
 public class RiegoWidget extends AppWidgetProvider {
 
@@ -40,22 +42,45 @@ public class RiegoWidget extends AppWidgetProvider {
     /** Más bajo que esto (y sin ser ancho) no cabe la frase; más angosto, tampoco el icono junto al número. */
     private static final float PHRASE_MIN_DP = 145;
     private static final float ICON_MIN_DP = 130;
-    /** Ancho de la mascota respecto de su alto (MASCOT_VIEW en android-art.ts). */
-    private static final float MASCOT_RATIO = 208f / 170;
+    /** Lo que mide la mascota en reposo, en unidades de su dibujo. */
+    private static final float MASCOT_W = 208;
+    private static final float MASCOT_H = 170;
+    static final int NO_TOUCH = -1;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        render(context, manager, ids);
+        render(context, manager, ids, NO_TOUCH);
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle newOptions) {
-        render(context, manager, new int[] { id });
+        render(context, manager, new int[] { id }, NO_TOUCH);
+    }
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (WidgetMotion.ACTION_TOUCH.equals(intent.getAction())) touched(context.getApplicationContext());
+        else super.onReceive(context, intent);
+    }
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static Runnable calmDown;
+    private static int touches;
+
+    /** Tocaron a la mascota: reacciona, contesta y, cuando termina la vuelta de sus vaivenes, sigue como antes. */
+    private static void touched(Context context) {
+        if (calmDown != null) MAIN.removeCallbacks(calmDown);
+        render(context, AppWidgetManager.getInstance(context), ids(context), touches++);
+        calmDown = () -> {
+            calmDown = null;
+            refreshAll(context);
+        };
+        MAIN.postDelayed(calmDown, WidgetMotion.LOOP_MS);
     }
 
     /** Redibuja todos los widgets puestos en la pantalla de inicio. */
     public static void refreshAll(Context context) {
-        render(context, AppWidgetManager.getInstance(context), ids(context));
+        render(context, AppWidgetManager.getInstance(context), ids(context), NO_TOUCH);
     }
 
     /** Los widgets de esta app que están en la pantalla de inicio. */
@@ -63,26 +88,27 @@ public class RiegoWidget extends AppWidgetProvider {
         return AppWidgetManager.getInstance(context).getAppWidgetIds(new ComponentName(context, RiegoWidget.class));
     }
 
-    private static void render(Context context, AppWidgetManager manager, int[] ids) {
+    /** `touch`: el número del toque al que reacciona la mascota, o NO_TOUCH. */
+    private static void render(Context context, AppWidgetManager manager, int[] ids, int touch) {
         if (ids.length == 0) return;
         WidgetFrames.Frame frame = WidgetFrames.forToday(context);
-        for (int id : ids) manager.updateAppWidget(id, viewsFor(context, manager.getAppWidgetOptions(id), frame));
+        for (int id : ids) manager.updateAppWidget(id, viewsFor(context, manager.getAppWidgetOptions(id), frame, touch));
     }
 
     /** Android 12+: una versión para cada tamaño en que se puede ver el widget (vertical y horizontal). */
-    private static RemoteViews viewsFor(Context context, Bundle options, WidgetFrames.Frame frame) {
+    private static RemoteViews viewsFor(Context context, Bundle options, WidgetFrames.Frame frame, int touch) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             ArrayList<SizeF> sizes = sizesOf(options);
             if (sizes != null && !sizes.isEmpty()) {
                 Map<SizeF, RemoteViews> bySize = new HashMap<>();
-                for (SizeF size : sizes) bySize.put(size, build(context, frame, size.getWidth(), size.getHeight()));
+                for (SizeF size : sizes) bySize.put(size, build(context, frame, size.getWidth(), size.getHeight(), touch));
                 return new RemoteViews(bySize);
             }
         }
         // Tamaño en vertical: ancho mínimo y alto máximo (en dp).
         float width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         float height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        return build(context, frame, width, height);
+        return build(context, frame, width, height, touch);
     }
 
     @SuppressWarnings("deprecation")
@@ -94,7 +120,7 @@ public class RiegoWidget extends AppWidgetProvider {
     }
 
     /** La tarjeta para un tamaño (dp; 0 si no se conoce). */
-    private static RemoteViews build(Context context, WidgetFrames.Frame frame, float widthDp, float heightDp) {
+    private static RemoteViews build(Context context, WidgetFrames.Frame frame, float widthDp, float heightDp, int touch) {
         boolean wide = widthDp > 0 && heightDp > 0 && widthDp >= heightDp * WIDE_RATIO;
         RemoteViews views = new RemoteViews(context.getPackageName(), wide ? R.layout.widget_riego_wide : R.layout.widget_riego);
         scene(views, frame.tone);
@@ -102,7 +128,8 @@ public class RiegoWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_value, frame.value);
         views.setTextViewText(R.id.widget_unit, frame.unit);
         views.setViewVisibility(R.id.widget_unit, frame.unit.isEmpty() ? View.GONE : View.VISIBLE);
-        views.setTextViewText(R.id.widget_phrase, frame.phrase);
+        boolean reacts = touch >= 0 && frame.touch.length > 0;
+        views.setTextViewText(R.id.widget_phrase, reacts ? frame.touch[touch % frame.touch.length] : frame.phrase);
         boolean phrase = !frame.phrase.isEmpty() && (wide || heightDp <= 0 || heightDp >= PHRASE_MIN_DP);
         views.setViewVisibility(R.id.widget_phrase, phrase ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_icon, widthDp > 0 && widthDp < ICON_MIN_DP ? View.GONE : View.VISIBLE);
@@ -130,7 +157,7 @@ public class RiegoWidget extends AppWidgetProvider {
                     mascotDp = Math.min(gardenDp * 0.72f, widthDp * 0.34f);
                     // El texto llega hasta donde empieza la mascota.
                     float density = context.getResources().getDisplayMetrics().density;
-                    int end = Math.round((Math.max(56, mascotDp) * MASCOT_RATIO + 14) * density);
+                    int end = Math.round((Math.max(56, mascotDp) * MASCOT_W / MASCOT_H + 14) * density);
                     views.setViewPadding(R.id.widget_text, Math.round(18 * density), Math.round(9 * density), end, 0);
                 } else {
                     int lines = !phrase ? 0 : phraseWidthDp(context, frame.phrase) > widthDp - 20 ? 2 : 1;
@@ -138,7 +165,21 @@ public class RiegoWidget extends AppWidgetProvider {
                     float textDp = (valueSp * 1.18f + lines * 17) * fontScale + 6;
                     mascotDp = Math.min(gardenDp - textDp - 4, widthDp * 0.72f);
                 }
-                views.setViewLayoutHeight(R.id.widget_mascot, Math.max(56, Math.min(200, mascotDp)), TypedValue.COMPLEX_UNIT_DIP);
+                // Una unidad del dibujo, en dp: lo que se ve en reposo mide MASCOT_H y arriba queda el espacio para saltar.
+                float unit = Math.max(56, Math.min(200, mascotDp)) / MASCOT_H;
+                views.setViewLayoutHeight(R.id.widget_mascot, unit * WidgetMotion.VIEW_H, TypedValue.COMPLEX_UNIT_DIP);
+                if (wide) {
+                    // El lienzo trae aire a los lados: se descuenta del margen de la orilla.
+                    float margin = Math.max(0, 14 - unit * (WidgetMotion.VIEW_W - MASCOT_W) / 2);
+                    for (int id : new int[] { R.id.widget_mascot, R.id.widget_live_mascot }) {
+                        views.setViewLayoutMargin(id, RemoteViews.MARGIN_END, margin, TypedValue.COMPLEX_UNIT_DIP);
+                    }
+                }
+                if (WidgetMotion.allowed(context)) {
+                    WidgetMotion.animate(context, views, frame, reacts ? touch : NO_TOUCH, widthDp, unit);
+                } else {
+                    WidgetMotion.still(views);
+                }
                 views.setViewLayoutHeight(R.id.widget_land, Math.max(40, gardenDp * 0.37f), TypedValue.COMPLEX_UNIT_DIP);
             }
         }
@@ -154,7 +195,7 @@ public class RiegoWidget extends AppWidgetProvider {
         return paint.measureText(phrase) / metrics.density;
     }
 
-    private static PendingIntent openApp(Context context) {
+    static PendingIntent openApp(Context context) {
         Intent intent = new Intent(context, MainActivity.class)
             .setAction(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)

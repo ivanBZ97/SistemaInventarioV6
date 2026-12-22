@@ -38,8 +38,10 @@ final class WidgetFrames {
         final String label;
         /** Agua que queda en el suelo (%), o -1 si no se sabe. */
         final int soil;
+        /** Lo que responde el pasto al tocarlo; vacío si un toque abre la app. */
+        final String[] touch;
 
-        Frame(String tone, String icon, String value, String unit, String phrase, String mascot, String label, int soil) {
+        Frame(String tone, String icon, String value, String unit, String phrase, String mascot, String label, int soil, String[] touch) {
             this.tone = tone;
             this.icon = icon;
             this.value = value;
@@ -48,6 +50,7 @@ final class WidgetFrames {
             this.mascot = mascot;
             this.label = label;
             this.soil = soil;
+            this.touch = touch;
         }
 
         static Frame from(JSONObject o) {
@@ -59,8 +62,20 @@ final class WidgetFrames {
                 o.optString("phrase", ""),
                 o.optString("mascot", "sleep"),
                 o.optString("label", ""),
-                o.optInt("soil", -1)
+                o.optInt("soil", -1),
+                strings(o.optJSONArray("touch"))
             );
+        }
+
+        /** El mismo cuadro, pero diciendo otra cosa. */
+        Frame saying(String other) {
+            return new Frame(tone, icon, value, unit, other, mascot, label, soil, touch);
+        }
+
+        private static String[] strings(JSONArray list) {
+            String[] out = new String[list == null ? 0 : list.length()];
+            for (int i = 0; i < out.length; i++) out[i] = list.optString(i);
+            return out;
         }
     }
 
@@ -95,7 +110,8 @@ final class WidgetFrames {
             context.getString(R.string.widget_idle_phrase),
             "sleep",
             context.getString(R.string.widget_idle_label),
-            -1
+            -1,
+            new String[0]
         );
     }
 

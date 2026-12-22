@@ -30,6 +30,12 @@
                 android:scaleType="centerCrop"
                 android:src="@drawable/widget_sky_water" />
 
+            <FrameLayout
+                android:id="@+id/widget_live_sky"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
             <ImageView
                 android:id="@+id/widget_land"
                 android:layout_width="match_parent"
@@ -62,6 +68,15 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/widget_mascot_thirsty" />
 
+            <FrameLayout
+                android:id="@+id/widget_live_mascot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_marginBottom="@dimen/widget_mascot_margin"
+                android:contentDescription="@string/widget_touch"
+                android:visibility="gone" />
+
             <ImageView
                 android:id="@+id/widget_front"
                 android:layout_width="match_parent"
@@ -70,6 +85,12 @@
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop"
                 android:src="@drawable/widget_front_water" />
+
+            <FrameLayout
+                android:id="@+id/widget_live_front"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/widget_text"

@@ -19,17 +19,33 @@ import {
   layoutHair,
 } from './mascot-art';
 import {
+  REACTIONS,
+  SPARKS,
+  TOUCH_MOODS,
+  animatedVector,
+  frontLayout,
+  grassMoves,
+  idleMoves,
+  mascotLayout,
+  reactionMoves,
+  skyLayout,
+} from './widget-motion';
+import {
   BACK_BOX,
   FRONT_BOX,
   LAND_BOX,
+  RAINFALL_BOX,
   SCENES,
   SKY_BOX,
   SOIL_BOX,
   backGrassTree,
   frontGrassTree,
   landTree,
+  rainCloudsTree,
+  rainfallTree,
   skyTree,
   soilTree,
+  starsTree,
 } from './widget-scene';
 
 const WHITE = '#ffffff';
@@ -44,6 +60,8 @@ type Fill =
   | { center: [x: number, y: number]; radius: number; stops: Stop[] };
 
 export interface Path {
+  /** Para que una animación la encuentre. */
+  name?: string;
   d: string;
   fill?: Fill;
   alpha?: number;
@@ -55,6 +73,9 @@ export interface Path {
 
 /** Grupo con la transformación de un VectorDrawable: escala y giro alrededor del origen, luego traslación. */
 export interface Group {
+  /** Para que una animación lo encuentre; gira y crece alrededor de `pivot`. */
+  name?: string;
+  pivot?: [number, number];
   translate?: [number, number];
   rotate?: number;
   scale?: [number, number];
@@ -72,38 +93,46 @@ interface MascotOptions {
   /** Largo de las hojas respecto de la app. */
   hair?: number;
   face?: FaceShape[];
+  /** Con las chispas que saltan al tocarla (solo el widget). */
+  sparks?: boolean;
 }
 
 /** La mascota completa, en su lienzo de 240 × 250. */
-function mascotTree(mood: MascotMood, { hair = 1, face = faceOf(mood) }: MascotOptions = {}): Group {
+function mascotTree(mood: MascotMood, { hair = 1, face = faceOf(mood), sparks = false }: MascotOptions = {}): Group {
   const colors = PALETTES[mood];
-  const blades = (rows: number[]) =>
-    layoutHair(mood)
-      .filter((l) => rows.includes(l.row))
-      .flatMap((l) => l.blades.map((b) => ({ ...b, row: l.row })))
-      .map((b): Group => {
-        const [root, tip] = colors.hair[b.row];
-        // El flequillo nace transparente: se funde con el cuerpo.
-        const stops: Stop[] =
-          b.row === 2
-            ? [
-                [0, root, 0],
-                [0.35, root, 0.9],
-                [1, tip],
-              ]
-            : [
-                [0, root],
-                [1, tip],
-              ];
-        return {
-          translate: [b.x, b.y],
-          rotate: b.rot,
-          scale: [1, hair],
-          children: [{ d: b.d, fill: { from: [0, 0], to: [0, -bladeLength(b.d)], stops } }],
-        };
-      });
+  const locks = layoutHair(mood);
+  // Cada mechón se mece alrededor del centro del cuerpo.
+  const hairOf = (rows: number[]) =>
+    locks.flatMap((lock, i): Group[] => {
+      if (!rows.includes(lock.row)) return [];
+      const [root, tip] = colors.hair[lock.row];
+      // El flequillo nace transparente: se funde con el cuerpo.
+      const stops: Stop[] =
+        lock.row === 2
+          ? [
+              [0, root, 0],
+              [0.35, root, 0.9],
+              [1, tip],
+            ]
+          : [
+              [0, root],
+              [1, tip],
+            ];
+      return [
+        {
+          name: `hair${i}`,
+          pivot: [MASCOT_BOX.cx, 180],
+          children: lock.blades.map((b): Group => ({
+            translate: [b.x, b.y],
+            rotate: b.rot,
+            scale: [1, hair],
+            children: [{ d: b.d, fill: { from: [0, 0], to: [0, -bladeLength(b.d)], stops } }],
+          })),
+        },
+      ];
+    });
   const [light, base, deep] = colors.body;
-  const arm = (side: -1 | 1): Group => ({
+  const armShape = (side: -1 | 1): Group => ({
     translate: [MASCOT_BOX.cx + side * ARM_AT.dx, ARM_AT.y],
     rotate: side * ARM_ANGLE[mood],
     scale: [side, 1],
@@ -121,9 +150,23 @@ function mascotTree(mood: MascotMood, { hair = 1, face = faceOf(mood) }: MascotO
       },
     ],
   });
-  return {
+  // Dos giros en el hombro: el vaivén de siempre y, al tocarla, los brazos arriba.
+  const arm = (side: -1 | 1): Group => {
+    const i = side < 0 ? 0 : 1;
+    const pivot: [number, number] = [MASCOT_BOX.cx + side * ARM_AT.dx, ARM_AT.y];
+    return { name: `lift${i}`, pivot, children: [{ name: `arm${i}`, pivot, children: [armShape(side)] }] };
+  };
+  const [eyes, sweat, rest] = [
+    face.filter((f) => f.part === 'eye' || f.part === 'glint' || f.part === 'lid'),
+    face.filter((f) => f.part === 'sweat'),
+    face.filter((f) => !['eye', 'glint', 'lid', 'sweat'].includes(f.part)),
+  ];
+  const ground: [number, number] = [MASCOT_BOX.cx, MASCOT_BOX.ground];
+  const breathing: Group = {
+    name: 'breath',
+    pivot: ground,
     children: [
-      ...blades([0, 1]),
+      ...hairOf([0, 1]),
       arm(-1),
       arm(1),
       {
@@ -139,12 +182,38 @@ function mascotTree(mood: MascotMood, { hair = 1, face = faceOf(mood) }: MascotO
         },
       },
       { translate: [86, 150], rotate: -38, children: [{ d: ellipsePath(0, 0, 17, 7.5), fill: WHITE, alpha: 0.3 }] },
-      ...blades([2]),
+      ...hairOf([2]),
       ...(mood === 'happy' ? [DAISY] : []),
-      ...face,
-      ...(mood === 'sleep' ? SLEEP_Z : []),
+      ...rest,
+      { name: 'eyes', pivot: [MASCOT_BOX.cx, 184], children: eyes },
+      ...(sweat.length ? [{ name: 'sweat', children: sweat.map((f, i) => ({ ...f, name: `sweat${i}` })) }] : []),
     ],
   };
+  return {
+    children: [
+      { name: 'act', pivot: ground, children: [breathing] },
+      ...(mood === 'sleep' ? SLEEP_Z : []),
+      ...(sparks ? sparkTree(mood) : []),
+    ],
+  };
+}
+
+const HEART = 'M0 5C-9 -2 -6 -9 -1.5 -7.5C-0.6 -7.2 0 -6.4 0 -5.6C0 -6.4 0.6 -7.2 1.5 -7.5C6 -9 9 -2 0 5Z';
+const DROP = 'M0 -8C-3 -3 -5 0 -5 2.5A5 5 0 0 0 5 2.5C5 0 3 -3 0 -8Z';
+
+/** Corazones o gotas que saltan al tocarla; mientras tanto, invisibles. */
+function sparkTree(mood: MascotMood): Group[] {
+  const thirsty = mood === 'thirsty' || mood === 'wilted';
+  return SPARKS.map((_, i) => ({
+    name: `spark${i}`,
+    children: [
+      {
+        translate: [MASCOT_BOX.cx, 118],
+        scale: [1.5, 1.5],
+        children: [{ name: `spark${i}s`, d: thirsty ? DROP : HEART, fill: thirsty ? '#8fd3ff' : i % 2 ? '#ffd1dc' : '#ff7d95', alpha: 0 }],
+      },
+    ],
+  }));
 }
 
 /** Largo de una hoja: la altura de su punta (el sexto punto de su primera curva). */
@@ -162,9 +231,9 @@ const DAISY: Group = {
 };
 
 /** Las "z" del pasto dormido, arriba a la derecha (blancas: van sobre un fondo oscuro). */
-const SLEEP_Z: Path[] = [
-  { d: 'M192 90 L205 90 L192 104 L205 104', stroke: WHITE, width: 4 },
-  { d: 'M209 66 L219 66 L209 77 L219 77', stroke: WHITE, width: 3.4 },
+const SLEEP_Z: Group[] = [
+  { name: 'z0', children: [{ name: 'z0s', d: 'M192 90 L205 90 L192 104 L205 104', stroke: WHITE, width: 4 }] },
+  { name: 'z1', children: [{ name: 'z1s', d: 'M209 66 L219 66 L209 77 L219 77', stroke: WHITE, width: 3.4 }] },
 ];
 
 // ───────────── Widget ─────────────
@@ -172,10 +241,10 @@ const SLEEP_Z: Path[] = [
 /** En el widget la melena va más corta: así la cara se ve más grande y el pasto cabe bajo el texto. */
 export const WIDGET_HAIR = 0.58;
 /**
- * Recorte de la mascota en el widget: de la punta de las hojas casi hasta donde se apoya (el pasto de adelante tapa el
- * borde) y simétrico respecto del centro. Es el mismo para todos los ánimos: así no salta de lugar al cambiar de cara.
+ * Recorte de la mascota en el widget: simétrico y cortado casi donde se apoya (el pasto de adelante tapa el borde), con
+ * espacio arriba y a los lados para que salte. Es el mismo para todos los ánimos: no se mueve de lugar al cambiar de cara.
  */
-export const MASCOT_VIEW = { x: 16, y: 58, w: 208, h: 170 } as const;
+export const MASCOT_VIEW = { x: 2, y: 10, w: 236, h: 218 } as const;
 
 // ───────────── Iconos (Ionicons, licencia MIT) ─────────────
 
@@ -337,7 +406,7 @@ function svgOf(tree: Group, view: { x: number; y: number; w: number; h: number }
 
 /** La mascota del widget como SVG, con el mismo recorte que el VectorDrawable. */
 export function mascotSvg(mood: WidgetMascot): string {
-  return svgOf(mascotTree(mood, { hair: WIDGET_HAIR }), MASCOT_VIEW, `m-${mood}-`);
+  return svgOf(mascotTree(mood, { hair: WIDGET_HAIR, sparks: mood !== 'sleep' }), MASCOT_VIEW, `m-${mood}-`);
 }
 
 export function iconSvg(icon: WidgetIcon): string {
@@ -387,6 +456,8 @@ function gradientXml(fill: Exclude<Fill, string>, indent: string): string {
 function vectorNode(n: Path | Group, indent: string): string {
   if (isGroup(n)) {
     const attrs: string[] = [];
+    if (n.name) attrs.push(`android:name="${n.name}"`);
+    if (n.pivot) attrs.push(`android:pivotX="${num(n.pivot[0])}"`, `android:pivotY="${num(n.pivot[1])}"`);
     if (n.translate) attrs.push(`android:translateX="${num(n.translate[0])}"`, `android:translateY="${num(n.translate[1])}"`);
     if (n.rotate) attrs.push(`android:rotation="${num(n.rotate)}"`);
     if (n.scale && n.scale[0] !== 1) attrs.push(`android:scaleX="${num(n.scale[0])}"`);
@@ -394,7 +465,7 @@ function vectorNode(n: Path | Group, indent: string): string {
     const inner = n.children.map((c) => vectorNode(c, indent + '    ')).join('\n');
     return `${indent}<group${attrs.map((a) => ` ${a}`).join('')}>\n${inner}\n${indent}</group>`;
   }
-  const attrs = [`android:pathData="${n.d}"`];
+  const attrs = [...(n.name ? [`android:name="${n.name}"`] : []), `android:pathData="${n.d}"`];
   if (typeof n.fill === 'string') attrs.push(`android:fillColor="${n.fill}"`);
   if (n.evenOdd) attrs.push('android:fillType="evenOdd"');
   if (n.alpha !== undefined) attrs.push(`android:${n.stroke ? 'stroke' : 'fill'}Alpha="${n.alpha}"`);
@@ -430,7 +501,7 @@ function vector(widthDp: number, heightDp: number, viewport: { x: number; y: num
 /** Mascota: 0,5 dp por unidad del lienzo (el widget fija el alto y el ancho sigue la proporción). */
 export function mascotVector(mood: WidgetMascot): string {
   const v = MASCOT_VIEW;
-  return vector(v.w / 2, v.h / 2, v, mascotTree(mood, { hair: WIDGET_HAIR }));
+  return vector(v.w / 2, v.h / 2, v, mascotTree(mood, { hair: WIDGET_HAIR, sparks: mood !== 'sleep' }));
 }
 
 export function iconVector(icon: WidgetIcon): string {
@@ -479,7 +550,7 @@ export const WIDGET_TONES: WidgetTone[] = ['water', 'soon', 'ok', 'rain', 'idle'
 export const WIDGET_ICONS: WidgetIcon[] = ['drop', 'rain', 'calendar', 'clock', 'moon'];
 export const WIDGET_MASCOTS: WidgetMascot[] = ['happy', 'content', 'thirsty', 'wilted', 'sleep'];
 
-/** Todos los recursos dibujables: ruta dentro de `res/` → contenido. */
+/** Todos los recursos que se generan (dibujos, animaciones y sus vistas): ruta dentro de `res/` → contenido. */
 export function androidDrawables(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const t of WIDGET_TONES) {
@@ -488,6 +559,22 @@ export function androidDrawables(): Record<string, string> {
   }
   for (const i of WIDGET_ICONS) out[`drawable/widget_ic_${i}.xml`] = iconVector(i);
   for (const m of WIDGET_MASCOTS) out[`drawable/widget_mascot_${m}.xml`] = mascotVector(m);
+  // Lo que se mueve (ver widget-motion.ts).
+  const layer = (box: { w: number; h: number }, tree: Group) => vector(box.w, box.h, { x: 0, y: 0, ...box }, tree);
+  out['drawable/widget_clouds_rain.xml'] = layer(SKY_BOX, rainCloudsTree());
+  out['drawable/widget_rainfall.xml'] = layer(RAINFALL_BOX, rainfallTree());
+  out['drawable/widget_stars.xml'] = layer(SKY_BOX, starsTree());
+  for (const t of WIDGET_TONES) {
+    out[`drawable/widget_grass_live_${t}.xml`] = animatedVector(`widget_front_${t}`, grassMoves());
+    out[`layout/widget_live_sky_${t}.xml`] = skyLayout(t);
+    out[`layout/widget_live_front_${t}.xml`] = frontLayout(t);
+  }
+  const mascot = (name: string, mood: WidgetMascot, moves: ReturnType<typeof idleMoves>) => {
+    out[`drawable/widget_live_${name}.xml`] = animatedVector(`widget_mascot_${mood}`, moves);
+    out[`layout/widget_live_${name}.xml`] = mascotLayout(`widget_live_${name}`);
+  };
+  for (const m of WIDGET_MASCOTS) mascot(m, m, idleMoves(m));
+  for (const m of TOUCH_MOODS) for (const r of REACTIONS) mascot(`${m}_${r}`, m, reactionMoves(m, r));
   const icon = { x: 0, y: 0, w: ICON_SIZE, h: ICON_SIZE };
   out['drawable/ic_launcher_background.xml'] = vector(ICON_SIZE, ICON_SIZE, icon, launcherBackground());
   out['drawable/ic_launcher_foreground.xml'] = vector(ICON_SIZE, ICON_SIZE, icon, launcherForeground());

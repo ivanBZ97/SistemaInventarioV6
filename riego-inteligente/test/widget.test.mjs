@@ -7,7 +7,8 @@ import * as c from '../src/app/core/irrigation-core.ts';
 import * as w from '../src/app/core/widget.ts';
 import * as art from '../src/app/ui/mascot/android-art.ts';
 import { MASCOT_BOX, layoutHair } from '../src/app/ui/mascot/mascot-art.ts';
-import { SCENES } from '../src/app/ui/mascot/widget-scene.ts';
+import * as motion from '../src/app/ui/mascot/widget-motion.ts';
+import { FRONT_BOX, RAINFALL_BOX, RAIN_FALL, SCENES } from '../src/app/ui/mascot/widget-scene.ts';
 
 process.env.TZ = 'America/Santiago';
 
@@ -189,8 +190,10 @@ const RES = join(process.cwd(), 'android/app/src/main/res');
 
 test('los dibujos de Android están al día con el generador (npm run android:art)', () => {
   const files = art.androidDrawables();
+  // Lo animado: cielo, pasto y su vista por color; mascota tranquila y sus dos reacciones; nubes, lluvia y estrellas.
+  const live = art.WIDGET_TONES.length * 3 + (art.WIDGET_MASCOTS.length + motion.TOUCH_MOODS.length * motion.REACTIONS.length) * 2 + 3;
   // El widget (cielo y capas del paisaje por color), y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
-  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length * 6 + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4);
+  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length * 6 + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4 + live);
   for (const [file, xml] of Object.entries(files)) {
     let current = null;
     try {
@@ -228,6 +231,59 @@ test('la mascota del widget: el mismo recorte para todos los ánimos, sin cortar
   }
 });
 
+test('al tocarlo contesta según su ánimo, corto y con el nombre; dormido no: un toque abre la app', () => {
+  const dry = data(st({ deficitMm: 13 }), days(7)).frames;
+  assert.ok(dry[0].touch.includes('Agua, Camila…'), dry[0].touch.join());
+  assert.ok(data(st(), days(7)).frames[0].touch.includes('¡Yupi, Camila!'));
+  assert.ok(data(st(), days(7), { settings: { ...S, userName: '' } }).frames[0].touch.includes('¡Yupi!'));
+  for (const deficitMm of [0, 5, 9, 13])
+    for (const f of data(st({ deficitMm }), days(7)).frames) for (const t of f.touch) assert.ok(t.length <= 22, t);
+  const none = w.widgetData({ evaluation: null, next: null, state: st(), irrigations: [], settings: S, today: TODAY, now: at(9) });
+  assert.equal(none.frames[0].touch, undefined);
+});
+
+test('las animaciones mueven piezas que existen y calzan con lo que supone el widget nativo', () => {
+  const files = art.androidDrawables();
+  const java = (name) => readFileSync(join(process.cwd(), `android/app/src/main/java/cl/riego/inteligente/widget/${name}.java`), 'utf8');
+  let checked = 0;
+  for (const [file, xml] of Object.entries(files)) {
+    const drawable = /<animated-vector[^>]*android:drawable="@drawable\/(\w+)"/.exec(xml)?.[1];
+    if (!drawable) continue;
+    checked++;
+    const target = files[`drawable/${drawable}.xml`];
+    for (const [, name] of xml.matchAll(/<target android:name="(\w+)"/g)) {
+      const kind = new RegExp(`<(group|path) android:name="${name}"|<(path)\\s+android:name="${name}"`).exec(target);
+      assert.ok(kind, `${file}: ${drawable} no tiene ${name}`);
+      const body = xml.slice(xml.indexOf(`<target android:name="${name}"`)).split('</target>')[0];
+      for (const [, prop] of body.matchAll(/propertyName="(\w+)"/g))
+        assert.equal(prop.endsWith('Alpha') ? 'path' : 'group', kind[1] ?? kind[2], `${file}: ${name}.${prop}`);
+    }
+  }
+  assert.equal(checked, art.WIDGET_TONES.length + art.WIDGET_MASCOTS.length + 8);
+
+  // Los vaivenes dan vueltas enteras en LOOP_MS y toda reacción termina antes: volver a la calma no se nota.
+  for (const mood of art.WIDGET_MASCOTS)
+    for (const m of motion.idleMoves(mood))
+      assert.equal(motion.LOOP_MS % (m.loop === 'reverse' ? 2 * m.ms : m.ms), 0, `${mood}: ${m.target}`);
+  for (const mood of motion.TOUCH_MOODS)
+    for (const r of motion.REACTIONS)
+      for (const m of motion.reactionMoves(mood, r)) if (!m.loop) assert.ok((m.at ?? 0) + m.ms < motion.LOOP_MS);
+
+  const num = (src, name) => Number(new RegExp(` ${name} = ([\\d.]+)`).exec(src)[1]);
+  const native = java('WidgetMotion');
+  assert.deepEqual(
+    ['LOOP_MS', 'VIEW_W', 'VIEW_H', 'GRASS_W', 'GRASS_H'].map((n) => num(native, n)),
+    [motion.LOOP_MS, art.MASCOT_VIEW.w, art.MASCOT_VIEW.h, FRONT_BOX.w, FRONT_BOX.h],
+  );
+  // La lluvia baja justo un tramo por vuelta (en % de su dibujo).
+  for (const name of ['far', 'near']) {
+    const xml = readFileSync(join(RES, `anim/widget_rain_${name}_move.xml`), 'utf8');
+    const pct = (axis) => parseFloat(new RegExp(`to${axis}Delta="([-\\d.]+)%"`).exec(xml)[1]);
+    assert.ok(Math.abs((pct('X') / 100) * RAINFALL_BOX.w - RAIN_FALL.dx) < 0.01);
+    assert.equal((pct('Y') / 100) * RAINFALL_BOX.h, RAIN_FALL.dy);
+  }
+});
+
 test('los textos blancos del widget se leen sobre el cielo de cada color', () => {
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5]
@@ -247,8 +303,10 @@ test('los textos blancos del widget se leen sobre el cielo de cada color', () =>
 
 test('el widget nativo solo usa vistas permitidas y sus dibujos existen', () => {
   const allowed = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView', 'ProgressBar'];
-  const java = readFileSync(join(process.cwd(), 'android/app/src/main/java/cl/riego/inteligente/widget/RiegoWidget.java'), 'utf8');
+  const source = (name) => readFileSync(join(process.cwd(), `android/app/src/main/java/cl/riego/inteligente/widget/${name}.java`), 'utf8');
+  const java = source('RiegoWidget');
   const has = (name) => existsSync(join(RES, `drawable/${name}.xml`));
+  for (const [, name] of source('WidgetMotion').matchAll(/R\.layout\.(\w+)/g)) assert.ok(existsSync(join(RES, `layout/${name}.xml`)), name);
   for (const [, name] of java.matchAll(/R\.drawable\.(\w+)/g)) assert.ok(has(name), name);
   for (const layout of ['widget_riego', 'widget_riego_wide']) {
     const xml = readFileSync(join(RES, `layout/${layout}.xml`), 'utf8');

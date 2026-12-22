@@ -120,25 +120,39 @@ const cloud = (kind: number, x: number, y: number, scale: number, alpha: number)
   children: [{ d: CLOUDS[kind].d, fill: WHITE, alpha }],
 });
 
-const rain = (count: number): Path => ({
-  d: Array.from({ length: count }, (_, i) => {
-    const x = ((i + noise(i + 11)) / count) * SKY_BOX.w;
-    const y = noise(i + 47) * (SKY_BOX.h - 12);
-    return `M${x.toFixed(1)} ${y.toFixed(1)}l-2 8`;
-  }).join(''),
-  stroke: WHITE,
-  width: 1.2,
-  alpha: 0.38,
+const drops = (count: number, w: number, h: number): string[] =>
+  Array.from({ length: count }, (_, i) => {
+    const x = ((i + noise(i + 11)) / count) * w;
+    return `M${x.toFixed(1)} ${(noise(i + 47) * h).toFixed(1)}l-2 8`;
+  });
+
+const rain = (count: number): Path => ({ d: drops(count, SKY_BOX.w, SKY_BOX.h - 12).join(''), stroke: WHITE, width: 1.2, alpha: 0.38 });
+
+/** Lluvia que cae sin fin (widget animado): el mismo tramo repetido cuatro veces, cada uno corrido como baja la gota. */
+export const RAINFALL_BOX = { w: 480, h: 448 } as const;
+export const RAIN_FALL = { dx: -28, dy: 112 } as const;
+export const rainfallTree = (): Group => ({
+  children: [0, 1, 2, 3].map((k): Group => ({
+    translate: [k * RAIN_FALL.dx, k * RAIN_FALL.dy],
+    children: [{ d: drops(62, RAINFALL_BOX.w + 112, RAIN_FALL.dy).join(''), stroke: WHITE, width: 1.2, alpha: 0.38 }],
+  })),
 });
 
-const stars = (count: number): Path => ({
+const starField = (count: number, seed: number, size: number): Path => ({
   d: Array.from({ length: count }, (_, i) => {
-    const x = ((i + noise(i + 5)) / count) * SKY_BOX.w;
-    return ellipsePath(x, 4 + noise(i + 71) * (SKY_BOX.h - 30), 0.6 + noise(i + 31) * 0.7);
+    const x = ((i + noise(i + seed)) / count) * SKY_BOX.w;
+    return ellipsePath(x, 4 + noise(i + seed + 66) * (SKY_BOX.h - 30), size + noise(i + seed + 26) * 0.7);
   }).join(''),
   fill: WHITE,
   alpha: 0.8,
 });
+
+/** Las estrellas que titilan sobre las fijas (widget animado). */
+export const starsTree = (): Group => ({ children: [starField(16, 205, 1)] });
+
+const rainClouds = (): Group[] => [cloud(1, 60, -44, 0.86, 0.09), cloud(0, 196, -30, 0.8, 0.09), cloud(1, -60, -6, 0.8, 0.08)];
+/** El cielo de lluvia sin las gotas: en el widget animado caen aparte. */
+export const rainCloudsTree = (): Group => ({ children: rainClouds() });
 
 export function skyTree(tone: WidgetTone): Group {
   switch (tone) {
@@ -150,9 +164,9 @@ export function skyTree(tone: WidgetTone): Group {
     case 'ok':
       return { children: [cloud(1, 196, -26, 0.66, 0.12), cloud(0, 28, 44, 0.6, 0.12), cloud(2, 268, 62, 0.5, 0.3)] };
     case 'rain':
-      return { children: [cloud(1, 60, -44, 0.86, 0.09), cloud(0, 196, -30, 0.8, 0.09), cloud(1, -60, -6, 0.8, 0.08), rain(46)] };
+      return { children: [...rainClouds(), rain(46)] };
     case 'idle':
-      return { children: [stars(38)] };
+      return { children: [starField(38, 5, 0.6)] };
   }
 }
 
@@ -213,23 +227,39 @@ export function backGrassTree(tone: WidgetTone): Group {
   };
 }
 
+/** Matas del pasto de adelante: cada una se mece por su cuenta en el widget animado. */
+export const TUFTS = 17;
+
 export function frontGrassTree(tone: WidgetTone): Group {
   const [, dark, light, base] = SCENES[tone].grass;
   const scale = FRONT_BOX.w / GRASS_W;
+  const tuftW = GRASS_W / TUFTS;
+  // Cada hoja va a la mata donde nace (la primera coordenada de su trazado).
+  const blades = (d: string, i: number) =>
+    d
+      .split(/(?=M)/)
+      .filter((b) => Math.max(0, Math.min(TUFTS - 1, Math.floor(parseFloat(b.slice(1)) / tuftW))) === i)
+      .join('');
   return {
     children: [
       {
         translate: [0, ROOT_LINE - front.h * scale],
         scale: [scale, scale],
-        children: [
-          { d: front.dark, fill: dark },
-          { d: front.light, fill: light },
-        ],
+        children: Array.from({ length: TUFTS }, (_, i): Group => ({
+          name: `tuft${i}`,
+          pivot: [(i + 0.5) * tuftW, front.h],
+          children: [
+            { d: blades(front.dark, i), fill: dark },
+            { d: blades(front.light, i), fill: light },
+          ].filter((b) => b.d),
+        })),
       },
       { d: `M0 ${ROOT_LINE - 2}H${FRONT_BOX.w}V${FRONT_BOX.h}H0Z`, fill: base },
     ],
   };
 }
+
+// ───────────── Tierra ─────────────
 
 /** Lienzo de la tierra, con el borde del pasto colgando y raíces finas. */
 export const SOIL_BOX = { w: 340, h: 28 } as const;
