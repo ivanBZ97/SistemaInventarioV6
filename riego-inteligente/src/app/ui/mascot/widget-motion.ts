@@ -320,7 +320,10 @@ const FILL = 'android:layout_width="match_parent"\nandroid:layout_height="match_
 const RAIN =
   'android:layout_width="480dp"\nandroid:layout_height="448dp"\nandroid:layout_gravity="top|center_horizontal"\nandroid:layout_marginTop="-112dp"';
 
-function skyLayers(tone: WidgetTone): string[] {
+/** El color del día o, con el cronómetro andando, el cielo despejado con agua cayendo sobre el pasto. */
+export type LiveScene = WidgetTone | 'watering';
+
+function skyLayers(tone: LiveScene): string[] {
   const still = (drawable: string) => `    <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -328,6 +331,8 @@ function skyLayers(tone: WidgetTone): string[] {
         android:scaleType="centerCrop"
         android:src="@drawable/${drawable}" />`;
   switch (tone) {
+    case 'watering':
+      return [...skyLayers('ok'), moving('widget_rain_far', 'widget_rainfall', RAIN)];
     case 'rain':
       return [still('widget_clouds_rain'), moving('widget_rain_far', 'widget_rainfall', RAIN)];
     case 'idle':
@@ -347,18 +352,18 @@ const group = (layers: string[]) =>
 ${layers.join('\n\n')}
 </FrameLayout>`);
 
-export const skyLayout = (tone: WidgetTone) => group(skyLayers(tone));
+export const skyLayout = (tone: LiveScene) => group(skyLayers(tone));
 
 /** El pasto de adelante (y la lluvia que cae más cerca). */
-export const frontLayout = (tone: WidgetTone) =>
+export const frontLayout = (tone: LiveScene) =>
   group([
     live(
       'widget_grass',
-      `widget_grass_live_${tone}`,
+      `widget_grass_live_${tone === 'watering' ? 'ok' : tone}`,
       `android:layout_width="${FRONT_BOX.w}dp"\nandroid:layout_height="${FRONT_BOX.h}dp"\nandroid:layout_gravity="bottom|center_horizontal"`,
       '    ',
     ),
-    ...(tone === 'rain' ? [moving('widget_rain_near', 'widget_rainfall', RAIN)] : []),
+    ...(tone === 'rain' || tone === 'watering' ? [moving('widget_rain_near', 'widget_rainfall', RAIN)] : []),
   ]);
 
 export const mascotLayout = (drawable: string) =>

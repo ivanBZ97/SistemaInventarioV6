@@ -42,7 +42,7 @@ export class AppComponent implements OnInit {
       void App.addListener('resume', () => void this.step('refrescar al volver a la app', () => this.onResume()));
     }
     await this.step('calcular el balance', () => this.engine.ready());
-    await this.step('retomar el riego en curso', () => this.watering.restore());
+    await this.step('retomar el riego en curso', () => this.watering.check());
     await this.background.collectMeasured();
     await notificationsReady;
     await this.step('programar los avisos', () => this.changes.sync());

@@ -7,10 +7,11 @@ import type { StationSource } from './dmc';
 import { tuyaErrorText } from './tuya';
 import { applySensorReading } from './soil-sensor';
 import { baseThreshold, deficitCap } from './soil-water';
+import { type IrrigationInput, eventFrom } from './irrigation-log';
 import { LocationService } from './location.service';
 import { SOIL_SENSOR_PROVIDER } from './soil-sensor.provider';
 import { type Plan, planNotifications } from './alerts';
-import { addDays, atTime, toISODate } from './dates';
+import { addDays, toISODate } from './dates';
 import {
   DEFAULT_SETTINGS,
   type MonthSummary,
@@ -18,7 +19,6 @@ import {
   buildChart,
   evaluate,
   forecastNextIrrigation,
-  minutesFor,
   monthSummary,
   overseedDaysLeft,
   round1,
@@ -98,20 +98,6 @@ export interface Snapshot {
 
 /** Riegos registrados que se conservan (varios años). */
 const MAX_IRRIGATIONS = 1000;
-/** Hora que se anota a un riego de otro día: solo sirve para ordenarlo (ver `IrrigationEvent.dayOnly`). */
-const DAY_ONLY_TIME = { hour: 8, minute: 0 };
-
-/** Lo que se sabe de un riego al anotarlo. Sin minutos ni milímetros, repuso todo lo que faltaba. */
-export interface IrrigationInput {
-  /** Día del riego (sin dato: hoy). */
-  date?: ISODate;
-  minutes?: number;
-  /** Agua aplicada, si ya se calculó (la que recomendó el aviso). */
-  mm?: number;
-  /** Instante en que terminó (ms), si se conoce (cronómetro). */
-  at?: number;
-  source?: IrrigationEvent['source'];
-}
 
 export interface IrrigationResult {
   /** El riego anotado; null si no faltaba agua que reponer. */
@@ -375,8 +361,7 @@ export class IrrigationEngineService {
 
   private withUnderway(irrigations: IrrigationEvent[], settings: Settings, now: Date): IrrigationEvent[] {
     if (!this.underway) return irrigations;
-    const mm = round1(this.underway.mm ?? (this.underway.minutes ?? 0) * settings.sprinklerRateMmMin);
-    return [...irrigations, eventFrom({ ...this.underway, mm }, settings.sprinklerRateMmMin, now, irrigations)];
+    return [...irrigations, eventFrom(this.underway, settings.sprinklerRateMmMin, now, irrigations)];
   }
 
   /** Días medidos por la estación que juntó el worker con la app cerrada: corrigen el balance. */
@@ -509,27 +494,4 @@ export class IrrigationEngineService {
 /** Déficit actual (mm): el evaluado hoy o, sin clima, el guardado. */
 function deficitNow(snap: Snapshot): number {
   return snap.evaluation?.deficitMm ?? snap.state.deficitMm;
-}
-
-/** El riego tal como se guarda. Uno de otro día sin hora conocida queda marcado: solo cuenta el día. */
-function eventFrom(input: IrrigationInput & { mm: number }, rateMmMin: number, now: Date, events: IrrigationEvent[]): IrrigationEvent {
-  const today = toISODate(now);
-  const date = input.date ?? today;
-  const dayOnly = date < today && input.at === undefined;
-  const at = input.at ?? (dayOnly ? atTime(date, DAY_ONLY_TIME).getTime() : now.getTime());
-  return {
-    date,
-    at: uniqueInstant(events, at),
-    mm: input.mm,
-    minutes: Math.max(1, Math.round(input.minutes ?? minutesFor(input.mm, rateMmMin))),
-    source: input.source ?? 'manual',
-    ...(dayOnly ? { dayOnly: true } : {}),
-  };
-}
-
-/** El instante de un riego lo identifica: si ya hay uno igual, se corre un milisegundo. */
-function uniqueInstant(events: IrrigationEvent[], ms: number): string {
-  const taken = new Set(events.map((e) => Date.parse(e.at)));
-  while (taken.has(ms)) ms++;
-  return new Date(ms).toISOString();
 }

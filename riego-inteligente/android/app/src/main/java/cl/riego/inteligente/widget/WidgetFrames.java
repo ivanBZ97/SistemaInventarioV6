@@ -40,6 +40,10 @@ final class WidgetFrames {
         final int soil;
         /** Lo que responde el pasto al tocarlo; vacío si un toque abre la app. */
         final String[] touch;
+        /** Lo que hace falta para empezar a regar desde el widget (WidgetStart en widget.ts), o null. */
+        JSONObject start;
+        /** Riego en curso o en pausa: lo que falta va en vez del número. */
+        WidgetTimer timer;
 
         Frame(String tone, String icon, String value, String unit, String phrase, String mascot, String label, int soil, String[] touch) {
             this.tone = tone;
@@ -54,7 +58,7 @@ final class WidgetFrames {
         }
 
         static Frame from(JSONObject o) {
-            return new Frame(
+            Frame frame = new Frame(
                 o.optString("tone", "idle"),
                 o.optString("icon", "moon"),
                 o.optString("value", ""),
@@ -65,11 +69,8 @@ final class WidgetFrames {
                 o.optInt("soil", -1),
                 strings(o.optJSONArray("touch"))
             );
-        }
-
-        /** El mismo cuadro, pero diciendo otra cosa. */
-        Frame saying(String other) {
-            return new Frame(tone, icon, value, unit, other, mascot, label, soil, touch);
+            frame.start = o.optJSONObject("start");
+            return frame;
         }
 
         private static String[] strings(JSONArray list) {
@@ -84,11 +85,38 @@ final class WidgetFrames {
         context.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).apply();
     }
 
+    /** Lo que se ve ahora: el riego en curso (o recién terminado) o, si no hay, el cuadro de hoy. */
+    static Frame now(Context context) {
+        WidgetTimer timer = WidgetTimer.read(context);
+        JSONObject data = data(context);
+        JSONObject frames = data == null ? null : data.optJSONObject("timer");
+        if (timer == null || frames == null) return today(context);
+        switch (timer.state(WidgetTimer.now())) {
+            case RUNNING:
+                return timed(frames.optJSONObject("running"), timer);
+            case PAUSED:
+                return timed(frames.optJSONObject("paused"), timer);
+            case DONE:
+                // Hasta que haya datos nuevos, que ya lo cuentan.
+                long end = timer.endsAt();
+                if (data.optLong("at") <= end && day(new Date(end)).equals(day(new Date(WidgetTimer.now())))) return Frame.from(frames.optJSONObject("done"));
+                return today(context);
+            default:
+                return today(context);
+        }
+    }
+
+    private static Frame timed(JSONObject json, WidgetTimer timer) {
+        Frame frame = Frame.from(json);
+        frame.timer = timer;
+        return frame;
+    }
+
     /** El cuadro de hoy; si los datos son de días atrás, el de reserva (el pasto dormido pide abrir la app). */
-    static Frame forToday(Context context) {
-        JSONObject data = newest(read(context, APP_PREFS), read(context, RiegoApplication.RUNNER_PREFS));
+    static Frame today(Context context) {
+        JSONObject data = data(context);
         if (data == null) return firstRun(context);
-        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        String today = day(new Date(WidgetTimer.now()));
         JSONArray frames = data.optJSONArray("frames");
         if (frames != null) {
             for (int i = 0; i < frames.length(); i++) {
@@ -98,6 +126,14 @@ final class WidgetFrames {
         }
         JSONObject idle = data.optJSONObject("idle");
         return idle != null ? Frame.from(idle) : firstRun(context);
+    }
+
+    private static String day(Date date) {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date);
+    }
+
+    private static JSONObject data(Context context) {
+        return newest(read(context, APP_PREFS), read(context, RiegoApplication.RUNNER_PREFS));
     }
 
     /** Antes de que la app calcule por primera vez. */

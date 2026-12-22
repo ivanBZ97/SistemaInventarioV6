@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botón del cronómetro en el widget -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#330f4a2a">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#ffffff" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

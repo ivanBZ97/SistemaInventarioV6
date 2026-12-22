@@ -46,14 +46,18 @@ final class WidgetMotion {
     @RequiresApi(Build.VERSION_CODES.S)
     static void animate(Context context, RemoteViews views, WidgetFrames.Frame frame, int touch, float widthDp, float unit) {
         String name = context.getPackageName();
-        put(views, R.id.widget_live_sky, R.id.widget_sky, new RemoteViews(name, sky(frame.tone)), sky(frame.tone));
+        // Mientras se riega cae agua sobre el pasto.
+        boolean watering = frame.timer != null && frame.timer.state(WidgetTimer.now()) == WidgetTimer.State.RUNNING;
+        int sky = watering ? R.layout.widget_live_sky_watering : sky(frame.tone);
+        int grass = watering ? R.layout.widget_live_front_watering : front(frame.tone);
+        put(views, R.id.widget_live_sky, R.id.widget_sky, new RemoteViews(name, sky), sky);
 
-        RemoteViews front = new RemoteViews(name, front(frame.tone));
+        RemoteViews front = new RemoteViews(name, grass);
         // El dibujo se ajusta al alto y sobra ancho: así cubre la tarjeta y no deja una rendija sobre la tierra.
         float zoom = Math.max(1, widthDp / GRASS_W) * 1.01f;
         front.setViewLayoutWidth(R.id.widget_grass, GRASS_W * zoom * 1.03f, TypedValue.COMPLEX_UNIT_DIP);
         front.setViewLayoutHeight(R.id.widget_grass, GRASS_H * zoom, TypedValue.COMPLEX_UNIT_DIP);
-        put(views, R.id.widget_live_front, R.id.widget_front, front, front(frame.tone));
+        put(views, R.id.widget_live_front, R.id.widget_front, front, grass);
 
         // La reacción parte de cero en cada toque: lleva un identificador propio.
         boolean reacts = touch >= 0;

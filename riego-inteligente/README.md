@@ -137,6 +137,11 @@ puede correr código en la pantalla de inicio, son dibujos que se animan solos (
 `AnimatedVectorDrawable` y sus vistas; `WidgetMotion.java` los pone). Android los pausa cuando la pantalla de inicio no
 se ve, y quedan quietos con el ahorro de batería o si se quitaron las animaciones en Accesibilidad.
 
+**Regar sin abrir la app:** el día que toca, el botón «Regar» empieza el cronómetro. El widget muestra lo que falta y se
+puede pausar y seguir; avisa cuándo cambiar de parte y cerrar la llave, y el riego se anota solo al abrir la app. Es el
+mismo cronómetro: `WidgetTimer.java` guarda un `WateringTimer` donde lo lee la app, y el worker lo cuenta mientras tanto
+(`withTimers`). Pausarlo antes de 30 s lo cancela. En Android 11 o anterior no aparece el botón.
+
 Es el jardín de la app en chico: arriba el número y la frase; al fondo la cordillera; la mascota entre las hojas y,
 abajo, la tierra con el agua que le queda al suelo (el mismo % de la pantalla principal). El color del cielo dice qué
 toca:

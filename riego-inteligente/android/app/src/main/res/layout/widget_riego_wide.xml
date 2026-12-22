@@ -121,6 +121,11 @@
                         style="@style/WidgetValue"
                         android:text="@string/widget_preview_value" />
 
+                    <Chronometer
+                        android:id="@+id/widget_clock"
+                        style="@style/WidgetValue"
+                        android:visibility="gone" />
+
                     <TextView
                         android:id="@+id/widget_unit"
                         style="@style/WidgetUnit"
@@ -175,6 +180,20 @@
                     android:maxHeight="10dp"
                     android:progress="38"
                     android:progressDrawable="@drawable/widget_moisture" />
+
+                <FrameLayout
+                    android:id="@+id/widget_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:paddingStart="8dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/widget_button_text"
+                        style="@style/WidgetButton"
+                        android:drawableStart="@drawable/widget_ic_play"
+                        android:text="@string/widget_start" />
+                </FrameLayout>
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>

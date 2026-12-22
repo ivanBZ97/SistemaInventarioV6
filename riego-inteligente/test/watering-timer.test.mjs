@@ -99,3 +99,34 @@ test('mientras se riega, los avisos lo dan por hecho', () => {
   assert.equal(t.wateringUnderway(paused, T0 + 5 * MIN).minutes, 4);
   assert.equal(t.wateringUnderway(t.pauseTimer(full, T0 + 10_000), T0 + MIN), null);
 });
+
+test('los avisos van en el propio cronómetro, para que el widget los programe sin abrir la app', () => {
+  const parts = t.startTimer(T0, { targetMin: 8, mm: 5, parts: 2 });
+  assert.deepEqual(
+    parts.alerts.map((a) => [a.part, a.afterMs / MIN]),
+    [
+      [2, 4],
+      [null, 8],
+    ],
+  );
+  // Uno guardado por una versión anterior no los trae: se calculan igual.
+  const { alerts, ...old } = parts;
+  assert.equal(alerts.length, 2);
+  assert.deepEqual(t.wateringAlerts(old, T0), t.wateringAlerts(parts, T0));
+});
+
+test('riegos empezados desde el widget: el worker los cuenta hasta que la app los anota', () => {
+  const rate = 0.6;
+  const events = t.withTimers([], [full], rate, T0 + MIN);
+  assert.deepEqual(events, [{ date: '2026-11-09', at: new Date(T0 + 11 * MIN).toISOString(), mm: 10.2, minutes: 11, source: 'timer' }]);
+  // La app ya había entregado ese riego como si se completara; luego se pausó desde el widget: vale lo regado.
+  const paused = t.pauseTimer(full, T0 + 5 * MIN);
+  const [only, ...rest] = t.withTimers(events, [paused], rate, T0 + 6 * MIN);
+  assert.deepEqual([only.minutes, only.mm, rest.length], [5, 3, 0]);
+  // Cancelado (la pausa «de hace mucho» que deja el widget): no cuenta.
+  assert.deepEqual(t.withTimers(events, [{ ...t.pauseTimer(full, T0 + 5_000), pausedAt: 0 }], rate, T0 + 6 * MIN), []);
+  // Dos sin anotar, y los de antes quedan.
+  const before = { date: '2026-11-05', at: new Date(T0 - 96 * 60 * MIN).toISOString(), mm: 8, minutes: 13, source: 'timer' };
+  const second = t.startTimer(T0 + 60 * MIN, { targetMin: 5, parts: 1 });
+  assert.equal(t.withTimers([before], [full, second], rate, T0 + 90 * MIN).length, 3);
+});

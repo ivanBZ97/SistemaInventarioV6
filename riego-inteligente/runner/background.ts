@@ -13,6 +13,7 @@ import { type TuyaToken, readTuyaSoil } from '../src/app/core/tuya';
 import { type SensorReport, applySensorReading } from '../src/app/core/soil-sensor';
 import { RUNNER_HISTORY_KEEP_DAYS, type SensorSample, mergeSamples } from '../src/app/core/sensor-history';
 import { applyRainOverrides, exposureFactor, settleBalance, weatherNeededFrom } from '../src/app/core/water-balance';
+import { type WateringTimer, withTimers } from '../src/app/core/watering-timer';
 import { widgetData } from '../src/app/core/widget';
 import {
   RUNNER_EVENT,
@@ -279,7 +280,9 @@ async function refreshIrrigation(): Promise<void> {
   // Probabilidad de lluvia útil de hoy en adelante.
   weather = withEnsemble(weather, ensemble, today);
 
-  const irrigations = snap.irrigations ?? [];
+  // Con los que se empezaron desde el widget sin abrir la app.
+  const timers = kvGet<WateringTimer[]>(RUNNER_KV.timers) ?? [];
+  const irrigations = withTimers(snap.irrigations ?? [], timers, snap.settings.sprinklerRateMmMin, Date.now());
   const settled = settleBalance({
     state: snap.state,
     history: snap.history ?? [],

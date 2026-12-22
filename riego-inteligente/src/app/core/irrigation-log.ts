@@ -1,13 +1,52 @@
 // Registro de riegos: qué proponer al anotar uno (de hoy o de otro día), cómo queda el suelo y la lista por mes con su
 // agua y su costo. Funciones puras: las pantallas solo las muestran.
-import { type ISODate, addDays, diffDays, longDateEs, monthEs, weekdayEs } from './dates';
+import { type ISODate, addDays, atTime, diffDays, longDateEs, monthEs, toISODate, weekdayEs } from './dates';
 import { capitalize, clock, fmt, pad2 } from './format';
-import { litersFor, minutesFor } from './irrigation-core';
+import { litersFor, minutesFor, round1 } from './irrigation-core';
 import type { Snapshot } from './irrigation-engine.service';
 import type { IrrigationEvent, Settings } from './models';
 import { pastDeficit } from './water-balance';
 
 // ───────────── Anotar un riego ─────────────
+
+/** Hora que se anota a un riego de otro día: solo sirve para ordenarlo (ver `IrrigationEvent.dayOnly`). */
+const DAY_ONLY_TIME = { hour: 8, minute: 0 };
+
+/** Lo que se sabe de un riego al anotarlo. Sin minutos ni milímetros, repuso todo lo que faltaba. */
+export interface IrrigationInput {
+  /** Día del riego (sin dato: hoy). */
+  date?: ISODate;
+  minutes?: number;
+  /** Agua aplicada, si ya se calculó (la que recomendó el aviso). */
+  mm?: number;
+  /** Instante en que terminó (ms), si se conoce (cronómetro). */
+  at?: number;
+  source?: IrrigationEvent['source'];
+}
+
+/** El riego tal como se guarda. Uno de otro día sin hora conocida queda marcado: solo cuenta el día. */
+export function eventFrom(input: IrrigationInput, rateMmMin: number, now: Date, events: IrrigationEvent[]): IrrigationEvent {
+  const today = toISODate(now);
+  const date = input.date ?? today;
+  const mm = round1(input.mm ?? (input.minutes ?? 0) * rateMmMin);
+  const dayOnly = date < today && input.at === undefined;
+  const at = input.at ?? (dayOnly ? atTime(date, DAY_ONLY_TIME).getTime() : now.getTime());
+  return {
+    date,
+    at: uniqueInstant(events, at),
+    mm,
+    minutes: Math.max(1, Math.round(input.minutes ?? minutesFor(mm, rateMmMin))),
+    source: input.source ?? 'manual',
+    ...(dayOnly ? { dayOnly: true } : {}),
+  };
+}
+
+/** El instante de un riego lo identifica: si ya hay uno igual, se corre un milisegundo. */
+function uniqueInstant(events: IrrigationEvent[], ms: number): string {
+  const taken = new Set(events.map((e) => Date.parse(e.at)));
+  while (taken.has(ms)) ms++;
+  return new Date(ms).toISOString();
+}
 
 /** Tope habitual del selector de minutos (sube si lo recomendado es más largo). */
 export const MAX_IRRIGATION_MINUTES = 40;

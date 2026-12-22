@@ -5,8 +5,10 @@ export const STORAGE = {
   /** Balance de los días ya cerrados (30 días). */
   history: 'history',
   irrigations: 'irrigations',
-  /** Riego en curso con el cronómetro (sigue aunque se cierre la app). */
+  /** Riego en curso con el cronómetro (sigue aunque se cierre la app). También lo escribe el widget (WidgetTimer.java). */
   timer: 'timer',
+  /** Riegos que se empezaron desde el widget y terminaron sin que se abriera la app: se anotan al abrirla. */
+  timersDone: 'timersDone',
   rainOverrides: 'rainOverrides',
   /** Cortes y abonos del pasto. */
   care: 'care',

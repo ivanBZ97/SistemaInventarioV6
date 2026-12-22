@@ -7,6 +7,12 @@
     <string name="widget_idle_phrase">Toca para despertarme.</string>
     <string name="widget_idle_label">Sin datos recientes del riego. Toca para abrir la app.</string>
     <string name="widget_soil">Suelo %1$d\u00A0%%</string>
+    <!-- Cronómetro de riego -->
+    <string name="widget_start">Regar</string>
+    <string name="widget_pause">Pausa</string>
+    <string name="widget_resume">Seguir</string>
+    <string name="widget_until">Fin %1$s</string>
+    <string name="widget_paused">En pausa</string>
     <string name="widget_touch">Tocar al pasto</string>
     <!-- Vista previa en el selector de widgets (Android 12+) -->
     <string name="widget_preview_value">16</string>
@@ -84,6 +90,24 @@
         <item name="android:shadowColor">#40000000</item>
         <item name="android:shadowDy">1</item>
         <item name="android:shadowRadius">4</item>
+    </style>
+
+    <style name="WidgetButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:layout_gravity">center_vertical</item>
+        <item name="android:background">@drawable/widget_button</item>
+        <item name="android:drawablePadding">3dp</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textColor">#0f4a2a</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="WidgetSoil">

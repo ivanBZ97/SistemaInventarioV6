@@ -2,7 +2,7 @@
 <!--
     Widget de la pantalla de inicio (tamaño normal): el jardín de la app en chico. Arriba el número y la frase sobre el
     cielo, el pasto entre las hojas y, abajo, la tierra con el agua que queda. Es un RemoteViews: solo admite
-    FrameLayout, LinearLayout, TextView, ImageView y ProgressBar. Los widget_live_* reciben los dibujos animados y
+    FrameLayout, LinearLayout, TextView, Chronometer, ImageView y ProgressBar. Los widget_live_* reciben los dibujos animados y
     tapan a los fijos (Android 12+). RiegoWidget.java fija los dibujos y los textos; lo
     escrito aquí es la vista previa del selector de widgets.
 -->
@@ -123,6 +123,11 @@
                         style="@style/WidgetValue"
                         android:text="@string/widget_preview_value" />
 
+                    <Chronometer
+                        android:id="@+id/widget_clock"
+                        style="@style/WidgetValue"
+                        android:visibility="gone" />
+
                     <TextView
                         android:id="@+id/widget_unit"
                         style="@style/WidgetUnit"
@@ -176,6 +181,20 @@
                     android:maxHeight="10dp"
                     android:progress="38"
                     android:progressDrawable="@drawable/widget_moisture" />
+
+                <FrameLayout
+                    android:id="@+id/widget_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:paddingStart="8dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/widget_button_text"
+                        style="@style/WidgetButton"
+                        android:drawableStart="@drawable/widget_ic_play"
+                        android:text="@string/widget_start" />
+                </FrameLayout>
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>

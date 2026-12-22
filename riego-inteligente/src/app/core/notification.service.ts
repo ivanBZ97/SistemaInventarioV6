@@ -5,7 +5,7 @@ import { ACTION_TYPE_ID, CHANNEL, type Plan, TIMER_ALERT_ID } from './alerts';
 import { toISODate } from './dates';
 import { IrrigationEngineService } from './irrigation-engine.service';
 import type { AlertExtra } from './runner-protocol';
-import { HAND_PARTS, type WateringAlert } from './watering-timer';
+import { MAX_PARTS, type WateringAlert } from './watering-timer';
 
 /** Permisos de Android para los avisos. `exactAlarms` es null si no se pudo comprobar. */
 export interface PermissionStatus {
@@ -185,7 +185,7 @@ export class NotificationService {
   /** Avisos del cronómetro de riego: reemplazan a los que hubiera (sin ninguno, solo los quita). */
   async setWateringAlerts(alerts: WateringAlert[]): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
-    const ids = Array.from({ length: HAND_PARTS + 1 }, (_, i) => TIMER_ALERT_ID + i);
+    const ids = Array.from({ length: MAX_PARTS + 1 }, (_, i) => TIMER_ALERT_ID + i);
     await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) });
     await LocalNotifications.removeDeliveredNotificationsById({ ids });
     if (!alerts.length) return;

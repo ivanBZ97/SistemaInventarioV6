@@ -2,8 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { BackgroundService } from '../core/background.service';
 import { toISODate } from '../core/dates';
 import { fmt } from '../core/format';
-import { type IrrigationInput, IrrigationEngineService } from '../core/irrigation-engine.service';
-import { ofDay } from '../core/irrigation-log';
+import { IrrigationEngineService } from '../core/irrigation-engine.service';
+import { type IrrigationInput, ofDay } from '../core/irrigation-log';
 import { NotificationService } from '../core/notification.service';
 import { SnackbarService } from './snackbar.service';
 

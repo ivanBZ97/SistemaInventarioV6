@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextPaint;
 import android.util.DisplayMetrics;
 import android.util.SizeF;
@@ -21,11 +22,12 @@ import cl.riego.inteligente.MainActivity;
 import cl.riego.inteligente.R;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Widget de la pantalla de inicio: el jardín de la app en chico, con el número grande y la frase del pasto sobre el cielo,
- * la mascota entre las hojas y el agua que queda en la tierra. Se redibuja cuando la app o el worker dejan datos nuevos y, además, cada 30 min (así cambia
+ * la mascota entre las hojas y el agua que queda en la tierra. Si toca regar, un botón empieza el cronómetro (WidgetTimer). Se redibuja cuando la app o el worker dejan datos nuevos y, además, cada 30 min (así cambia
  * de día aunque nadie lo actualice). Un toque abre la app; tocar a la mascota la hace saltar (WidgetMotion).
  */
 public class RiegoWidget extends AppWidgetProvider {
@@ -39,6 +41,9 @@ public class RiegoWidget extends AppWidgetProvider {
     /** Alto de la franja de tierra (widget_soil_height) y desde qué alto del widget se muestra. */
     private static final float SOIL_DP = 27;
     private static final float SOIL_MIN_DP = 160;
+    /** Con el botón de regar, la franja es más alta (para el dedo) y, en los anchos, aparece antes. */
+    private static final float BUTTON_DP = 44;
+    private static final float BUTTON_MIN_WIDE_DP = 140;
     /** Más bajo que esto (y sin ser ancho) no cabe la frase; más angosto, tampoco el icono junto al número. */
     private static final float PHRASE_MIN_DP = 145;
     private static final float ICON_MIN_DP = 130;
@@ -60,7 +65,7 @@ public class RiegoWidget extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (WidgetMotion.ACTION_TOUCH.equals(intent.getAction())) touched(context.getApplicationContext());
-        else super.onReceive(context, intent);
+        else if (!WidgetTimer.handle(context, String.valueOf(intent.getAction()))) super.onReceive(context, intent);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -91,7 +96,7 @@ public class RiegoWidget extends AppWidgetProvider {
     /** `touch`: el número del toque al que reacciona la mascota, o NO_TOUCH. */
     private static void render(Context context, AppWidgetManager manager, int[] ids, int touch) {
         if (ids.length == 0) return;
-        WidgetFrames.Frame frame = WidgetFrames.forToday(context);
+        WidgetFrames.Frame frame = WidgetFrames.now(context);
         for (int id : ids) manager.updateAppWidget(id, viewsFor(context, manager.getAppWidgetOptions(id), frame, touch));
     }
 
@@ -125,33 +130,49 @@ public class RiegoWidget extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), wide ? R.layout.widget_riego_wide : R.layout.widget_riego);
         scene(views, frame.tone);
         views.setImageViewResource(R.id.widget_icon, icon(frame.icon));
-        views.setTextViewText(R.id.widget_value, frame.value);
+        clock(views, frame);
         views.setTextViewText(R.id.widget_unit, frame.unit);
         views.setViewVisibility(R.id.widget_unit, frame.unit.isEmpty() ? View.GONE : View.VISIBLE);
         boolean reacts = touch >= 0 && frame.touch.length > 0;
         views.setTextViewText(R.id.widget_phrase, reacts ? frame.touch[touch % frame.touch.length] : frame.phrase);
         boolean phrase = !frame.phrase.isEmpty() && (wide || heightDp <= 0 || heightDp >= PHRASE_MIN_DP);
         views.setViewVisibility(R.id.widget_phrase, phrase ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.widget_icon, widthDp > 0 && widthDp < ICON_MIN_DP ? View.GONE : View.VISIBLE);
         views.setImageViewResource(R.id.widget_mascot, mascot(frame.mascot));
         views.setOnClickPendingIntent(android.R.id.background, openApp(context));
 
-        // El agua del suelo, si se conoce y la tarjeta no es muy baja (ahí manda el número).
+        // La franja de tierra: el agua del suelo, si se conoce, y el botón. En las tarjetas muy bajas manda el número.
+        String action = heightDp >= (wide ? BUTTON_MIN_WIDE_DP : SOIL_MIN_DP) ? action(frame) : null;
         boolean soil = frame.soil >= 0 && (heightDp <= 0 || heightDp >= SOIL_MIN_DP);
-        views.setViewVisibility(R.id.widget_soil, soil ? View.VISIBLE : View.GONE);
+        boolean strip = soil || action != null;
+        float stripDp = !strip ? 0 : action != null ? BUTTON_DP : SOIL_DP;
+        views.setViewVisibility(R.id.widget_soil, strip ? View.VISIBLE : View.GONE);
         String soilText = context.getString(R.string.widget_soil, Math.max(0, frame.soil));
         views.setContentDescription(android.R.id.background, soil ? frame.label + " " + soilText + "." : frame.label);
-        if (soil) {
-            views.setTextViewText(R.id.widget_soil_text, soilText);
-            views.setProgressBar(R.id.widget_moisture, 100, frame.soil, false);
-        }
+        String stripText = soilText;
+        if (frame.timer != null) stripText = until(context, frame.timer);
+        views.setTextViewText(R.id.widget_soil_text, stripText);
+        views.setViewVisibility(R.id.widget_moisture, soil ? View.VISIBLE : View.INVISIBLE);
+        views.setProgressBar(R.id.widget_moisture, 100, Math.max(0, frame.soil), false);
+        // Angosto: primero se va el icono del botón y, con letra grande, el texto de al lado.
+        float free = widthDp - (wide ? 36 : 28) - (action == null ? 0 : textWidthDp(context, label(context, action), 14, true) + 8 + 24);
+        boolean text = soil || frame.timer != null;
+        float needs = text ? textWidthDp(context, stripText, 13, true) + 8 : 0;
+        views.setViewVisibility(R.id.widget_soil_text, text && (action == null || needs <= free) ? View.VISIBLE : View.GONE);
+        button(context, views, action, needs + 18 <= free);
 
         if (heightDp > 0) {
             // Más alto, número más grande; y (Android 12+) la mascota ocupa lo que deja libre el texto.
             float valueSp = heightDp >= 220 ? 48 : heightDp >= 160 ? 40 : 32;
+            // El icono va si cabe junto al número (el cronómetro es más largo).
+            float unitDp = frame.unit.isEmpty() ? 0 : textWidthDp(context, frame.unit, 17, true) + 3;
+            float number = textWidthDp(context, frame.timer != null ? "00:00" : frame.value, valueSp, true) + unitDp;
+            boolean icon = widthDp >= ICON_MIN_DP && (wide || number + 34 <= widthDp - 20);
+            views.setViewVisibility(R.id.widget_icon, icon ? View.VISIBLE : View.GONE);
             views.setTextViewTextSize(R.id.widget_value, TypedValue.COMPLEX_UNIT_SP, valueSp);
+            views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, valueSp);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                float gardenDp = heightDp - (soil ? SOIL_DP : 0);
+                views.setViewLayoutHeight(R.id.widget_soil, action != null ? BUTTON_DP : SOIL_DP, TypedValue.COMPLEX_UNIT_DIP);
+                float gardenDp = heightDp - stripDp;
                 float mascotDp;
                 if (wide) {
                     mascotDp = Math.min(gardenDp * 0.72f, widthDp * 0.34f);
@@ -160,7 +181,7 @@ public class RiegoWidget extends AppWidgetProvider {
                     int end = Math.round((Math.max(56, mascotDp) * MASCOT_W / MASCOT_H + 14) * density);
                     views.setViewPadding(R.id.widget_text, Math.round(18 * density), Math.round(9 * density), end, 0);
                 } else {
-                    int lines = !phrase ? 0 : phraseWidthDp(context, frame.phrase) > widthDp - 20 ? 2 : 1;
+                    int lines = !phrase ? 0 : textWidthDp(context, frame.phrase, 14, false) > widthDp - 20 ? 2 : 1;
                     float fontScale = context.getResources().getConfiguration().fontScale;
                     float textDp = (valueSp * 1.18f + lines * 17) * fontScale + 6;
                     mascotDp = Math.min(gardenDp - textDp - 4, widthDp * 0.72f);
@@ -186,13 +207,60 @@ public class RiegoWidget extends AppWidgetProvider {
         return views;
     }
 
-    /** Ancho de la frase en una línea (la letra de WidgetPhrase en widget.xml). */
-    private static float phraseWidthDp(Context context, String phrase) {
+    /** El número grande o, mientras se riega, lo que falta: corre solo (Chronometer), sin redibujar el widget. */
+    private static void clock(RemoteViews views, WidgetFrames.Frame frame) {
+        long now = WidgetTimer.now();
+        boolean running = frame.timer != null && frame.timer.state(now) == WidgetTimer.State.RUNNING;
+        views.setViewVisibility(R.id.widget_clock, running ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_value, running ? View.GONE : View.VISIBLE);
+        if (frame.timer == null) {
+            views.setTextViewText(R.id.widget_value, frame.value);
+        } else {
+            long left = frame.timer.leftMs(now);
+            long seconds = (left + 999) / 1000;
+            views.setTextViewText(R.id.widget_value, String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60));
+            views.setChronometerCountDown(R.id.widget_clock, true);
+            views.setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + left, null, running);
+        }
+        if (!running) views.setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime(), null, false);
+    }
+
+    private static String until(Context context, WidgetTimer timer) {
+        return timer.state(WidgetTimer.now()) == WidgetTimer.State.PAUSED
+            ? context.getString(R.string.widget_paused)
+            : context.getString(R.string.widget_until, WidgetTimer.time(timer.endsAt()));
+    }
+
+    /** Lo que hace el botón ahora, o null si no va. En Android 11 o anterior la franja no se puede agrandar: sin botón. */
+    private static String action(WidgetFrames.Frame frame) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null;
+        if (frame.timer == null) return frame.start != null ? WidgetTimer.ACTION_START : null;
+        return frame.timer.state(WidgetTimer.now()) == WidgetTimer.State.PAUSED ? WidgetTimer.ACTION_RESUME : WidgetTimer.ACTION_PAUSE;
+    }
+
+    private static String label(Context context, String action) {
+        int text = R.string.widget_resume;
+        if (WidgetTimer.ACTION_START.equals(action)) text = R.string.widget_start;
+        else if (WidgetTimer.ACTION_PAUSE.equals(action)) text = R.string.widget_pause;
+        return context.getString(text);
+    }
+
+    private static void button(Context context, RemoteViews views, String action, boolean icon) {
+        views.setViewVisibility(R.id.widget_button, action == null ? View.GONE : View.VISIBLE);
+        if (action == null) return;
+        int art = WidgetTimer.ACTION_PAUSE.equals(action) ? R.drawable.widget_ic_pause : R.drawable.widget_ic_play;
+        views.setTextViewText(R.id.widget_button_text, label(context, action));
+        views.setTextViewCompoundDrawablesRelative(R.id.widget_button_text, icon ? art : 0, 0, 0, 0);
+        views.setOnClickPendingIntent(R.id.widget_button, WidgetTimer.intent(context, action));
+    }
+
+    /** Ancho de un texto en una línea, con las letras de widget.xml. */
+    private static float textWidthDp(Context context, String text, float sp, boolean bold) {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         TextPaint paint = new TextPaint();
-        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, metrics));
-        return paint.measureText(phrase) / metrics.density;
+        paint.setTypeface(bold ? Typeface.create("sans-serif", Typeface.BOLD) : Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics));
+        return paint.measureText(text) / metrics.density;
     }
 
     static PendingIntent openApp(Context context) {

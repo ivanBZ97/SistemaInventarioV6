@@ -42,6 +42,8 @@ export const RUNNER_KV = {
   alerts: 'alerts',
   /** Lo que muestra el widget de la pantalla de inicio (lo lee widget/WidgetFrames.java con esta misma clave). */
   widget: 'widget',
+  /** Riegos del cronómetro que la app aún no anota (WateringTimer[]): los deja widget/WidgetTimer.java. */
+  timers: 'timers',
 } as const;
 
 /** Lo que la app le entrega al worker para evaluar con la app cerrada. */

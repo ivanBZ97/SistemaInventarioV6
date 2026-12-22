@@ -142,3 +142,21 @@ test('tras una semana sin abrir la app se cuenta la lluvia que cayó y el défic
   assert.equal((await app.stored('state')).deficitMm, 22.5); // sin lluvia, seco del todo: no sigue subiendo
   await app.close();
 });
+
+test('regar desde el widget: la app retoma lo que él guardó y anota lo que terminó con ella cerrada', async () => {
+  const data = dryLawn();
+  const timer = (startedAt, targetMin) => ({ startedAt, targetMin, parts: 1, elapsedMs: 0, runningSince: startedAt });
+  data.timersDone = [timer(NOW - 90 * MINUTE, 5)];
+  data.timer = timer(NOW - 2 * MINUTE, 6);
+  const app = await open('/dashboard', { data });
+  assert.match(await app.text('app-watering-bar'), /^0[34]:\d\d\s+Termina a las 10:04/);
+  assert.equal((await app.stored('irrigations')).at(-1).minutes, 5);
+  assert.deepEqual(await app.stored('timersDone'), []);
+  await app.skip(5 * MINUTE);
+  assert.deepEqual(
+    (await app.stored('irrigations')).slice(-2).map((e) => e.minutes),
+    [5, 6],
+  );
+  assert.equal(await app.stored('timer'), null);
+  await app.close();
+});

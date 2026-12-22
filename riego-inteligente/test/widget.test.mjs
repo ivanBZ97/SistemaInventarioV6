@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as c from '../src/app/core/irrigation-core.ts';
+import { CHANNEL, TIMER_ALERT_ID } from '../src/app/core/alerts.ts';
+import { RUNNER_KV } from '../src/app/core/runner-protocol.ts';
+import { STORAGE } from '../src/app/core/storage-keys.ts';
+import { MAX_PARTS } from '../src/app/core/watering-timer.ts';
 import * as w from '../src/app/core/widget.ts';
 import * as art from '../src/app/ui/mascot/android-art.ts';
 import { MASCOT_BOX, layoutHair } from '../src/app/ui/mascot/mascot-art.ts';
@@ -184,14 +188,35 @@ test('el agua del suelo: la misma de la app hoy, y la que quedaría mañana', ()
   assert.equal(none.idle.soil, undefined);
 });
 
+test('botón «Regar»: solo si toca regar, con el mismo riego que propone la app', () => {
+  const { frames, timer } = data(st({ deficitMm: 9.6 }), days(7), { settings: { ...S, waterByParts: true } });
+  const { start } = frames[0];
+  assert.deepEqual([start.timer.targetMin, start.timer.mm, start.timer.parts, start.timer.alerts.length], [16, 9.6, 4, 4]);
+  assert.equal(start.cancel.length, 1); // el «¿Regaste hoy?» de esta noche
+  assert.equal(frames[1].start.timer.targetMin, 23);
+  assert.deepEqual(
+    [timer.running.phrase, timer.paused.phrase, timer.done.value],
+    ['¡Qué rica el agua, Camila!', '¿Seguimos, Camila?', '¡Listo!'],
+  );
+
+  assert.equal(data(st(), days(7)).frames[0].start, undefined);
+  assert.equal(data(st({ deficitMm: 9.6, snoozedDate: TODAY }), days(7)).frames[0].start, undefined);
+  // Los plazos y claves del widget nativo son los de la app.
+  const java = readFileSync(join(process.cwd(), 'android/app/src/main/java/cl/riego/inteligente/widget/WidgetTimer.java'), 'utf8');
+  for (const part of [`KEY = "${STORAGE.timer}"`, `KEY_DONE = "${STORAGE.timersDone}"`, `RUNNER_KEY = "${RUNNER_KV.timers}"`])
+    assert.ok(java.includes(part), part);
+  assert.ok(java.includes(`ALERT_ID = ${TIMER_ALERT_ID};`) && java.includes(`MAX_PARTS = ${MAX_PARTS};`));
+  assert.ok(java.includes(`CHANNEL = "${CHANNEL.timer}"`));
+});
+
 // ───────────── Arte ─────────────
 
 const RES = join(process.cwd(), 'android/app/src/main/res');
 
 test('los dibujos de Android están al día con el generador (npm run android:art)', () => {
   const files = art.androidDrawables();
-  // Lo animado: cielo, pasto y su vista por color; mascota tranquila y sus dos reacciones; nubes, lluvia y estrellas.
-  const live = art.WIDGET_TONES.length * 3 + (art.WIDGET_MASCOTS.length + motion.TOUCH_MOODS.length * motion.REACTIONS.length) * 2 + 3;
+  // Lo animado: cielo, pasto y su vista por color; mascota tranquila y sus dos reacciones; nubes, lluvia y estrellas; y al regar.
+  const live = art.WIDGET_TONES.length * 3 + (art.WIDGET_MASCOTS.length + motion.TOUCH_MOODS.length * motion.REACTIONS.length) * 2 + 3 + 2;
   // El widget (cielo y capas del paisaje por color), y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
   assert.equal(Object.keys(files).length, art.WIDGET_TONES.length * 6 + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4 + live);
   for (const [file, xml] of Object.entries(files)) {
@@ -302,7 +327,7 @@ test('los textos blancos del widget se leen sobre el cielo de cada color', () =>
 });
 
 test('el widget nativo solo usa vistas permitidas y sus dibujos existen', () => {
-  const allowed = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView', 'ProgressBar'];
+  const allowed = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView', 'ProgressBar', 'Chronometer'];
   const source = (name) => readFileSync(join(process.cwd(), `android/app/src/main/java/cl/riego/inteligente/widget/${name}.java`), 'utf8');
   const java = source('RiegoWidget');
   const has = (name) => existsSync(join(RES, `drawable/${name}.xml`));

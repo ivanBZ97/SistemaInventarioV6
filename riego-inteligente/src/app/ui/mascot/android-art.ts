@@ -569,6 +569,12 @@ export function androidDrawables(): Record<string, string> {
     out[`layout/widget_live_sky_${t}.xml`] = skyLayout(t);
     out[`layout/widget_live_front_${t}.xml`] = frontLayout(t);
   }
+  for (const [name, layout] of [
+    ['sky', skyLayout],
+    ['front', frontLayout],
+  ] as const) {
+    out[`layout/widget_live_${name}_watering.xml`] = layout('watering');
+  }
   const mascot = (name: string, mood: WidgetMascot, moves: ReturnType<typeof idleMoves>) => {
     out[`drawable/widget_live_${name}.xml`] = animatedVector(`widget_mascot_${mood}`, moves);
     out[`layout/widget_live_${name}.xml`] = mascotLayout(`widget_live_${name}`);

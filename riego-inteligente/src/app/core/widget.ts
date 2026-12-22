@@ -2,13 +2,15 @@
 // minutos de riego, los días que faltan o la probabilidad de lluvia), una frase del pasto con tu nombre ("Tic tac,
 // Camila.") y el pasto mascota con su ánimo. Funciones puras: las usan la app y el worker en segundo plano, y el
 // widget nativo (android/.../widget) solo dibuja lo que reciba.
+import { alertId } from './alerts';
 import type { Evaluation, IrrigationEvent, ISODate, Settings, WaterState } from './models';
 import type { NextIrrigation } from './irrigation-core';
-import { humidityPct, minutesFor } from './irrigation-core';
+import { humidityPct, minutesFor, round1 } from './irrigation-core';
 import { addDays, diffDays, weekdayEs } from './dates';
 import { decimal } from './format';
 import { type Mood, lawnMood } from './lawn-mood';
 import { type ThresholdSettings, usefulWaterMm } from './soil-water';
+import { HAND_PARTS, type WateringTimer, startTimer } from './watering-timer';
 
 /** Color de fondo según lo que pide el pasto: regar, pronto, todo bien, lluvia o sin datos frescos. */
 export type WidgetTone = 'water' | 'soon' | 'ok' | 'rain' | 'idle';
@@ -34,6 +36,15 @@ export interface WidgetFrame {
   soil?: number;
   /** Lo que responde el pasto al tocarlo (una por toque, en orden). Dormido no lleva: ahí un toque abre la app. */
   touch?: string[];
+  /** Si toca regar: lo que hace falta para empezar el cronómetro con el botón «Regar» del widget, sin abrir la app. */
+  start?: WidgetStart;
+}
+
+export interface WidgetStart {
+  /** El cronómetro listo para partir: el widget le pone la hora y lo guarda donde lo lee la app. */
+  timer: WateringTimer;
+  /** Avisos que ya no hacen falta al empezar («¿Regaste hoy?»). */
+  cancel: number[];
 }
 
 /** Lo que la app y el worker le entregan al widget (JSON). */
@@ -49,6 +60,8 @@ export interface WidgetData {
   frames: WidgetFrame[];
   /** Para cuando ninguno corresponde a hoy (datos de hace días): el pasto dormido pide abrir la app. */
   idle: WidgetFrame;
+  /** Con el cronómetro andando, en pausa y recién terminado: el widget pone lo que falta y hasta qué hora. */
+  timer: Record<'running' | 'paused' | 'done', WidgetFrame>;
 }
 
 export const WIDGET_DATA_VERSION = 1;
@@ -59,7 +72,7 @@ export interface WidgetInput {
   state: Pick<WaterState, 'snoozedDate'>;
   /** Riegos anotados: el día que se regó, el pasto agradece. */
   irrigations: Pick<IrrigationEvent, 'date'>[];
-  settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin'> & ThresholdSettings;
+  settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin' | 'waterByParts'> & ThresholdSettings;
   today: ISODate;
   now: Date;
 }
@@ -81,6 +94,9 @@ const LINES = {
   watered: ['¡Qué rico{n}!', '¡Gracias por el agua{n}!'],
   okFar: ['Todo verde{n}.', 'Estoy feliz{n}.'],
   idle: ['Toca para despertarme{n}.'],
+  running: ['¡Qué rica el agua{n}!'],
+  paused: ['¿Seguimos{n}?'],
+  done: ['¡Gracias{n}! Cierra la llave.'],
 } as const;
 
 /** Lo que dice al tocarlo, según su ánimo. Cortas: caben en una línea con el nombre. */
@@ -253,6 +269,7 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
         `Hoy toca regar: ${minutes} minutos.`,
       ),
       soil: soilAt(ev.projectedDeficitMm),
+      ...(minutes > 0 ? { start: startOf(date, minutes, ev.projectedDeficitMm, settings) } : {}),
     };
   }
   const day = next.timeline.find((d) => d.date === date);
@@ -269,10 +286,26 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
         `Hoy toca regar: ${next.minutes} minutos.`,
       ),
       soil: soilAt(day.deficitMm),
+      ...(next.minutes > 0 ? { start: startOf(date, next.minutes, day.deficitMm, settings) } : {}),
     };
   }
   const daysAhead = diffDays(next.date, date);
   return daysAhead >= 1 ? { ...waitFrame(date, daysAhead, next.date, mood, name, false), soil: soilAt(day.deficitMm) } : null;
+}
+
+/** El botón «Regar»: el mismo riego que propone la app. */
+function startOf(date: ISODate, minutes: number, deficitMm: number, settings: WidgetInput['settings']): WidgetStart {
+  const plan = { targetMin: minutes, mm: round1(deficitMm), parts: settings.waterByParts ? HAND_PARTS : 1 };
+  return { timer: startTimer(0, plan), cancel: [alertId('reminder', date)] };
+}
+
+function timerFrames(name: string): WidgetData['timer'] {
+  const base = { date: '', tone: 'ok' as const, icon: 'clock' as const, unit: '', mascot: 'happy' as const };
+  return {
+    running: { ...base, value: '', phrase: line(LINES.running, '', name), label: 'Regando el pasto.' },
+    paused: { ...base, value: '', phrase: line(LINES.paused, '', name), mascot: 'content', label: 'Riego en pausa.' },
+    done: { ...base, value: '¡Listo!', phrase: line(LINES.done, '', name), label: 'Riego terminado: cierra la llave.', soil: 100 },
+  };
 }
 
 function withTouch(frame: WidgetFrame, name: string): WidgetFrame {
@@ -284,12 +317,20 @@ function withTouch(frame: WidgetFrame, name: string): WidgetFrame {
 export function widgetData(input: WidgetInput): WidgetData {
   const name = widgetName(input.settings);
   const today = todayFrame(input, name);
-  if (input.evaluation) today.soil = Math.round(input.evaluation.humidityPct);
+  const ev = input.evaluation;
+  if (ev) today.soil = Math.round(ev.humidityPct);
+  if (ev && today.tone === 'water' && ev.minutes > 0) today.start = startOf(ev.date, ev.minutes, ev.deficitMm, input.settings);
   const tomorrow = tomorrowFrame(input, name);
+  const timer = timerFrames(name);
   return {
     v: WIDGET_DATA_VERSION,
     at: input.now.getTime(),
     frames: (tomorrow ? [today, tomorrow] : [today]).map((f) => withTouch(f, name)),
     idle: idleFrame(name),
+    timer: {
+      running: withTouch(timer.running, name),
+      paused: withTouch(timer.paused, name),
+      done: withTouch(timer.done, name),
+    },
   };
 }

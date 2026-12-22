@@ -1,8 +1,10 @@
 // Cronómetro «Regar ahora»: cuenta los minutos, se puede pausar y, al terminar, el riego se anota solo (también si la
-// app se cerró: se anota al volver a abrirla, con la hora en que terminó). Funciones puras: sin reloj propio.
+// app se cerró: se anota al volver a abrirla, con la hora en que terminó). También se puede empezar y pausar desde el
+// widget (android/.../widget/WidgetTimer.java), que guarda este mismo objeto. Funciones puras: sin reloj propio.
 import { HOUR_MS, MINUTE_MS, toISODate } from './dates';
 import { clock, decimal, pad2 } from './format';
-import type { IrrigationInput } from './irrigation-engine.service';
+import { type IrrigationInput, eventFrom } from './irrigation-log';
+import type { IrrigationEvent } from './models';
 
 export interface WateringTimer {
   /** Instante en que se empezó (ms). */
@@ -18,6 +20,17 @@ export interface WateringTimer {
   runningSince: number | null;
   /** Desde cuándo está en pausa (ms). */
   pausedAt?: number;
+  /** Avisos que da: los programa quien lo empieza o lo sigue, la app o el widget. */
+  alerts?: TimerAlert[];
+}
+
+/** Aviso del cronómetro, cuando se llevan `afterMs` regados. */
+export interface TimerAlert {
+  /** Parte que empieza; null: terminó. */
+  part: number | null;
+  afterMs: number;
+  title: string;
+  body: string;
 }
 
 /** Lo que se elige al empezar. */
@@ -25,16 +38,18 @@ export type WateringPlan = Pick<WateringTimer, 'targetMin' | 'mm' | 'parts'>;
 
 /** Al regar a mano, el pasto se divide en esta cantidad de partes iguales. */
 export const HAND_PARTS = 4;
+/** Tope de partes: cuántos avisos se reservan (WidgetTimer.java usa el mismo). */
+export const MAX_PARTS = 8;
 
 /** Con menos que esto no se anota nada: fue un toque por error. */
 const MIN_LOGGED_MS = 30_000;
 /** En pausa por más que esto, se da por terminado con lo que se alcanzó a regar. */
 const FORGOTTEN_PAUSE_MS = 2 * HOUR_MS;
 
-const targetMs = (t: WateringTimer) => t.targetMin * MINUTE_MS;
+const targetMs = (t: WateringPlan) => t.targetMin * MINUTE_MS;
 
 export function startTimer(now: number, plan: WateringPlan): WateringTimer {
-  return { ...plan, startedAt: now, elapsedMs: 0, runningSince: now };
+  return { ...plan, startedAt: now, elapsedMs: 0, runningSince: now, alerts: alertsOf(plan) };
 }
 
 export function elapsedOf(t: WateringTimer, now: number): number {
@@ -63,16 +78,6 @@ const reachesAt = (t: WateringTimer, elapsed: number) => (t.runningSince === nul
 /** Cuándo termina (ms); null en pausa. */
 export const endsAt = (t: WateringTimer) => reachesAt(t, targetMs(t));
 
-/** Avisos que faltan: en qué momento empieza cada parte (desde la segunda). */
-export function partChanges(t: WateringTimer, now: number): { part: number; at: number }[] {
-  const out: { part: number; at: number }[] = [];
-  for (let part = 2; part <= t.parts; part++) {
-    const at = reachesAt(t, ((part - 1) * targetMs(t)) / t.parts);
-    if (at !== null && at > now) out.push({ part, at });
-  }
-  return out;
-}
-
 const inputOf = (at: number, minutes: number, mm: number | undefined): IrrigationInput => ({
   date: toISODate(new Date(at)),
   at,
@@ -97,26 +102,48 @@ export function wateringUnderway(t: WateringTimer, now: number): IrrigationInput
   return end === null ? wateredSoFar(t, now) : inputOf(end, t.targetMin, t.mm);
 }
 
-/** Avisos del cronómetro: cuándo cambiar de parte y cuándo cerrar la llave. */
-export interface WateringAlert {
-  /** Parte que empieza; null: terminó. */
-  part: number | null;
-  at: number;
-  title: string;
-  body: string;
+/** Todos los avisos de un riego: cuándo cambiar de parte (desde la segunda) y cuándo cerrar la llave. */
+function alertsOf(plan: WateringPlan): TimerAlert[] {
+  const changes = Array.from({ length: plan.parts - 1 }, (_, i) => ({
+    part: i + 2,
+    afterMs: ((i + 1) * targetMs(plan)) / plan.parts,
+    title: `🔄 Cambia de parte: ${i + 2} de ${plan.parts}`,
+    body: `Riega ahora la siguiente zona del pasto (${partLength(plan.targetMin, plan.parts)} cada una).`,
+  }));
+  const minutes = `${plan.targetMin} min${plan.mm !== undefined ? ` (${decimal(plan.mm)} mm)` : ''}`;
+  return [
+    ...changes,
+    {
+      part: null,
+      afterMs: targetMs(plan),
+      title: '✅ Riego listo: cierra la llave',
+      body: `Regaste ${minutes}. Queda anotado solo.`,
+    },
+  ];
 }
 
+export type WateringAlert = Omit<TimerAlert, 'afterMs'> & { at: number };
+
+/** Los avisos que faltan, con su hora (ninguno en pausa). */
 export function wateringAlerts(t: WateringTimer, now: number): WateringAlert[] {
-  const end = endsAt(t);
-  if (end === null) return [];
-  const changes = partChanges(t, now).map(({ part, at }) => ({
-    part,
-    at,
-    title: `🔄 Cambia de parte: ${part} de ${t.parts}`,
-    body: `Riega ahora la siguiente zona del pasto (${partLength(t.targetMin, t.parts)} cada una).`,
-  }));
-  const minutes = `${t.targetMin} min${t.mm !== undefined ? ` (${decimal(t.mm)} mm)` : ''}`;
-  return [...changes, { part: null, at: end, title: '✅ Riego listo: cierra la llave', body: `Regaste ${minutes}. Queda anotado solo.` }];
+  return (t.alerts ?? alertsOf(t)).flatMap(({ afterMs, ...alert }) => {
+    const at = reachesAt(t, afterMs);
+    return at === null || (alert.part !== null && at <= now) ? [] : [{ ...alert, at }];
+  });
+}
+
+/**
+ * Los riegos anotados más los del cronómetro que la app todavía no anota (los empezó el widget, con la app cerrada): los
+ * terminados y el que está en curso, como quedará. `events` puede traer una versión anterior del mismo riego: se cambia.
+ */
+export function withTimers(events: IrrigationEvent[], timers: WateringTimer[], rateMmMin: number, now: number): IrrigationEvent[] {
+  let out = events;
+  for (const t of timers) {
+    out = out.filter((e) => e.source !== 'timer' || Date.parse(e.at) < t.startedAt);
+    const input = isDone(t, now) ? wateredSoFar(t, now) : wateringUnderway(t, now);
+    if (input) out = [...out, eventFrom(input, rateMmMin, new Date(now), out)];
+  }
+  return out;
 }
 
 export interface TimerView {
