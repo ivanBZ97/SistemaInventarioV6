@@ -86,7 +86,10 @@ final class WidgetMotion {
         views.setViewVisibility(R.id.widget_live_dog, laneDp > 0 ? View.VISIBLE : View.GONE);
         if (laneDp <= 0) return;
         boolean asleep = frame.dogTouch.length == 0;
-        int layout = touch >= 0 ? dogReaction(frame.dog, touch % 2 == 0) : asleep ? dogAsleep(frame.dog) : dog(frame.dog);
+        int layout;
+        if (touch >= 0) layout = frame.dogSad ? dogSadTouch(frame.dog) : dogReaction(frame.dog, touch % 2 == 0);
+        else if (asleep) layout = dogAsleep(frame.dog);
+        else layout = frame.dogSad ? dogSad(frame.dog) : dog(frame.dog);
         RemoteViews dog = new RemoteViews(context.getPackageName(), layout);
         dog.setViewLayoutWidth(R.id.widget_dog_live, laneDp, TypedValue.COMPLEX_UNIT_DIP);
         dog.setViewLayoutHeight(R.id.widget_dog_live, laneDp * LANE_H / LANE_W, TypedValue.COMPLEX_UNIT_DIP);
@@ -101,7 +104,7 @@ final class WidgetMotion {
         views.setViewVisibility(R.id.widget_live_dog, View.GONE);
         views.setViewVisibility(R.id.widget_dog, laneDp > 0 ? View.VISIBLE : View.GONE);
         if (laneDp <= 0) return;
-        views.setImageViewResource(R.id.widget_dog, stillDog(frame.dog, frame.dogTouch.length == 0));
+        views.setImageViewResource(R.id.widget_dog, stillDog(frame.dog, frame.dogTouch.length == 0, frame.dogSad));
         views.setViewLayoutWidth(R.id.widget_dog, laneDp, TypedValue.COMPLEX_UNIT_DIP);
         views.setViewLayoutHeight(R.id.widget_dog, laneDp * LANE_H / LANE_W, TypedValue.COMPLEX_UNIT_DIP);
     }
@@ -222,6 +225,40 @@ final class WidgetMotion {
         }
     }
 
+    private static int dogSad(String coat) {
+        switch (coat) {
+            case "golden":
+                return R.layout.widget_live_dog_golden_sad;
+            case "black":
+                return R.layout.widget_live_dog_black_sad;
+            case "white":
+                return R.layout.widget_live_dog_white_sad;
+            case "spotted":
+                return R.layout.widget_live_dog_spotted_sad;
+            case "brown":
+                return R.layout.widget_live_dog_brown_sad;
+            default:
+                return R.layout.widget_live_dog_bulldog_sad;
+        }
+    }
+
+    private static int dogSadTouch(String coat) {
+        switch (coat) {
+            case "golden":
+                return R.layout.widget_live_dog_golden_sad_touch;
+            case "black":
+                return R.layout.widget_live_dog_black_sad_touch;
+            case "white":
+                return R.layout.widget_live_dog_white_sad_touch;
+            case "spotted":
+                return R.layout.widget_live_dog_spotted_sad_touch;
+            case "brown":
+                return R.layout.widget_live_dog_brown_sad_touch;
+            default:
+                return R.layout.widget_live_dog_bulldog_sad_touch;
+        }
+    }
+
     /** Un toque salta, el siguiente persigue su cola. */
     private static int dogReaction(String coat, boolean jump) {
         switch (coat) {
@@ -240,20 +277,20 @@ final class WidgetMotion {
         }
     }
 
-    private static int stillDog(String coat, boolean asleep) {
+    private static int stillDog(String coat, boolean asleep, boolean sad) {
         switch (coat) {
             case "golden":
-                return asleep ? R.drawable.widget_dog_golden_sleep : R.drawable.widget_dog_golden;
+                return asleep ? R.drawable.widget_dog_golden_sleep : sad ? R.drawable.widget_dog_golden_sad : R.drawable.widget_dog_golden;
             case "black":
-                return asleep ? R.drawable.widget_dog_black_sleep : R.drawable.widget_dog_black;
+                return asleep ? R.drawable.widget_dog_black_sleep : sad ? R.drawable.widget_dog_black_sad : R.drawable.widget_dog_black;
             case "white":
-                return asleep ? R.drawable.widget_dog_white_sleep : R.drawable.widget_dog_white;
+                return asleep ? R.drawable.widget_dog_white_sleep : sad ? R.drawable.widget_dog_white_sad : R.drawable.widget_dog_white;
             case "spotted":
-                return asleep ? R.drawable.widget_dog_spotted_sleep : R.drawable.widget_dog_spotted;
+                return asleep ? R.drawable.widget_dog_spotted_sleep : sad ? R.drawable.widget_dog_spotted_sad : R.drawable.widget_dog_spotted;
             case "brown":
-                return asleep ? R.drawable.widget_dog_brown_sleep : R.drawable.widget_dog_brown;
+                return asleep ? R.drawable.widget_dog_brown_sleep : sad ? R.drawable.widget_dog_brown_sad : R.drawable.widget_dog_brown;
             default:
-                return asleep ? R.drawable.widget_dog_bulldog_sleep : R.drawable.widget_dog_bulldog;
+                return asleep ? R.drawable.widget_dog_bulldog_sleep : sad ? R.drawable.widget_dog_bulldog_sad : R.drawable.widget_dog_bulldog;
         }
     }
 }

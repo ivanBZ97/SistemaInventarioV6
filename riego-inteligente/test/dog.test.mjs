@@ -15,9 +15,10 @@ test('el perrito sale solo (bulldog francés y sin nombre), se puede quitar y ag
   assert.equal(d.dogOf({ dog: { hidden: true, name: 'Luna' } }), null);
   assert.deepEqual(d.dogOf({ dog: { name: '  Don   Peludo el Grande', coat: 'black' } }), { name: 'Don Peludo e', coat: 'black' });
   assert.equal(d.dogOf({ dog: { coat: 'verde' } }).coat, 'bulldog');
-  assert.ok(d.dogLines({ name: 'Luna' }).includes('¡Soy Luna!'));
+  assert.ok(d.dogLines({ name: 'Luna' }, 'happy').includes('¡Soy Luna!'));
   // Caben en una línea del widget.
-  for (const name of ['', 'Maximilianoo']) for (const t of d.dogLines({ name })) assert.ok(t.length <= 22, t);
+  for (const name of ['', 'Maximilianoo'])
+    for (const mood of ['happy', 'sad']) for (const t of d.dogLines({ name }, mood)) assert.ok(t.length <= 22, t);
 });
 
 test('el widget recibe al perrito en todos sus cuadros; dormido no contesta', () => {
@@ -31,10 +32,24 @@ test('el widget recibe al perrito en todos sus cuadros; dormido no contesta', ()
     now: new Date(2026, 11, 1, 9),
   };
   const data = widgetData(input);
-  assert.deepEqual(data.idle.dog, { coat: 'golden', touch: [] });
-  for (const f of Object.values(data.timer)) assert.deepEqual(f.dog, { coat: 'golden', touch: d.dogLines({ name: 'Luna' }) });
+  assert.deepEqual(data.idle.dog, { coat: 'golden', sad: false, touch: [] });
+  for (const f of Object.values(data.timer))
+    assert.deepEqual(f.dog, { coat: 'golden', sad: false, touch: d.dogLines({ name: 'Luna' }, 'happy') });
   const none = widgetData({ ...input, settings: { ...DEFAULT_SETTINGS, dog: { hidden: true } } });
   assert.ok(![...none.frames, none.idle, ...Object.values(none.timer)].some((f) => 'dog' in f));
+});
+
+test('el perrito acompaña al pasto: con sed está triste, y no salta ni habla de jugar', () => {
+  assert.deepEqual(['happy', 'content', 'thirsty', 'wilted', 'sleep'].map(d.dogMood), ['happy', 'happy', 'sad', 'sad', 'sleep']);
+  assert.deepEqual(d.dogLines({ name: 'Luna' }, 'sleep'), []);
+  const names = (node) => [node.name, ...(node.children ?? []).flatMap(names)];
+  for (const { value } of d.DOG_COATS) {
+    // Sin lengua afuera ni corazones.
+    assert.ok(names(dogTree(value)).includes('tongue'));
+    assert.ok(!names(dogTree(value, { mood: 'sad' })).some((n) => n === 'tongue' || n?.startsWith('heart')));
+  }
+  assert.ok(![...m.dogSadMoves(), ...m.dogSadTouchMoves()].some((x) => x.target === 'walk' || x.target === 'act'));
+  for (const x of m.dogSadTouchMoves()) if (!x.loop) assert.ok((x.at ?? 0) + x.ms < LOOP_MS);
 });
 
 test('su paseo parte y termina en su puesto, dentro de la franja, y toda reacción acaba antes de volver a la calma', () => {
@@ -66,7 +81,13 @@ test('cada color tiene su dibujo, y el widget nativo conoce todos', () => {
   const java = readFileSync(join(process.cwd(), 'android/app/src/main/java/cl/riego/inteligente/widget/WidgetMotion.java'), 'utf8');
   for (const { value } of d.DOG_COATS) {
     assert.ok(dogTree(value).children.length);
-    for (const res of [`layout.widget_live_dog_${value};`, `layout.widget_live_dog_${value}_sleep;`, `drawable.widget_dog_${value};`])
+    for (const res of [
+      `layout.widget_live_dog_${value};`,
+      `layout.widget_live_dog_${value}_sleep;`,
+      `layout.widget_live_dog_${value}_sad;`,
+      `layout.widget_live_dog_${value}_sad_touch;`,
+      `drawable.widget_dog_${value};`,
+    ])
       assert.ok(java.includes(`R.${res}`), res);
     for (const r of m.DOG_REACTIONS) assert.ok(java.includes(`R.layout.widget_live_dog_${value}_${r}`), `${value} ${r}`);
   }

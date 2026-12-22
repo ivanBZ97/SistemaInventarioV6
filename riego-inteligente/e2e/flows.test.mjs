@@ -119,6 +119,14 @@ test('el perrito: contesta al tocarlo, y en Ajustes se le pone nombre y color o 
   assert.match(await home.page.locator('app-dog .says').innerText(), /Guau/);
   await home.close();
 
+  // Con el pasto seco está triste: pide agua en vez de jugar.
+  const thirsty = seed();
+  thirsty.state.deficitMm = 14;
+  const sad = await open('/dashboard', { data: thirsty });
+  await sad.page.getByRole('button', { name: 'Tu perrito' }).click({ force: true });
+  assert.match(await sad.page.locator('app-dog .says').innerText(), /tiene sed/);
+  await sad.close();
+
   const off = await open('/dashboard', { data: { ...seed(), settings: { ...settings, dog: { hidden: true } } } });
   assert.equal(await off.page.locator('app-dog').count(), 0);
   await off.close();

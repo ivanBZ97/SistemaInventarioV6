@@ -1,7 +1,7 @@
 <h2 class="section md-title-medium">Tu perrito</h2>
 <div class="card">
   <div class="row">
-    <app-dog class="preview" [dog]="dog()" [asleep]="!form.dogOn()" [still]="true" />
+    <app-dog class="preview" [dog]="dog()" [mood]="form.dogOn() ? 'happy' : 'sleep'" [still]="true" />
     <div class="li-text">
       <span class="md-body-large">Perrito en el jardín</span>
       <span class="md-body-medium md-variant">Pasea por el pasto, aquí y en el widget, y contesta si lo tocas</span>

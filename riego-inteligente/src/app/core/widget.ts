@@ -3,7 +3,7 @@
 // Camila.") y el pasto mascota con su ánimo. Funciones puras: las usan la app y el worker en segundo plano, y el
 // widget nativo (android/.../widget) solo dibuja lo que reciba.
 import { alertId } from './alerts';
-import { dogLines, dogOf } from './dog';
+import { dogLines, dogMood, dogOf } from './dog';
 import type { DogCoat, Evaluation, IrrigationEvent, ISODate, Settings, WaterState } from './models';
 import type { NextIrrigation } from './irrigation-core';
 import { humidityPct, minutesFor, round1 } from './irrigation-core';
@@ -41,7 +41,7 @@ export interface WidgetFrame {
   /** Si toca regar: lo que hace falta para empezar el cronómetro con el botón «Regar» del widget, sin abrir la app. */
   start?: WidgetStart;
   /** El perrito y lo que contesta al tocarlo; falta si se quitó en Ajustes. */
-  dog?: { coat: DogCoat; touch: string[] };
+  dog?: { coat: DogCoat; sad: boolean; touch: string[] };
 }
 
 export interface WidgetStart {
@@ -315,8 +315,8 @@ function timerFrames(name: string): WidgetData['timer'] {
 /** Lo que contestan el pasto y el perrito al tocarlos. */
 function withTouch(frame: WidgetFrame, name: string, settings: Pick<Settings, 'dog'>): WidgetFrame {
   const pet = dogOf(settings);
-  const asleep = frame.mascot === 'sleep';
-  const dog = pet && { coat: pet.coat, touch: asleep ? [] : dogLines(pet) };
+  const mood = dogMood(frame.mascot);
+  const dog = pet && { coat: pet.coat, sad: mood === 'sad', touch: dogLines(pet, mood) };
   return {
     ...frame,
     ...(frame.mascot === 'sleep' ? {} : { touch: TOUCH[frame.mascot].map((t) => t.replace('{n}', name ? `, ${name}` : '')) }),

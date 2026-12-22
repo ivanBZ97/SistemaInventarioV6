@@ -99,6 +99,28 @@ export function dogIdleMoves(): Move[] {
   ];
 }
 
+/** Triste, no pasea: se queda al lado del pasto, cabizbajo, y apenas mueve la cola. */
+const gloom = (): Move[] => [
+  sway('tail', 'rotation', 4, 1200),
+  { target: 'eyes', prop: 'scaleY', from: 1, to: 0.08, ms: 2400, loop: 'reverse', curve: 'blink' },
+  { target: 'bob', prop: 'scaleY', from: 1, to: 0.975, ms: 2400, loop: 'reverse' },
+];
+export const dogSadMoves = (): Move[] => [...gloom(), { target: 'head', prop: 'rotation', from: 2, to: -6, ms: 2400, loop: 'reverse' }];
+
+/** Al tocarlo triste: levanta la cabeza, la mueve de lado a lado y la vuelve a bajar. */
+export const dogSadTouchMoves = (): Move[] => [
+  ...gloom(),
+  ...steps('head', 'rotation', 2, 0, [
+    [9, 350],
+    [-3, 260],
+    [9, 260],
+    [-3, 260],
+    [7, 260],
+    [7, 900],
+    [2, 700],
+  ]),
+];
+
 /** Dormido solo respira. */
 export const dogSleepMoves = (): Move[] => [{ target: 'bob', prop: 'scaleY', from: 1, to: 1.035, ms: 2400, loop: 'reverse' }];
 

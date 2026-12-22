@@ -148,7 +148,8 @@ puede correr código en la pantalla de inicio, son dibujos que se animan solos (
 se ve, y quedan quietos con el ahorro de batería o si se quitaron las animaciones en Accesibilidad.
 
 **El perrito** (`core/dog.ts`, `ui/dog/`) es otro dibujo animado, detrás de la mascota: cada 24 s cruza el jardín, husmea,
-se asoma y vuelve a su puesto. Al tocarlo salta o persigue su cola, alternando. Si no cabe (widgets muy bajos), no sale; en
+se asoma y vuelve a su puesto. Al tocarlo salta o persigue su cola, alternando. Si el pasto
+tiene sed se pone triste: no pasea ni juega, se queda a su lado y pide agua. Si no cabe (widgets muy bajos), no sale; en
 Android 11 o anterior, tampoco. Con ahorro de batería se queda quieto.
 
 **Regar sin abrir la app:** el día que toca, el botón «Regar» empieza el cronómetro. El widget muestra lo que falta y se

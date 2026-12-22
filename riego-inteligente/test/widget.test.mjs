@@ -219,8 +219,8 @@ test('los dibujos de Android están al día con el generador (npm run android:ar
   const files = art.androidDrawables();
   // Lo animado: cielo, pasto y su vista por color; mascota tranquila y sus dos reacciones; nubes, lluvia y estrellas; y al regar.
   const live = art.WIDGET_TONES.length * 3 + (art.WIDGET_MASCOTS.length + motion.TOUCH_MOODS.length * motion.REACTIONS.length) * 2 + 3 + 2;
-  // El perrito, en cada color: de pie y dormido, y con su vista: paseando, dormido y sus reacciones.
-  const dogs = DOG_COATS.length * (2 + 2 * (2 + DOG_REACTIONS.length));
+  // El perrito, en cada color: contento, triste y dormido, y con su vista: paseando, triste (y su reacción), dormido y sus reacciones.
+  const dogs = DOG_COATS.length * (3 + 2 * (4 + DOG_REACTIONS.length));
   // El widget (cielo y capas del paisaje por color), y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
   assert.equal(
     Object.keys(files).length,
@@ -291,7 +291,7 @@ test('las animaciones mueven piezas que existen y calzan con lo que supone el wi
         assert.equal(prop.endsWith('Alpha') ? 'path' : 'group', kind[1] ?? kind[2], `${file}: ${name}.${prop}`);
     }
   }
-  assert.equal(checked, art.WIDGET_TONES.length + art.WIDGET_MASCOTS.length + 8 + DOG_COATS.length * (2 + DOG_REACTIONS.length));
+  assert.equal(checked, art.WIDGET_TONES.length + art.WIDGET_MASCOTS.length + 8 + DOG_COATS.length * (4 + DOG_REACTIONS.length));
 
   // Los vaivenes dan vueltas enteras en LOOP_MS y toda reacción termina antes: volver a la calma no se nota.
   for (const mood of art.WIDGET_MASCOTS)

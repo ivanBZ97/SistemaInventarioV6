@@ -82,7 +82,25 @@ svg {
     animation: trot 0.32s ease-in-out infinite;
   }
 }
-:host(.asleep) .dog {
+:host(.sad) .dog {
+  .p-tail {
+    animation: droop 2.2s ease-in-out infinite alternate;
+  }
+  .p-earNear {
+    animation: none;
+  }
+  .p-head {
+    animation: nod 3.4s ease-in-out infinite alternate;
+  }
+  // Tocarlo triste: no salta, solo levanta la cabeza.
+  &.hop {
+    animation: none;
+    .p-head {
+      animation: plead 0.9s ease-in-out;
+    }
+  }
+}
+:host(.sleep) .dog {
   // De noche, con la misma luz que la mascota.
   filter: brightness(0.72);
   .p-eyes,
@@ -134,6 +152,31 @@ svg {
   }
   to {
     transform: rotate(16deg);
+  }
+}
+@keyframes droop {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes nod {
+  from {
+    transform: rotate(2deg);
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes plead {
+  30%,
+  80% {
+    transform: rotate(10deg);
+  }
+  55% {
+    transform: rotate(3deg);
   }
 }
 @keyframes blink {

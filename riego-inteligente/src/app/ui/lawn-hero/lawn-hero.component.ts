@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, type OnDestroy, computed, effect, input, signal } from '@angular/core';
-import type { Dog } from '../../core/dog';
+import { type Dog, dogMood } from '../../core/dog';
 import type { Mood, Scene } from '../../core/lawn-mood';
 import type { FlowerKind } from '../../core/progress';
 import { DogComponent } from '../dog/dog.component';
@@ -73,10 +73,10 @@ const FLOWERS: { kind: FlowerKind; x: number; y: number; s: number }[] = [
             }
           </svg>
         }
-        @if (dog(); as d) {
-          <app-dog [dog]="d" [asleep]="shownMood() === 'sleep'" (poked)="wakeDog()" (talking)="dogTalks.set($event)" />
-        }
         <app-mascot [mood]="shownMood()" [watering]="watering()" [night]="night()" (poked)="poke()" />
+        @if (dog(); as d) {
+          <app-dog [dog]="d" [mood]="dogMood()" (poked)="wakeDog()" (talking)="dogTalks.set($event)" />
+        }
         <div role="status">
           @for (m of [message()]; track m) {
             @if (m && !dogTalks()) {
@@ -130,6 +130,7 @@ export class LawnHeroComponent implements OnDestroy {
     if (this.watering()) return 'happy';
     return this.night() && !this.awake() && (mood === 'happy' || mood === 'content') ? 'sleep' : mood;
   });
+  protected readonly dogMood = computed(() => dogMood(this.shownMood()));
   protected readonly grown = computed(() => {
     const happy = this.shownMood() === 'happy' || this.shownMood() === 'sleep';
     return FLOWERS.filter((f) => (f.kind === 'daisy' ? happy : this.flowers().includes(f.kind)));

@@ -2,11 +2,20 @@
 // Funciones puras que producen SVG (para mirarlos y para los PNG) y VectorDrawables de Android con la misma geometría de
 // la app (mascot-art.ts). `npm run android:art` escribe los archivos en android/app/src/main/res y una prueba avisa si
 // quedaron desactualizados.
-import { DOG_COATS } from '../../core/dog';
+import { DOG_COATS, type DogMood } from '../../core/dog';
 import type { DogCoat } from '../../core/models';
 import type { WidgetIcon, WidgetMascot, WidgetTone } from '../../core/widget';
 import { dogTree } from '../dog/dog-art';
-import { DOG_HOME, DOG_LANE, DOG_REACTIONS, dogIdleMoves, dogReactionMoves, dogSleepMoves } from '../dog/dog-motion';
+import {
+  DOG_HOME,
+  DOG_LANE,
+  DOG_REACTIONS,
+  dogIdleMoves,
+  dogReactionMoves,
+  dogSadMoves,
+  dogSadTouchMoves,
+  dogSleepMoves,
+} from '../dog/dog-motion';
 import {
   ARM_ANGLE,
   ARM_AT,
@@ -514,8 +523,8 @@ export function iconVector(icon: WidgetIcon): string {
 }
 
 /** El perrito en su puesto, dentro de la franja por donde pasea (el widget fija el tamaño). */
-export function dogVector(coat: DogCoat, asleep: boolean): string {
-  const tree: Group = { translate: [DOG_HOME.x, DOG_HOME.y], children: [dogTree(coat, { asleep, hearts: !asleep })] };
+export function dogVector(coat: DogCoat, mood: DogMood): string {
+  const tree: Group = { translate: [DOG_HOME.x, DOG_HOME.y], children: [dogTree(coat, { mood, hearts: mood === 'happy' })] };
   return vector(DOG_LANE.w / 2.5, DOG_LANE.h / 2.5, { x: 0, y: 0, ...DOG_LANE }, tree);
 }
 
@@ -592,15 +601,18 @@ export function androidDrawables(): Record<string, string> {
   };
   for (const m of WIDGET_MASCOTS) mascot(m, m, idleMoves(m));
   for (const m of TOUCH_MOODS) for (const r of REACTIONS) mascot(`${m}_${r}`, m, reactionMoves(m, r));
-  // El perrito: quieto, paseando, dormido y sus dos reacciones, en cada color.
+  // El perrito: quieto, paseando, triste, dormido y sus reacciones, en cada color.
   for (const { value: coat } of DOG_COATS) {
-    out[`drawable/widget_dog_${coat}.xml`] = dogVector(coat, false);
-    out[`drawable/widget_dog_${coat}_sleep.xml`] = dogVector(coat, true);
+    out[`drawable/widget_dog_${coat}.xml`] = dogVector(coat, 'happy');
+    out[`drawable/widget_dog_${coat}_sad.xml`] = dogVector(coat, 'sad');
+    out[`drawable/widget_dog_${coat}_sleep.xml`] = dogVector(coat, 'sleep');
     const dog = (name: string, drawable: string, moves: ReturnType<typeof idleMoves>) => {
       out[`drawable/widget_live_dog_${name}.xml`] = animatedVector(drawable, moves);
       out[`layout/widget_live_dog_${name}.xml`] = dogLayout(`widget_live_dog_${name}`);
     };
     dog(coat, `widget_dog_${coat}`, dogIdleMoves());
+    dog(`${coat}_sad`, `widget_dog_${coat}_sad`, dogSadMoves());
+    dog(`${coat}_sad_touch`, `widget_dog_${coat}_sad`, dogSadTouchMoves());
     dog(`${coat}_sleep`, `widget_dog_${coat}_sleep`, dogSleepMoves());
     for (const r of DOG_REACTIONS) dog(`${coat}_${r}`, `widget_dog_${coat}`, dogReactionMoves(r));
   }

@@ -1,6 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, type OnDestroy, type OnInit, computed, input, output, signal } from '@angular/core';
-import { type Dog, dogLines } from '../../core/dog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type OnDestroy,
+  type OnInit,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { type Dog, type DogMood, dogLines } from '../../core/dog';
 import type { Group, Path } from '../mascot/android-art';
 import { DOG_BOX, dogTree } from './dog-art';
 
@@ -9,6 +20,8 @@ const REST_MS = [5000, 11_000] as const;
 const CROSS_MS = 4200;
 /** Los paseos más cortos que esto (parte de su espacio) no valen la pena. */
 const MIN_WALK = 0.3;
+/** Al lado de la mascota. */
+const BESIDE = 0.2;
 const TALK_MS = 2600;
 const HOP_MS = 900;
 
@@ -68,11 +81,11 @@ const HOP_MS = 900;
     }
   `,
   styleUrl: './dog.component.scss',
-  host: { '[class.asleep]': 'asleep()' },
+  host: { '[class]': 'mood()' },
 })
 export class DogComponent implements OnInit, OnDestroy {
   readonly dog = input.required<Dog>();
-  readonly asleep = input(false);
+  readonly mood = input<DogMood>('happy');
   readonly still = input(false);
   /** Lo tocaron. */
   readonly poked = output();
@@ -80,7 +93,7 @@ export class DogComponent implements OnInit, OnDestroy {
   readonly talking = output<boolean>();
 
   protected readonly viewBox = `0 0 ${DOG_BOX.w} ${DOG_BOX.h}`;
-  protected readonly tree = computed(() => dogTree(this.dog().coat, { asleep: this.asleep() }));
+  protected readonly tree = computed(() => dogTree(this.dog().coat, { mood: this.mood() }));
   protected readonly label = computed(() => (this.dog().name ? `${this.dog().name}, tu perrito` : 'Tu perrito'));
 
   /** Dónde está (o hacia dónde va), de 0 a 1. */
@@ -91,11 +104,29 @@ export class DogComponent implements OnInit, OnDestroy {
   protected readonly hopping = signal(false);
   protected readonly hearts = signal<number[]>([]);
   protected readonly says = signal('');
+  /** Pasea (no es un adorno, y el teléfono permite animaciones). */
+  private roams = false;
   private touches = 0;
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  constructor() {
+    // Al ponerse triste va altiro a acompañar al pasto; al alegrarse, da un salto.
+    let before: DogMood | null = null;
+    effect(() => {
+      const mood = this.mood();
+      untracked(() => {
+        if (this.still()) return;
+        if (before === null) this.at.set(mood === 'sad' ? BESIDE : 0.9);
+        else if (mood === 'sad' && this.roams) this.walk();
+        else if (mood === 'happy') this.hop();
+        before = mood;
+      });
+    });
+  }
+
   ngOnInit(): void {
-    if (!this.still() && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.rest();
+    this.roams = !this.still() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this.roams) this.rest();
   }
 
   private rest(): void {
@@ -104,10 +135,12 @@ export class DogComponent implements OnInit, OnDestroy {
   }
 
   private walk(): void {
-    if (this.asleep()) return this.rest();
+    if (this.mood() === 'sleep') return this.rest();
     const from = this.at();
-    let to = Math.random();
-    if (Math.abs(to - from) < MIN_WALK) to = from > 0.5 ? from - MIN_WALK - 0.1 : from + MIN_WALK + 0.1;
+    let to = this.mood() === 'sad' ? BESIDE : Math.random();
+    // Triste, se queda al lado del pasto.
+    if (this.mood() === 'sad' && Math.abs(to - from) < 0.05) return this.rest();
+    if (this.mood() !== 'sad' && Math.abs(to - from) < MIN_WALK) to = from > 0.5 ? from - MIN_WALK - 0.1 : from + MIN_WALK + 0.1;
     const ms = Math.abs(to - from) * CROSS_MS;
     this.facingRight.set(to > from);
     this.walkMs.set(ms);
@@ -123,8 +156,8 @@ export class DogComponent implements OnInit, OnDestroy {
 
   protected poke(): void {
     this.poked.emit();
-    if (this.asleep()) return;
-    const lines = dogLines(this.dog());
+    const lines = dogLines(this.dog(), this.mood());
+    if (!lines.length) return;
     this.says.set(lines[this.touches % lines.length]);
     this.touches++;
     this.talking.emit(true);
@@ -132,7 +165,11 @@ export class DogComponent implements OnInit, OnDestroy {
       this.says.set('');
       this.talking.emit(false);
     });
-    this.hearts.set([this.touches]);
+    if (this.mood() === 'happy') this.hearts.set([this.touches]);
+    this.hop();
+  }
+
+  private hop(): void {
     // Un instante sin la clase reinicia el salto aunque se toque varias veces seguidas.
     this.hopping.set(false);
     this.later('hop', 20, () => {

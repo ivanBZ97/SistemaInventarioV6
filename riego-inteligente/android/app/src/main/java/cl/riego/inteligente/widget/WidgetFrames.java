@@ -43,6 +43,8 @@ final class WidgetFrames {
         /** Color del perrito, o null si no hay; y lo que contesta al tocarlo (vacío: un toque abre la app). */
         String dog;
         String[] dogTouch = new String[0];
+        /** Triste: el pasto tiene sed. */
+        boolean dogSad;
         /** Lo que hace falta para empezar a regar desde el widget (WidgetStart en widget.ts), o null. */
         JSONObject start;
         /** Riego en curso o en pausa: lo que falta va en vez del número. */
@@ -76,6 +78,7 @@ final class WidgetFrames {
             JSONObject dog = o.optJSONObject("dog");
             if (dog != null) {
                 frame.dog = dog.optString("coat");
+                frame.dogSad = dog.optBoolean("sad");
                 frame.dogTouch = strings(dog.optJSONArray("touch"));
             }
             return frame;
