@@ -128,10 +128,14 @@ matan procesos en segundo plano: excluye la app del ahorro de batería (<https:/
 
 **Agregarlo:** Ajustes → **Widget** → "Agregar a la pantalla de inicio" (si el launcher lo permite), o mantener
 presionado un espacio libre de la pantalla de inicio → Widgets → Riego Inteligente → **Riego de hoy**. Se puede
-estirar: alto, el pasto se asoma desde abajo; ancho, queda a la derecha del texto. Un toque abre la app. En
-Ajustes → Widget → "Tu nombre (opcional)" se elige cómo te llama el pasto.
+estirar: alto, la mascota crece; ancho, queda a la derecha del texto. Un toque abre la app. En Ajustes → Widget →
+"Tu nombre (opcional)" se elige cómo te llama el pasto.
 
-| Color        | Cuándo                                     | Número grande                         |
+Es el jardín de la app en chico: arriba el número y la frase; al fondo la cordillera; la mascota entre las hojas y,
+abajo, la tierra con el agua que le queda al suelo (el mismo % de la pantalla principal). El color del cielo dice qué
+toca:
+
+| Cielo        | Cuándo                                     | Número grande                         |
 | ------------ | ------------------------------------------ | ------------------------------------- |
 | Frambuesa    | hoy toca regar ("Tic tac" desde las 12:00) | minutos de riego                      |
 | Naranja      | el riego es mañana, o se pospuso           | 1 día / minutos pospuestos            |

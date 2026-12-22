@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/android-art.ts). No editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="340dp"
+    android:height="112dp"
+    android:viewportWidth="340"
+    android:viewportHeight="112">
+    <group>
+        <group android:translateX="60" android:translateY="-44" android:scaleX="0.86" android:scaleY="0.86">
+            <path android:pathData="M19 46a19 19 0 0 0 0 38h172a19 19 0 0 0 0 -38ZM23 54a23 23 0 1 0 46 0a23 23 0 1 0 -46 0ZM54 42a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM93 34a33 33 0 1 0 66 0a33 33 0 1 0 -66 0ZM142 52a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.09" />
+        </group>
+        <group android:translateX="196" android:translateY="-30" android:scaleX="0.8" android:scaleY="0.8">
+            <path android:pathData="M17 38a17 17 0 0 0 0 34h136a17 17 0 0 0 0 -34ZM22 46a22 22 0 1 0 44 0a22 22 0 1 0 -44 0ZM49 32a31 31 0 1 0 62 0a31 31 0 1 0 -62 0ZM95 42a25 25 0 1 0 50 0a25 25 0 1 0 -50 0Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.09" />
+        </group>
+        <group android:translateX="-60" android:translateY="-6" android:scaleX="0.8" android:scaleY="0.8">
+            <path android:pathData="M19 46a19 19 0 0 0 0 38h172a19 19 0 0 0 0 -38ZM23 54a23 23 0 1 0 46 0a23 23 0 1 0 -46 0ZM54 42a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM93 34a33 33 0 1 0 66 0a33 33 0 1 0 -66 0ZM142 52a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z"
+                android:fillColor="#ffffff"
+                android:fillAlpha="0.08" />
+        </group>
+        <path android:pathData="M4.8 45.3l-2 8M8.9 22.0l-2 8M21.7 60.2l-2 8M23.1 5.8l-2 8M35.7 46.5l-2 8M38.2 1.7l-2 8M44.8 32.0l-2 8M58.7 96.3l-2 8M60.6 19.7l-2 8M71.9 7.0l-2 8M74.7 44.4l-2 8M84.2 42.7l-2 8M95.0 87.9l-2 8M97.8 52.9l-2 8M107.4 72.1l-2 8M115.2 15.9l-2 8M121.9 82.4l-2 8M126.1 64.6l-2 8M133.5 70.2l-2 8M142.6 90.6l-2 8M152.5 66.0l-2 8M155.5 13.8l-2 8M165.3 51.7l-2 8M175.5 89.8l-2 8M177.7 73.1l-2 8M192.1 89.3l-2 8M192.6 1.5l-2 8M201.8 14.2l-2 8M213.5 70.6l-2 8M215.3 26.6l-2 8M225.9 68.8l-2 8M231.3 90.5l-2 8M240.6 87.4l-2 8M247.4 32.6l-2 8M256.7 92.0l-2 8M263.4 89.2l-2 8M269.4 99.6l-2 8M275.1 2.3l-2 8M285.3 4.5l-2 8M288.7 75.2l-2 8M299.1 93.9l-2 8M303.2 69.0l-2 8M312.8 2.2l-2 8M324.9 75.0l-2 8M326.7 49.2l-2 8M333.1 26.6l-2 8"
+            android:strokeAlpha="0.38"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="1.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

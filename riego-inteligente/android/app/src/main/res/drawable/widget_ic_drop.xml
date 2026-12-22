@@ -11,7 +11,7 @@
                 android:fillColor="#ffffff" />
         </group>
         <path android:pathData="M288 392 a98 98 0 1 0 196 0 a98 98 0 1 0 -196 0 Z"
-            android:fillColor="#e3365f"
+            android:fillColor="#b51d4e"
             android:strokeColor="#ffffff"
             android:strokeWidth="26"
             android:strokeLineCap="round"

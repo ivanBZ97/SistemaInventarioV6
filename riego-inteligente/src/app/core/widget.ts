@@ -4,10 +4,11 @@
 // widget nativo (android/.../widget) solo dibuja lo que reciba.
 import type { Evaluation, IrrigationEvent, ISODate, Settings, WaterState } from './models';
 import type { NextIrrigation } from './irrigation-core';
-import { minutesFor } from './irrigation-core';
+import { humidityPct, minutesFor } from './irrigation-core';
 import { addDays, diffDays, weekdayEs } from './dates';
 import { decimal } from './format';
 import { type Mood, lawnMood } from './lawn-mood';
+import { type ThresholdSettings, usefulWaterMm } from './soil-water';
 
 /** Color de fondo según lo que pide el pasto: regar, pronto, todo bien, lluvia o sin datos frescos. */
 export type WidgetTone = 'water' | 'soon' | 'ok' | 'rain' | 'idle';
@@ -29,6 +30,8 @@ export interface WidgetFrame {
   mascot: WidgetMascot;
   /** Lo mismo en palabras, para el lector de pantalla. */
   label: string;
+  /** Agua que queda en el suelo (%), la misma de la pantalla principal; falta si no hay datos. */
+  soil?: number;
 }
 
 /** Lo que la app y el worker le entregan al widget (JSON). */
@@ -54,7 +57,7 @@ export interface WidgetInput {
   state: Pick<WaterState, 'snoozedDate'>;
   /** Riegos anotados: el día que se regó, el pasto agradece. */
   irrigations: Pick<IrrigationEvent, 'date'>[];
-  settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin'>;
+  settings: Pick<Settings, 'userName' | 'sprinklerRateMmMin'> & ThresholdSettings;
   today: ISODate;
   now: Date;
 }
@@ -81,9 +84,14 @@ const LINES = {
 /** Desde esta hora, si aún no se riega, el pasto apura: "Tic tac". */
 export const WATER_LATE_HOUR = 12;
 
-/** Nombre para las frases: el primero que se escribió, sin espacios de más (máx. 16 letras). */
+/** Nombre para las frases: sin espacios de más (máx. 16 letras) y, si se escribió todo en mayúsculas, "CAMILA" → "Camila". */
 export function widgetName(settings: Pick<Settings, 'userName'>): string {
-  return (settings.userName ?? '').trim().replace(/\s+/g, ' ').slice(0, 16).trim();
+  const name = (settings.userName ?? '').trim().replace(/\s+/g, ' ').slice(0, 16).trim();
+  // Las iniciales ("JP") quedan como están.
+  const shouted = name.length > 2 && name === name.toLocaleUpperCase('es');
+  return shouted
+    ? name.toLocaleLowerCase('es').replace(/(^|[ -])(\p{L})/gu, (_, gap: string, c: string) => gap + c.toLocaleUpperCase('es'))
+    : name;
 }
 
 /** Una frase de la lista: cambia de un día a otro, pero no durante el día (el widget se redibuja seguido). */
@@ -221,39 +229,47 @@ function tomorrowFrame(input: WidgetInput, name: string): WidgetFrame | null {
   const { evaluation: ev, next, state, settings } = input;
   if (!ev || !next) return null;
   const date = addDays(ev.date, 1);
+  const soilAt = (deficitMm: number) => Math.round(humidityPct(deficitMm, usefulWaterMm(settings)));
   if (ev.status === 'irrigate' && state.snoozedDate !== ev.date) {
     const minutes = minutesFor(ev.projectedDeficitMm, settings.sprinklerRateMmMin);
     const mood = lawnMood(ev.projectedDeficitMm, ev.baseThresholdMm, 'irrigate');
-    return waterFrame(
-      date,
-      minutes,
-      mood,
-      mood === 'wilted' ? LINES.wilted : LINES.waterMorning,
-      name,
-      `Hoy toca regar: ${minutes} minutos.`,
-    );
+    return {
+      ...waterFrame(
+        date,
+        minutes,
+        mood,
+        mood === 'wilted' ? LINES.wilted : LINES.waterMorning,
+        name,
+        `Hoy toca regar: ${minutes} minutos.`,
+      ),
+      soil: soilAt(ev.projectedDeficitMm),
+    };
   }
   const day = next.timeline.find((d) => d.date === date);
   if (!day) return null;
   const mood = lawnMood(day.deficitMm, ev.baseThresholdMm, day.irrigate ? 'irrigate' : 'ok');
   if (next.date === date) {
-    return waterFrame(
-      date,
-      next.minutes,
-      mood,
-      mood === 'wilted' ? LINES.wilted : LINES.waterMorning,
-      name,
-      `Hoy toca regar: ${next.minutes} minutos.`,
-    );
+    return {
+      ...waterFrame(
+        date,
+        next.minutes,
+        mood,
+        mood === 'wilted' ? LINES.wilted : LINES.waterMorning,
+        name,
+        `Hoy toca regar: ${next.minutes} minutos.`,
+      ),
+      soil: soilAt(day.deficitMm),
+    };
   }
   const daysAhead = diffDays(next.date, date);
-  return daysAhead >= 1 ? waitFrame(date, daysAhead, next.date, mood, name, false) : null;
+  return daysAhead >= 1 ? { ...waitFrame(date, daysAhead, next.date, mood, name, false), soil: soilAt(day.deficitMm) } : null;
 }
 
 /** Lo que se le entrega al widget: hoy, mañana (si se puede prever) y el cuadro de reserva. */
 export function widgetData(input: WidgetInput): WidgetData {
   const name = widgetName(input.settings);
   const today = todayFrame(input, name);
+  if (input.evaluation) today.soil = Math.round(input.evaluation.humidityPct);
   const tomorrow = tomorrowFrame(input, name);
   return {
     v: WIDGET_DATA_VERSION,

@@ -1,12 +1,13 @@
 // Widget de la pantalla de inicio: qué muestra cada día (con el motor real) y su arte para Android.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as c from '../src/app/core/irrigation-core.ts';
 import * as w from '../src/app/core/widget.ts';
 import * as art from '../src/app/ui/mascot/android-art.ts';
 import { MASCOT_BOX, layoutHair } from '../src/app/ui/mascot/mascot-art.ts';
+import { SCENES } from '../src/app/ui/mascot/widget-scene.ts';
 
 process.env.TZ = 'America/Santiago';
 
@@ -161,6 +162,25 @@ test('el nombre se limpia y se acorta', () => {
   assert.equal(w.widgetName({ userName: '  Ana   María ' }), 'Ana María');
   assert.equal(w.widgetName({ userName: 'Maximiliano Andrés' }), 'Maximiliano Andr');
   assert.equal(w.widgetName({}), '');
+  // Escrito todo en mayúsculas no grita; las iniciales quedan igual.
+  assert.equal(w.widgetName({ userName: 'ÁNGELA PÍA' }), 'Ángela Pía');
+  assert.equal(w.widgetName({ userName: 'JP' }), 'JP');
+  assert.equal(w.widgetName({ userName: 'McKenna' }), 'McKenna');
+});
+
+test('el agua del suelo: la misma de la app hoy, y la que quedaría mañana', () => {
+  // Sin suelo elegido, el 100 % son 15 mm: con 9,6 de déficit queda 36 %; mañana, con 13,6, queda 9 %.
+  const dry = data(st({ deficitMm: 9.6 }), days(7)).frames;
+  assert.deepEqual([dry[0].soil, dry[1].soil], [36, 9]);
+  // Todo bien: 2 mm hoy (87 %) y 6 mañana (60 %).
+  const ok = data(st(), days(7)).frames;
+  assert.deepEqual([ok[0].soil, ok[1].soil], [87, 60]);
+  // Con el riego de mañana ya decidido (pospuesto) también se sabe.
+  assert.equal(data(st({ deficitMm: 9.6, snoozedDate: TODAY }), days(7)).frames[1].soil, 9);
+  // Sin clima no se inventa.
+  const none = w.widgetData({ evaluation: null, next: null, state: st(), irrigations: [], settings: S, today: TODAY, now: at(9) });
+  assert.equal(none.frames[0].soil, undefined);
+  assert.equal(none.idle.soil, undefined);
 });
 
 // ───────────── Arte ─────────────
@@ -169,8 +189,8 @@ const RES = join(process.cwd(), 'android/app/src/main/res');
 
 test('los dibujos de Android están al día con el generador (npm run android:art)', () => {
   const files = art.androidDrawables();
-  // El widget, y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
-  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4);
+  // El widget (cielo y capas del paisaje por color), y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
+  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length * 6 + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4);
   for (const [file, xml] of Object.entries(files)) {
     let current = null;
     try {
@@ -206,7 +226,38 @@ test('la mascota del widget: el mismo recorte para todos los ánimos, sin cortar
       }
     }
   }
-  assert.match(art.backgroundShape('water'), /android:startColor="#e3365f" android:endColor="#b8164b"/);
+});
+
+test('los textos blancos del widget se leen sobre el cielo de cada color', () => {
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const tone of art.WIDGET_TONES) {
+    const { top, mid } = SCENES[tone].sky;
+    for (const color of [top, mid]) {
+      const ratio = 1.05 / (luminance(color) + 0.05);
+      assert.ok(ratio >= 4.5, `${tone} ${color}: ${ratio.toFixed(2)}`);
+    }
+    assert.match(art.backgroundShape(tone), new RegExp(`startColor="${top}" android:centerColor="${mid}"`));
+  }
+});
+
+test('el widget nativo solo usa vistas permitidas y sus dibujos existen', () => {
+  const allowed = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView', 'ProgressBar'];
+  const java = readFileSync(join(process.cwd(), 'android/app/src/main/java/cl/riego/inteligente/widget/RiegoWidget.java'), 'utf8');
+  const has = (name) => existsSync(join(RES, `drawable/${name}.xml`));
+  for (const [, name] of java.matchAll(/R\.drawable\.(\w+)/g)) assert.ok(has(name), name);
+  for (const layout of ['widget_riego', 'widget_riego_wide']) {
+    const xml = readFileSync(join(RES, `layout/${layout}.xml`), 'utf8');
+    for (const [, tag] of xml.matchAll(/<([A-Z]\w+)/g)) assert.ok(allowed.includes(tag), `${layout}: ${tag}`);
+    for (const [, name] of xml.matchAll(/@drawable\/(\w+)/g)) assert.ok(has(name), `${layout}: ${name}`);
+    // Los dos tamaños tienen lo que RiegoWidget llena.
+    for (const [, id] of java.matchAll(/[^.]R\.id\.(\w+)/g))
+      if (id !== 'widget_text') assert.ok(xml.includes(`@+id/${id}"`), `${layout}: falta ${id}`);
+  }
 });
 
 test('el ícono de la app y la pantalla de inicio usan los dibujos generados', () => {

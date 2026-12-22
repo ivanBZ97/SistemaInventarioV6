@@ -18,6 +18,19 @@ import {
   faceOf,
   layoutHair,
 } from './mascot-art';
+import {
+  BACK_BOX,
+  FRONT_BOX,
+  LAND_BOX,
+  SCENES,
+  SKY_BOX,
+  SOIL_BOX,
+  backGrassTree,
+  frontGrassTree,
+  landTree,
+  skyTree,
+  soilTree,
+} from './widget-scene';
 
 const WHITE = '#ffffff';
 
@@ -30,7 +43,7 @@ type Fill =
   | { from: [x: number, y: number]; to: [x: number, y: number]; stops: Stop[] }
   | { center: [x: number, y: number]; radius: number; stops: Stop[] };
 
-interface Path {
+export interface Path {
   d: string;
   fill?: Fill;
   alpha?: number;
@@ -41,7 +54,7 @@ interface Path {
 }
 
 /** Grupo con la transformación de un VectorDrawable: escala y giro alrededor del origen, luego traslación. */
-interface Group {
+export interface Group {
   translate?: [number, number];
   rotate?: number;
   scale?: [number, number];
@@ -150,28 +163,19 @@ const DAISY: Group = {
 
 /** Las "z" del pasto dormido, arriba a la derecha (blancas: van sobre un fondo oscuro). */
 const SLEEP_Z: Path[] = [
-  { d: 'M198 84 L211 84 L198 98 L211 98', stroke: WHITE, width: 4 },
-  { d: 'M216 58 L226 58 L216 69 L226 69', stroke: WHITE, width: 3.4 },
+  { d: 'M192 90 L205 90 L192 104 L205 104', stroke: WHITE, width: 4 },
+  { d: 'M209 66 L219 66 L209 77 L219 77', stroke: WHITE, width: 3.4 },
 ];
 
 // ───────────── Widget ─────────────
 
-/** Fondo de cada estado (degradado de arriba hacia abajo): texto blanco encima. */
-export const TONE_COLORS: Record<WidgetTone, { top: string; bottom: string }> = {
-  water: { top: '#e3365f', bottom: '#b8164b' },
-  soon: { top: '#ef8a22', bottom: '#cf5f0b' },
-  ok: { top: '#3497e8', bottom: '#1f6fc6' },
-  rain: { top: '#607389', bottom: '#3f4f63' },
-  idle: { top: '#3a4660', bottom: '#232c3f' },
-};
-
 /** En el widget la melena va más corta: así la cara se ve más grande y el pasto cabe bajo el texto. */
-export const WIDGET_HAIR = 0.74;
+export const WIDGET_HAIR = 0.58;
 /**
- * Recorte de la mascota en el widget: de la punta de las hojas a un poco más abajo de la boca (el pasto se asoma desde el
+ * Recorte de la mascota en el widget: de la punta de las hojas casi hasta donde se apoya (el pasto de adelante tapa el
  * borde) y simétrico respecto del centro. Es el mismo para todos los ánimos: así no salta de lugar al cambiar de cara.
  */
-export const MASCOT_VIEW = { x: 8, y: 40, w: 224, h: 184 } as const;
+export const MASCOT_VIEW = { x: 16, y: 58, w: 208, h: 170 } as const;
 
 // ───────────── Iconos (Ionicons, licencia MIT) ─────────────
 
@@ -193,7 +197,7 @@ function iconTree(icon: WidgetIcon): Group {
       return {
         children: [
           { translate: [-34, -26], children: [{ d: ION.water, fill: WHITE }] },
-          { d: ellipsePath(386, 392, 98), fill: TONE_COLORS.water.top, stroke: WHITE, width: 26 },
+          { d: ellipsePath(386, 392, 98), fill: SCENES.water.sky.top, stroke: WHITE, width: 26 },
           { d: 'M386 338 v58', stroke: WHITE, width: 30 },
           { d: ellipsePath(386, 444, 17), fill: WHITE },
         ],
@@ -433,18 +437,42 @@ export function iconVector(icon: WidgetIcon): string {
   return vector(24, 24, { x: 0, y: 0, w: 512, h: 512 }, iconTree(icon));
 }
 
-/** Fondo de un estado: degradado vertical con las esquinas del sistema (ver values-v31/widget.xml). */
+/** Hasta dónde llega el cielo que va detrás de los textos (del alto de la tarjeta). */
+export const SKY_MID = 0.56;
+
+/** Cielo de un estado: degradado vertical con las esquinas del sistema (ver values-v31/widget.xml). */
 export function backgroundShape(tone: WidgetTone): string {
-  const c = TONE_COLORS[tone];
+  const { top, mid, low } = SCENES[tone].sky;
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     GENERATED,
     '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">',
-    `    <gradient android:angle="270" android:startColor="${c.top}" android:endColor="${c.bottom}" />`,
+    `    <gradient android:angle="270" android:startColor="${top}" android:centerColor="${mid}" android:centerY="${SKY_MID}" android:endColor="${low}" />`,
     '    <corners android:radius="@dimen/widget_radius" />',
     '</shape>',
     '',
   ].join('\n');
+}
+
+/** Las capas del paisaje, de atrás hacia adelante; la mascota va entre `back` y `front`. */
+export const WIDGET_LAYERS = {
+  sky: { box: SKY_BOX, tree: skyTree },
+  land: { box: LAND_BOX, tree: landTree },
+  back: { box: BACK_BOX, tree: backGrassTree },
+  front: { box: FRONT_BOX, tree: frontGrassTree },
+  soil: { box: SOIL_BOX, tree: soilTree },
+} as const;
+export type WidgetLayer = keyof typeof WIDGET_LAYERS;
+
+/** Una capa del paisaje: se dibuja a 1 dp por unidad y el widget la recorta a su ancho. */
+export function sceneVector(layer: WidgetLayer, tone: WidgetTone): string {
+  const { box, tree } = WIDGET_LAYERS[layer];
+  return vector(box.w, box.h, { x: 0, y: 0, ...box }, tree(tone));
+}
+
+export function sceneSvg(layer: WidgetLayer, tone: WidgetTone): string {
+  const { box, tree } = WIDGET_LAYERS[layer];
+  return svgOf(tree(tone), { x: 0, y: 0, ...box }, `w-${layer}-`, ' preserveAspectRatio="xMidYMax slice"');
 }
 
 export const WIDGET_TONES: WidgetTone[] = ['water', 'soon', 'ok', 'rain', 'idle'];
@@ -454,7 +482,10 @@ export const WIDGET_MASCOTS: WidgetMascot[] = ['happy', 'content', 'thirsty', 'w
 /** Todos los recursos dibujables: ruta dentro de `res/` → contenido. */
 export function androidDrawables(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const t of WIDGET_TONES) out[`drawable/widget_bg_${t}.xml`] = backgroundShape(t);
+  for (const t of WIDGET_TONES) {
+    out[`drawable/widget_bg_${t}.xml`] = backgroundShape(t);
+    for (const layer of Object.keys(WIDGET_LAYERS) as WidgetLayer[]) out[`drawable/widget_${layer}_${t}.xml`] = sceneVector(layer, t);
+  }
   for (const i of WIDGET_ICONS) out[`drawable/widget_ic_${i}.xml`] = iconVector(i);
   for (const m of WIDGET_MASCOTS) out[`drawable/widget_mascot_${m}.xml`] = mascotVector(m);
   const icon = { x: 0, y: 0, w: ICON_SIZE, h: ICON_SIZE };

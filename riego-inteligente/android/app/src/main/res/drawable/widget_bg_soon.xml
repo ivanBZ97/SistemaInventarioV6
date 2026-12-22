@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generado por `npm run android:art` (src/app/ui/mascot/android-art.ts). No editar a mano. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="#ef8a22" android:endColor="#cf5f0b" />
+    <gradient android:angle="270" android:startColor="#a8440f" android:centerColor="#bd560c" android:centerY="0.56" android:endColor="#ffd48a" />
     <corners android:radius="@dimen/widget_radius" />
 </shape>

@@ -6,8 +6,11 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextPaint;
+import android.util.DisplayMetrics;
 import android.util.SizeF;
 import android.util.TypedValue;
 import android.view.View;
@@ -19,8 +22,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Widget de la pantalla de inicio: la tarjeta de color con el número grande, la frase del pasto y el pasto mascota
- * asomándose desde abajo. Se redibuja cuando la app o el worker dejan datos nuevos y, además, cada 30 min (así cambia
+ * Widget de la pantalla de inicio: el jardín de la app en chico, con el número grande y la frase del pasto sobre el cielo,
+ * la mascota entre las hojas y el agua que queda en la tierra. Se redibuja cuando la app o el worker dejan datos nuevos y, además, cada 30 min (así cambia
  * de día aunque nadie lo actualice). Un toque abre la app.
  */
 public class RiegoWidget extends AppWidgetProvider {
@@ -30,6 +33,15 @@ public class RiegoWidget extends AppWidgetProvider {
 
     /** Más ancho que esto (respecto del alto): el pasto va a la derecha y el texto a la izquierda. */
     private static final float WIDE_RATIO = 1.6f;
+
+    /** Alto de la franja de tierra (widget_soil_height) y desde qué alto del widget se muestra. */
+    private static final float SOIL_DP = 27;
+    private static final float SOIL_MIN_DP = 160;
+    /** Más bajo que esto (y sin ser ancho) no cabe la frase; más angosto, tampoco el icono junto al número. */
+    private static final float PHRASE_MIN_DP = 145;
+    private static final float ICON_MIN_DP = 130;
+    /** Ancho de la mascota respecto de su alto (MASCOT_VIEW en android-art.ts). */
+    private static final float MASCOT_RATIO = 208f / 170;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -85,27 +97,61 @@ public class RiegoWidget extends AppWidgetProvider {
     private static RemoteViews build(Context context, WidgetFrames.Frame frame, float widthDp, float heightDp) {
         boolean wide = widthDp > 0 && heightDp > 0 && widthDp >= heightDp * WIDE_RATIO;
         RemoteViews views = new RemoteViews(context.getPackageName(), wide ? R.layout.widget_riego_wide : R.layout.widget_riego);
-        views.setInt(android.R.id.background, "setBackgroundResource", background(frame.tone));
+        scene(views, frame.tone);
         views.setImageViewResource(R.id.widget_icon, icon(frame.icon));
         views.setTextViewText(R.id.widget_value, frame.value);
         views.setTextViewText(R.id.widget_unit, frame.unit);
         views.setViewVisibility(R.id.widget_unit, frame.unit.isEmpty() ? View.GONE : View.VISIBLE);
         views.setTextViewText(R.id.widget_phrase, frame.phrase);
-        views.setViewVisibility(R.id.widget_phrase, frame.phrase.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean phrase = !frame.phrase.isEmpty() && (wide || heightDp <= 0 || heightDp >= PHRASE_MIN_DP);
+        views.setViewVisibility(R.id.widget_phrase, phrase ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_icon, widthDp > 0 && widthDp < ICON_MIN_DP ? View.GONE : View.VISIBLE);
         views.setImageViewResource(R.id.widget_mascot, mascot(frame.mascot));
-        views.setContentDescription(android.R.id.background, frame.label);
         views.setOnClickPendingIntent(android.R.id.background, openApp(context));
 
+        // El agua del suelo, si se conoce y la tarjeta no es muy baja (ahí manda el número).
+        boolean soil = frame.soil >= 0 && (heightDp <= 0 || heightDp >= SOIL_MIN_DP);
+        views.setViewVisibility(R.id.widget_soil, soil ? View.VISIBLE : View.GONE);
+        String soilText = context.getString(R.string.widget_soil, Math.max(0, frame.soil));
+        views.setContentDescription(android.R.id.background, soil ? frame.label + " " + soilText + "." : frame.label);
+        if (soil) {
+            views.setTextViewText(R.id.widget_soil_text, soilText);
+            views.setProgressBar(R.id.widget_moisture, 100, frame.soil, false);
+        }
+
         if (heightDp > 0) {
-            // Más alto, número más grande; y (Android 12+) el pasto crece con la tarjeta.
-            float valueSp = heightDp >= 220 ? 44 : heightDp >= 160 ? 36 : 32;
+            // Más alto, número más grande; y (Android 12+) la mascota ocupa lo que deja libre el texto.
+            float valueSp = heightDp >= 220 ? 48 : heightDp >= 160 ? 40 : 32;
             views.setTextViewTextSize(R.id.widget_value, TypedValue.COMPLEX_UNIT_SP, valueSp);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                float mascotDp = Math.max(60, Math.min(170, heightDp * (wide ? 0.62f : 0.54f)));
-                views.setViewLayoutHeight(R.id.widget_mascot, mascotDp, TypedValue.COMPLEX_UNIT_DIP);
+                float gardenDp = heightDp - (soil ? SOIL_DP : 0);
+                float mascotDp;
+                if (wide) {
+                    mascotDp = Math.min(gardenDp * 0.72f, widthDp * 0.34f);
+                    // El texto llega hasta donde empieza la mascota.
+                    float density = context.getResources().getDisplayMetrics().density;
+                    int end = Math.round((Math.max(56, mascotDp) * MASCOT_RATIO + 14) * density);
+                    views.setViewPadding(R.id.widget_text, Math.round(18 * density), Math.round(9 * density), end, 0);
+                } else {
+                    int lines = !phrase ? 0 : phraseWidthDp(context, frame.phrase) > widthDp - 20 ? 2 : 1;
+                    float fontScale = context.getResources().getConfiguration().fontScale;
+                    float textDp = (valueSp * 1.18f + lines * 17) * fontScale + 6;
+                    mascotDp = Math.min(gardenDp - textDp - 4, widthDp * 0.72f);
+                }
+                views.setViewLayoutHeight(R.id.widget_mascot, Math.max(56, Math.min(200, mascotDp)), TypedValue.COMPLEX_UNIT_DIP);
+                views.setViewLayoutHeight(R.id.widget_land, Math.max(40, gardenDp * 0.37f), TypedValue.COMPLEX_UNIT_DIP);
             }
         }
         return views;
+    }
+
+    /** Ancho de la frase en una línea (la letra de WidgetPhrase en widget.xml). */
+    private static float phraseWidthDp(Context context, String phrase) {
+        DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        TextPaint paint = new TextPaint();
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, metrics));
+        return paint.measureText(phrase) / metrics.density;
     }
 
     private static PendingIntent openApp(Context context) {
@@ -116,19 +162,33 @@ public class RiegoWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static int background(String tone) {
+    /** El paisaje del color del día. */
+    private static void scene(RemoteViews views, String tone) {
         switch (tone) {
             case "water":
-                return R.drawable.widget_bg_water;
+                paint(views, R.drawable.widget_bg_water, R.drawable.widget_sky_water, R.drawable.widget_land_water, R.drawable.widget_back_water, R.drawable.widget_front_water, R.drawable.widget_soil_water);
+                break;
             case "soon":
-                return R.drawable.widget_bg_soon;
+                paint(views, R.drawable.widget_bg_soon, R.drawable.widget_sky_soon, R.drawable.widget_land_soon, R.drawable.widget_back_soon, R.drawable.widget_front_soon, R.drawable.widget_soil_soon);
+                break;
             case "rain":
-                return R.drawable.widget_bg_rain;
+                paint(views, R.drawable.widget_bg_rain, R.drawable.widget_sky_rain, R.drawable.widget_land_rain, R.drawable.widget_back_rain, R.drawable.widget_front_rain, R.drawable.widget_soil_rain);
+                break;
             case "idle":
-                return R.drawable.widget_bg_idle;
+                paint(views, R.drawable.widget_bg_idle, R.drawable.widget_sky_idle, R.drawable.widget_land_idle, R.drawable.widget_back_idle, R.drawable.widget_front_idle, R.drawable.widget_soil_idle);
+                break;
             default:
-                return R.drawable.widget_bg_ok;
+                paint(views, R.drawable.widget_bg_ok, R.drawable.widget_sky_ok, R.drawable.widget_land_ok, R.drawable.widget_back_ok, R.drawable.widget_front_ok, R.drawable.widget_soil_ok);
         }
+    }
+
+    private static void paint(RemoteViews views, int sky, int skyArt, int land, int back, int front, int soil) {
+        views.setInt(android.R.id.background, "setBackgroundResource", sky);
+        views.setImageViewResource(R.id.widget_sky, skyArt);
+        views.setImageViewResource(R.id.widget_land, land);
+        views.setImageViewResource(R.id.widget_back, back);
+        views.setImageViewResource(R.id.widget_front, front);
+        views.setImageViewResource(R.id.widget_soil_art, soil);
     }
 
     private static int icon(String icon) {

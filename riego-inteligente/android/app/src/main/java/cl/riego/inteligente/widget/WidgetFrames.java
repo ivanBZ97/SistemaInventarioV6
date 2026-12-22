@@ -26,7 +26,7 @@ final class WidgetFrames {
 
     private WidgetFrames() {}
 
-    /** Un cuadro: fondo, icono, número con su unidad, frase del pasto, su ánimo y el texto para el lector de pantalla. */
+    /** Un cuadro: fondo, icono, número con su unidad, frase del pasto, su ánimo, el texto para el lector y el agua del suelo. */
     static final class Frame {
 
         final String tone;
@@ -36,8 +36,10 @@ final class WidgetFrames {
         final String phrase;
         final String mascot;
         final String label;
+        /** Agua que queda en el suelo (%), o -1 si no se sabe. */
+        final int soil;
 
-        Frame(String tone, String icon, String value, String unit, String phrase, String mascot, String label) {
+        Frame(String tone, String icon, String value, String unit, String phrase, String mascot, String label, int soil) {
             this.tone = tone;
             this.icon = icon;
             this.value = value;
@@ -45,6 +47,7 @@ final class WidgetFrames {
             this.phrase = phrase;
             this.mascot = mascot;
             this.label = label;
+            this.soil = soil;
         }
 
         static Frame from(JSONObject o) {
@@ -55,7 +58,8 @@ final class WidgetFrames {
                 o.optString("unit", ""),
                 o.optString("phrase", ""),
                 o.optString("mascot", "sleep"),
-                o.optString("label", "")
+                o.optString("label", ""),
+                o.optInt("soil", -1)
             );
         }
     }
@@ -90,7 +94,8 @@ final class WidgetFrames {
             "",
             context.getString(R.string.widget_idle_phrase),
             "sleep",
-            context.getString(R.string.widget_idle_label)
+            context.getString(R.string.widget_idle_label),
+            -1
         );
     }
 

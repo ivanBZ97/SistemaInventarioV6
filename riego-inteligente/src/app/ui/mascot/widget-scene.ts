@@ -1,0 +1,261 @@
+// El paisaje del widget de Android: el mismo jardín de la app (cordillera, colinas, pasto y tierra) teñido según lo que
+// pide el pasto ese día. Va en tres capas detrás y delante de la mascota: cielo (arriba), cerros (al fondo) y pasto con
+// tierra (adelante). Funciones puras que producen figuras; android-art.ts las convierte en SVG y en VectorDrawables.
+import type { WidgetTone } from '../../core/widget';
+import {
+  ANDES,
+  ANDES_SHADE,
+  ANDES_SNOW,
+  CLOUDS,
+  FOOTHILLS,
+  FRINGE,
+  GRASS_W,
+  HILL,
+  POPLARS,
+  RANGE_BOX,
+  ROOTS,
+  grassRow,
+  noise,
+  poplarPath,
+} from '../landscape/landscape-art';
+import type { Group, Path } from './android-art';
+import { ellipsePath } from './mascot-art';
+
+/** Degradado de arriba al horizonte: `top` y `mid` van detrás de los textos blancos; `low`, detrás de la cordillera. */
+export interface SkyColors {
+  top: string;
+  mid: string;
+  low: string;
+}
+
+interface SceneColors {
+  sky: SkyColors;
+  rock: [far: string, near: string];
+  snow: string;
+  foothill: string;
+  hill: string;
+  tree: string;
+  /** Pasto: hilera de atrás, hoja oscura, hoja clara y borde. */
+  grass: [back: string, dark: string, light: string, base: string];
+}
+
+/** Tierra: el fondo de la franja del agua. */
+export const SOIL_COLORS = { top: '#5f4130', bottom: '#4a3225' } as const;
+
+export const SCENES: Record<WidgetTone, SceneColors> = {
+  // Atardecer caluroso: el pasto tiene sed.
+  water: {
+    sky: { top: '#b51d4e', mid: '#cc3049', low: '#ffb27a' },
+    rock: ['#a8486e', '#7d3566'],
+    snow: '#ffd3c2',
+    foothill: '#b56a63',
+    hill: '#a98b4c',
+    tree: '#6f6a3c',
+    grass: ['#93903f', '#7f7d36', '#b9b45a', '#6f7033'],
+  },
+  // Arrebol: mañana toca.
+  soon: {
+    sky: { top: '#a8440f', mid: '#bd560c', low: '#ffd48a' },
+    rock: ['#a86a52', '#84504a'],
+    snow: '#ffe6c4',
+    foothill: '#ad8a5c',
+    hill: '#94a34f',
+    tree: '#567040',
+    grass: ['#6f9a45', '#5c883d', '#a5c661', '#517a38'],
+  },
+  ok: {
+    sky: { top: '#1259bf', mid: '#1c69c9', low: '#b9e0fb' },
+    rock: ['#8ea6d0', '#6f86b6'],
+    snow: '#ffffff',
+    foothill: '#8dc0a6',
+    hill: '#6fbf69',
+    tree: '#2f8a4e',
+    grass: ['#46a855', '#2d8a45', '#79d070', '#2b8443'],
+  },
+  rain: {
+    sky: { top: '#26364a', mid: '#43586f', low: '#9fb0c0' },
+    rock: ['#6d8097', '#55677f'],
+    snow: '#c8d4e0',
+    foothill: '#66857f',
+    hill: '#4d8a5c',
+    tree: '#2a5c44',
+    grass: ['#3c7f51', '#2c6a45', '#62a56a', '#2b6643'],
+  },
+  // Noche: sin datos recientes, el pasto duerme.
+  idle: {
+    sky: { top: '#0a1233', mid: '#16245a', low: '#3f5f9c' },
+    rock: ['#34477a', '#27345f'],
+    snow: '#a9bbe6',
+    foothill: '#2c4a66',
+    hill: '#24505a',
+    tree: '#173a45',
+    grass: ['#235a56', '#1b4a4a', '#3b7c6c', '#1a4645'],
+  },
+};
+
+// ───────────── Cielo ─────────────
+
+/** Lienzo del cielo. En un widget cuadrado se ve el centro; en uno ancho, entero. */
+export const SKY_BOX = { w: 340, h: 112 } as const;
+
+const WHITE = '#ffffff';
+
+/** Resplandor redondo que se apaga hacia afuera. */
+const glow = (x: number, y: number, r: number, color: string, alpha: number): Path => ({
+  d: ellipsePath(x, y, r),
+  fill: {
+    center: [x, y],
+    radius: r,
+    stops: [
+      [0, color, alpha],
+      [1, color, 0],
+    ],
+  },
+});
+
+/** Nube tenue: queda detrás de los textos, así que apenas aclara el cielo. */
+const cloud = (kind: number, x: number, y: number, scale: number, alpha: number): Group => ({
+  translate: [x, y],
+  scale: [scale, scale],
+  children: [{ d: CLOUDS[kind].d, fill: WHITE, alpha }],
+});
+
+const rain = (count: number): Path => ({
+  d: Array.from({ length: count }, (_, i) => {
+    const x = ((i + noise(i + 11)) / count) * SKY_BOX.w;
+    const y = noise(i + 47) * (SKY_BOX.h - 12);
+    return `M${x.toFixed(1)} ${y.toFixed(1)}l-2 8`;
+  }).join(''),
+  stroke: WHITE,
+  width: 1.2,
+  alpha: 0.38,
+});
+
+const stars = (count: number): Path => ({
+  d: Array.from({ length: count }, (_, i) => {
+    const x = ((i + noise(i + 5)) / count) * SKY_BOX.w;
+    return ellipsePath(x, 4 + noise(i + 71) * (SKY_BOX.h - 30), 0.6 + noise(i + 31) * 0.7);
+  }).join(''),
+  fill: WHITE,
+  alpha: 0.8,
+});
+
+export function skyTree(tone: WidgetTone): Group {
+  switch (tone) {
+    case 'water':
+      // El sol, bajo y grande, se pone tras la cordillera: su brillo queda bajo los textos.
+      return { children: [glow(210, 72, 25, '#ffc56b', 0.7), { d: ellipsePath(210, 72, 10), fill: '#fff0c2' }] };
+    case 'soon':
+      return { children: [glow(130, 72, 25, '#ffdf90', 0.75), { d: ellipsePath(130, 72, 10), fill: '#fff6d6' }] };
+    case 'ok':
+      return { children: [cloud(1, 196, -26, 0.66, 0.12), cloud(0, 28, 44, 0.6, 0.12), cloud(2, 268, 62, 0.5, 0.3)] };
+    case 'rain':
+      return { children: [cloud(1, 60, -44, 0.86, 0.09), cloud(0, 196, -30, 0.8, 0.09), cloud(1, -60, -6, 0.8, 0.08), rain(46)] };
+    case 'idle':
+      return { children: [stars(38)] };
+  }
+}
+
+// ───────────── Cerros ─────────────
+
+const LAND_SCALE = 0.425;
+/** Lienzo de la cordillera y las colinas, con el pasto de atrás al pie. */
+export const LAND_BOX = { w: 340, h: 94 } as const;
+
+const back = grassRow(3, 74, 12, 24, 9);
+const front = grassRow(8, 64, 9, 17, 9);
+
+export function landTree(tone: WidgetTone): Group {
+  const c = SCENES[tone];
+  return {
+    children: [
+      {
+        scale: [LAND_SCALE, LAND_SCALE],
+        children: [
+          {
+            d: ANDES,
+            fill: {
+              from: [0, 30],
+              to: [0, RANGE_BOX.h],
+              stops: [
+                [0, c.rock[1]],
+                [1, c.rock[0]],
+              ],
+            },
+          },
+          { d: ANDES_SNOW, fill: c.snow },
+          { d: ANDES_SHADE, fill: c.rock[1], alpha: 0.35 },
+          { d: FOOTHILLS, fill: c.foothill },
+          { d: HILL, fill: c.hill },
+          ...POPLARS.map((p): Group => ({ translate: [p.x, p.y], children: [{ d: poplarPath(p.h), fill: c.tree }] })),
+        ],
+      },
+    ],
+  };
+}
+
+// ───────────── Pasto y tierra ─────────────
+
+/** Lienzo de cada hilera de pasto. Las de adelante son bajas: no le tapan la boca a la mascota. */
+export const BACK_BOX = { w: 340, h: 30 } as const;
+export const FRONT_BOX = { w: 340, h: 20 } as const;
+/** Dónde nacen las hojas de adelante: bajo esa línea sigue el césped hasta el borde. */
+const ROOT_LINE = 17;
+
+export function backGrassTree(tone: WidgetTone): Group {
+  const c = SCENES[tone].grass;
+  const scale = BACK_BOX.w / GRASS_W;
+  return {
+    children: [
+      { translate: [0, 24 - back.h * scale], scale: [scale, scale], children: [{ d: back.dark + back.light, fill: c[0] }] },
+      { d: `M0 22H${BACK_BOX.w}V${BACK_BOX.h}H0Z`, fill: c[0] },
+    ],
+  };
+}
+
+export function frontGrassTree(tone: WidgetTone): Group {
+  const [, dark, light, base] = SCENES[tone].grass;
+  const scale = FRONT_BOX.w / GRASS_W;
+  return {
+    children: [
+      {
+        translate: [0, ROOT_LINE - front.h * scale],
+        scale: [scale, scale],
+        children: [
+          { d: front.dark, fill: dark },
+          { d: front.light, fill: light },
+        ],
+      },
+      { d: `M0 ${ROOT_LINE - 2}H${FRONT_BOX.w}V${FRONT_BOX.h}H0Z`, fill: base },
+    ],
+  };
+}
+
+/** Lienzo de la tierra, con el borde del pasto colgando y raíces finas. */
+export const SOIL_BOX = { w: 340, h: 28 } as const;
+
+export function soilTree(tone: WidgetTone): Group {
+  const scale = SOIL_BOX.w / GRASS_W;
+  return {
+    children: [
+      {
+        d: `M0 0H${SOIL_BOX.w}V${SOIL_BOX.h}H0Z`,
+        fill: {
+          from: [0, 0],
+          to: [0, SOIL_BOX.h],
+          stops: [
+            [0, SOIL_COLORS.top],
+            [1, SOIL_COLORS.bottom],
+          ],
+        },
+      },
+      {
+        scale: [scale, scale],
+        children: [
+          { d: ROOTS, stroke: '#a98468', width: 1.3, alpha: 0.35 },
+          { d: FRINGE, fill: SCENES[tone].grass[3] },
+        ],
+      },
+    ],
+  };
+}

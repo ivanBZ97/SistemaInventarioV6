@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/android-art.ts). No editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="340dp"
+    android:height="112dp"
+    android:viewportWidth="340"
+    android:viewportHeight="112">
+    <group>
+        <path android:pathData="M105 72 a25 25 0 1 0 50 0 a25 25 0 1 0 -50 0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="130" android:centerY="72" android:gradientRadius="25">
+                    <item android:offset="0" android:color="#bfffdf90" />
+                    <item android:offset="1" android:color="#00ffdf90" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M120 72 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z"
+            android:fillColor="#fff6d6" />
+    </group>
+</vector>
