@@ -44,10 +44,12 @@ import { lawnMessages } from '../../core/lawn-mood';
 import { lawnWeatherView } from '../../core/lawn-weather';
 import { LocationService } from '../../core/location.service';
 import type { CareKind, OverseedArea } from '../../core/models';
-import { deficitOf, humidityOf, thresholdOf } from '../../core/soil-status';
+import { flowersFor, progressView } from '../../core/progress';
+import { deficitOf, humidityOf, normalThresholdOf, thresholdOf } from '../../core/soil-status';
 import { APK_URL } from '../../core/update';
 import { UpdateService } from '../../core/update.service';
 import { wateringRate } from '../../core/zones';
+import { AchievementsService } from '../../ui/achievements.service';
 import { BalanceChangesService } from '../../ui/balance-changes.service';
 import { CareSheetComponent } from '../../ui/care-sheet/care-sheet.component';
 import { GardenService } from '../../ui/garden.service';
@@ -66,6 +68,7 @@ import { AdjustSheetComponent } from './adjust-sheet/adjust-sheet.component';
 import { BalanceCardComponent } from './cards/balance-card.component';
 import { ForecastCardComponent } from './cards/forecast-card.component';
 import { RainCardComponent } from './cards/rain-card.component';
+import { StreakCardComponent } from './cards/streak-card.component';
 import { WeatherCardComponent } from './cards/weather-card.component';
 import {
   dataSources,
@@ -118,6 +121,7 @@ const LIVE_REFRESH_MS = 10 * 60_000;
     RainCardComponent,
     SkyBackdropComponent,
     SoilTankComponent,
+    StreakCardComponent,
     WateringBarComponent,
     WeatherCardComponent,
   ],
@@ -129,6 +133,7 @@ const LIVE_REFRESH_MS = 10 * 60_000;
 })
 export class DashboardPage implements OnInit, OnDestroy {
   private engine = inject(IrrigationEngineService);
+  private achievements = inject(AchievementsService);
   private changes = inject(BalanceChangesService);
   private location = inject(LocationService);
   private alerts = inject(AlertController);
@@ -201,7 +206,16 @@ export class DashboardPage implements OnInit, OnDestroy {
   /** Humedad a la que toca regar. */
   readonly thresholdPct = computed(() => humidityOf(this.snap(), thresholdOf(this.snap())));
   readonly mood = computed(() => this.garden.moodAt(this.deficit()));
-  readonly messages = computed(() => lawnMessages(this.mood(), this.garden.scene(), this.garden.evaluation()));
+  readonly messages = computed(() => {
+    const news = this.achievements.news();
+    return [...(news ? [news] : []), ...lawnMessages(this.mood(), this.garden.scene(), this.garden.evaluation())];
+  });
+  readonly streak = computed(() => {
+    const s = this.snap();
+    return s && progressView(s.progress, { ...s, thresholdMm: normalThresholdOf(s) });
+  });
+  /** Las flores de la racha. */
+  readonly flowers = computed(() => flowersFor(this.streak()?.days ?? 0));
 
   // ───────────── Tarjetas ─────────────
   readonly live = computed(() => liveRainView(this.snap(), this.now()));

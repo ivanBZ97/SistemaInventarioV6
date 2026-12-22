@@ -75,6 +75,7 @@
     [scene]="garden.scene()"
     [night]="garden.night()"
     [messages]="messages()"
+    [flowers]="flowers()"
     [sprinkling]="!!watering.timer()?.runningSince"
     [pauseHidden]="true"
     (appInView)="gardenVisible.set($event)"
@@ -199,6 +200,11 @@
           </div>
         }
       </div>
+
+      @if (streak(); as p) {
+        <h2 class="section md-title-medium">Racha de tu pasto</h2>
+        <app-streak-card [view]="p" />
+      }
 
       <!-- Balance 7 días -->
       <h2 class="section md-title-medium">Balance de 7 días</h2>

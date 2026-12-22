@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, type OnDestroy, computed, effect, input, signal } from '@angular/core';
 import type { Mood, Scene } from '../../core/lawn-mood';
+import type { FlowerKind } from '../../core/progress';
+import { FlowerComponent } from '../flower/flower.component';
 import { GluePipe } from '../glue.pipe';
 import { GrassComponent } from '../landscape/grass.component';
 import { HorizonComponent } from '../landscape/horizon.component';
@@ -19,13 +21,26 @@ const DROPS = Array.from({ length: 26 }, (_, i) => ({
   delay: -noise(i + 85) * 0.9,
 }));
 
-/** Margaritas del pasto contento (en % del ancho y píxeles desde el borde de abajo). */
-const FLOWERS = [
-  { x: 6, y: 62, s: 0.8 },
-  { x: 58, y: 58, s: 0.75 },
-  { x: 70, y: 26, s: 1 },
-  { x: 84, y: 66, s: 0.7 },
-  { x: 92, y: 34, s: 0.95 },
+/**
+ * Dónde nace cada flor (en % del ancho y píxeles desde el borde de abajo), de la más lejana a la más cercana. Las
+ * margaritas salen con el pasto contento; las demás, con la racha.
+ */
+const FLOWERS: { kind: FlowerKind; x: number; y: number; s: number }[] = [
+  { kind: 'violet', x: 78, y: 78, s: 0.65 },
+  { kind: 'daisy', x: 84, y: 66, s: 0.7 },
+  { kind: 'sunflower', x: 95, y: 64, s: 1.1 },
+  { kind: 'daisy', x: 6, y: 62, s: 0.8 },
+  { kind: 'poppy', x: 66, y: 60, s: 0.75 },
+  { kind: 'daisy', x: 58, y: 58, s: 0.75 },
+  { kind: 'tulip', x: 75, y: 50, s: 0.85 },
+  { kind: 'violet', x: 90, y: 44, s: 0.8 },
+  { kind: 'copihue', x: 82, y: 38, s: 1.1 },
+  { kind: 'daisy', x: 92, y: 34, s: 0.95 },
+  { kind: 'poppy', x: 62, y: 32, s: 0.95 },
+  { kind: 'daisy', x: 70, y: 26, s: 1 },
+  { kind: 'tulip', x: 88, y: 18, s: 1.1 },
+  { kind: 'violet', x: 77, y: 16, s: 0.95 },
+  { kind: 'sunflower', x: 55, y: 14, s: 1.4 },
 ];
 
 /**
@@ -35,30 +50,15 @@ const FLOWERS = [
  */
 @Component({
   selector: 'app-lawn-hero',
-  imports: [GluePipe, GrassComponent, HorizonComponent, MascotComponent],
+  imports: [FlowerComponent, GluePipe, GrassComponent, HorizonComponent, MascotComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-horizon [scene]="scene()" />
     <div class="lawn">
       <app-grass class="g3" [row]="3" />
       <app-grass class="g2" [row]="2" />
-      @if (shownMood() === 'happy' || shownMood() === 'sleep') {
-        @for (f of flowers; track f.x) {
-          <svg
-            class="flower"
-            aria-hidden="true"
-            viewBox="-10 -10 20 30"
-            [style.left.%]="f.x"
-            [style.bottom.px]="f.y"
-            [style.width.px]="18 * f.s"
-          >
-            <path class="stem" d="M0 0V20" />
-            @for (a of [0, 60, 120, 180, 240, 300]; track a) {
-              <ellipse class="petal" cy="-5" rx="2.8" ry="4.4" [attr.transform]="'rotate(' + a + ')'" />
-            }
-            <circle class="pistil" r="3" />
-          </svg>
-        }
+      @for (f of grown(); track $index) {
+        <app-flower [kind]="f.kind" [style.left.%]="f.x" [style.bottom.px]="f.y" [style.width.px]="18 * f.s" />
       }
       <div class="actors">
         @if (watering() && !night()) {
@@ -101,6 +101,8 @@ export class LawnHeroComponent implements OnDestroy {
   readonly mood = input.required<Mood>();
   readonly scene = input.required<Scene>();
   readonly messages = input<string[]>([]);
+  /** Flores que nacieron con la racha. */
+  readonly flowers = input<FlowerKind[]>([]);
   /** De noche, si está bien, el pasto duerme. */
   readonly night = input(false);
   /** Más bajo, para las hojas inferiores. */
@@ -119,6 +121,10 @@ export class LawnHeroComponent implements OnDestroy {
     if (this.watering()) return 'happy';
     return this.night() && !this.awake() && (mood === 'happy' || mood === 'content') ? 'sleep' : mood;
   });
+  protected readonly grown = computed(() => {
+    const happy = this.shownMood() === 'happy' || this.shownMood() === 'sleep';
+    return FLOWERS.filter((f) => (f.kind === 'daisy' ? happy : this.flowers().includes(f.kind)));
+  });
   /** Color del pasto: verde, seco o muy seco. */
   protected readonly dryness = computed(() => {
     const mood = this.watering() ? 'happy' : this.mood();
@@ -132,7 +138,6 @@ export class LawnHeroComponent implements OnDestroy {
   });
 
   protected readonly drops = DROPS;
-  protected readonly flowers = FLOWERS;
   protected readonly rainbow = ['#ff6b6b', '#ffb44a', '#ffe766', '#6fdc7d', '#58b7ff', '#a78bfa'];
   private splashTimer: ReturnType<typeof setTimeout> | undefined;
   private awakeTimer: ReturnType<typeof setTimeout> | undefined;

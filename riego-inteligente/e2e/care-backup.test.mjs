@@ -75,3 +75,19 @@ test('copia de seguridad: guarda sin claves, restaura tras confirmar y se puede 
   assert.deepEqual(await app.stored('settings'), changed);
   await app.close();
 });
+
+test('racha: nacen flores, el pasto celebra los logros una vez y la tarjeta los muestra', async () => {
+  const data = seed();
+  Object.assign(data, { state: { ...data.state, deficitMm: 1 }, progress: { from: day(-12), dry: [], earned: {} } });
+  const app = await open('/dashboard', { data });
+  assert.match(await app.text('app-lawn-hero'), /¡Ya tienes \d logros!/);
+  assert.match(await app.text('app-streak-card'), /13 días\s+seguidos sin pasar sed[\s\S]*Mañana nacen amapolas/);
+  assert.equal(await app.page.locator('app-streak-card li.open').count(), 2);
+  await app.page.locator('app-streak-card').getByRole('button').click();
+  await app.settle();
+  assert.match(await app.text('app-streak-card'), /Semana verde/);
+  await app.page.reload();
+  await app.settle();
+  assert.doesNotMatch(await app.text('app-lawn-hero'), /logro/);
+  await app.close();
+});

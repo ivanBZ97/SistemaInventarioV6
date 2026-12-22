@@ -34,6 +34,7 @@ const user = () => ({
   irrigations: [{ date: '2026-11-07', at: '2026-11-07T10:00:00.000Z', mm: 9.3, source: 'manual' }],
   rainOverrides: { '2026-11-06': 2.4 },
   care: { mow: { done: ['2026-11-01'] } },
+  progress: { from: '2026-10-01', dry: ['2026-10-20'], earned: { first: '2026-10-02' } },
 });
 const samples = [{ t: NOW.getTime() - 3_600_000, temp: 19 }];
 const file = (change = (b) => b) => JSON.stringify(change(JSON.parse(JSON.stringify(createBackup(user(), samples, NOW)))));
@@ -47,12 +48,12 @@ test('la copia lleva todo menos las claves y los avisos de este teléfono', () =
   assert.ok(!text.includes('lastMorningScheduledFor'));
 
   const { data, createdAt } = parseBackup(text);
-  const { state, history, irrigations, rainOverrides, care } = user();
+  const { state, history, irrigations, rainOverrides, care, progress } = user();
   delete state.lastMorningScheduledFor;
   assert.equal(createdAt, NOW.toISOString());
   assert.deepEqual(
     { ...data, settings: null },
-    { settings: null, state, history, irrigations, rainOverrides, care, sensorHistory: samples },
+    { settings: null, state, history, irrigations, rainOverrides, care, progress, sensorHistory: samples },
   );
   assert.equal(data.settings.userName, 'Camila');
   assert.equal(data.settings.soilSensor.wetPct, 80);
@@ -120,6 +121,7 @@ test('lo que venga malo en una lista se descarta sin perder el resto', () => {
       b.data.history = 'nada';
       b.data.rainOverrides = { '2026-11-06': 2.4, siempre: 4, '2026-11-05': 'mucho' };
       b.data.care = { mow: { done: ['2026-11-01'] }, feed: { done: 'nunca' } };
+      b.data.progress = { from: 'ayer', dry: 'nunca', earned: { first: '2026-10-02', week: 3 } };
       delete b.data.sensorHistory;
       return b;
     }),
@@ -128,6 +130,7 @@ test('lo que venga malo en una lista se descarta sin perder el resto', () => {
   assert.deepEqual(data.history, []);
   assert.deepEqual(data.rainOverrides, { '2026-11-06': 2.4 });
   assert.deepEqual(data.care, { mow: { done: ['2026-11-01'] } });
+  assert.deepEqual(data.progress, { dry: [], earned: { first: '2026-10-02' } });
   assert.deepEqual(data.sensorHistory, []);
   // Un número inservible queda con su valor por defecto: la app siempre puede calcular.
   const { settings } = restoredData({ data }, DEFAULT_SETTINGS, DEFAULT_SETTINGS);

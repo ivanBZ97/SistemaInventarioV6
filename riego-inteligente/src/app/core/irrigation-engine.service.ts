@@ -37,6 +37,7 @@ import {
   weatherNeededFrom,
 } from './water-balance';
 import { exposureFactor, wateringArea, wateringRate } from './zones';
+import { NO_PROGRESS, type Progress, updateProgress } from './progress';
 import type { RunnerSnapshot } from './runner-protocol';
 import type {
   CareKind,
@@ -77,6 +78,8 @@ export interface Snapshot {
   month: MonthSummary;
   /** Cortes y abonos del pasto. */
   care: LawnCare;
+  /** Racha y logros. */
+  progress: Progress;
   overseedDaysLeft: number;
   staleWeather: boolean;
   elevationM: number | null;
@@ -311,7 +314,7 @@ export class IrrigationEngineService {
   }
 
   /** Reemplaza todos los datos del usuario y recalcula. */
-  importData({ settings, state, history, irrigations, rainOverrides, care }: UserData): Promise<Snapshot> {
+  importData({ settings, state, history, irrigations, rainOverrides, care, progress }: UserData): Promise<Snapshot> {
     return this.exclusive(async () => {
       this.lastRegistered = null;
       await Promise.all([
@@ -321,6 +324,7 @@ export class IrrigationEngineService {
         this.saveIrrigations(irrigations),
         this.storage.set(STORAGE.rainOverrides, rainOverrides),
         this.storage.set(STORAGE.care, care),
+        this.storage.set(STORAGE.progress, progress),
       ]);
       return this.recalculate();
     });
@@ -377,7 +381,7 @@ export class IrrigationEngineService {
   // ───────────── Implementación ─────────────
 
   private async load(): Promise<UserData> {
-    const [settings, state, history, irrigations, rainOverrides, care] = await Promise.all([
+    const [settings, state, history, irrigations, rainOverrides, care, progress] = await Promise.all([
       this.storage.get<Partial<Settings>>(STORAGE.settings, {}),
       this.storage.get<WaterState>(STORAGE.state, {
         deficitMm: 0, // suelo en capacidad de campo tras un riego profundo
@@ -388,8 +392,9 @@ export class IrrigationEngineService {
       this.storage.get<IrrigationEvent[]>(STORAGE.irrigations, []),
       this.storage.get<RainOverrides>(STORAGE.rainOverrides, {}),
       this.storage.get<LawnCare>(STORAGE.care, {}),
+      this.storage.get<Progress>(STORAGE.progress, NO_PROGRESS),
     ]);
-    return { settings: { ...DEFAULT_SETTINGS, ...settings }, state, history, irrigations, rainOverrides, care };
+    return { settings: { ...DEFAULT_SETTINGS, ...settings }, state, history, irrigations, rainOverrides, care, progress };
   }
 
   private async saveIrrigations(irrigations: IrrigationEvent[]): Promise<void> {
@@ -407,7 +412,7 @@ export class IrrigationEngineService {
 
   private async recalculate(forceWeather = false): Promise<Snapshot> {
     const today = toISODate(new Date());
-    const { settings, state: stored, history: storedHistory, irrigations, rainOverrides, care } = await this.load();
+    const { settings, state: stored, history: storedHistory, irrigations, rainOverrides, care, progress: saved } = await this.load();
 
     let weather: WeatherResult = NO_WEATHER;
     let error: string | null = null;
@@ -463,6 +468,9 @@ export class IrrigationEngineService {
     }
     await this.storage.set(STORAGE.state, state);
 
+    const progress = updateProgress(saved, { history, state, irrigations, care, thresholdMm: baseThreshold(settings), today });
+    if (JSON.stringify(progress) !== JSON.stringify(saved)) await this.storage.set(STORAGE.progress, progress);
+
     const snap: Snapshot = {
       settings,
       state,
@@ -476,6 +484,7 @@ export class IrrigationEngineService {
       irrigations,
       month: monthSummary(today, history, irrigations, wateringArea(settings)),
       care,
+      progress,
       overseedDaysLeft: overseedDaysLeft(state, today),
       staleWeather: weather.stale,
       elevationM: weather.elevationM,

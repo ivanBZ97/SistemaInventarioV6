@@ -66,18 +66,9 @@ app-mascot {
   }
 }
 
-.flower {
+app-flower {
   position: absolute;
-  .stem {
-    stroke: var(--g2-1);
-    stroke-width: 1.6;
-  }
-  .petal {
-    fill: #ffffff;
-  }
-  .pistil {
-    fill: #ffc93c;
-  }
+  --flower-stem: var(--g2-1);
 }
 
 // ───────── Riego ─────────

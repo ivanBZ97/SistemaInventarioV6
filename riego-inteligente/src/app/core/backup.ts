@@ -4,6 +4,7 @@
 import { toISODate } from './dates';
 import type { SensorSample } from './sensor-history';
 import type { DayRecord, IrrigationEvent, ISODate, LawnCare, Settings, SoilSensorConfig, WaterState } from './models';
+import type { Progress } from './progress';
 import type { RainOverrides } from './water-balance';
 
 /** Los datos del usuario, tal como los guarda la app. */
@@ -14,6 +15,7 @@ export interface UserData {
   irrigations: IrrigationEvent[];
   rainOverrides: RainOverrides;
   care: LawnCare;
+  progress: Progress;
 }
 
 export interface Backup {
@@ -82,6 +84,16 @@ function validSettings(value: unknown): Partial<Settings> {
   return settings;
 }
 
+/** Racha y logros; las copias de versiones anteriores no los traen (se vuelven a deducir de los registros). */
+function validProgress(value: unknown): Progress {
+  const { from, dry, earned } = isObject(value) ? value : {};
+  return {
+    ...(isDay(from) ? { from } : {}),
+    dry: Array.isArray(dry) ? dry.filter(isDay) : [],
+    earned: isObject(earned) ? Object.fromEntries(Object.entries(earned).filter(([, day]) => isDay(day))) : {},
+  };
+}
+
 /** Lee el archivo. Lanza `BackupError` si no es una copia de esta app o está dañada. */
 export function parseBackup(text: string): Backup {
   let json: unknown;
@@ -114,6 +126,7 @@ export function parseBackup(text: string): Backup {
       care: Object.fromEntries(
         Object.entries(care).filter(([, task]) => isObject(task) && Array.isArray(task['done']) && task['done'].every(isDay)),
       ),
+      progress: validProgress(data['progress']),
       sensorHistory: listOf<SensorSample>(data['sensorHistory'], (s) => isNumber(s['t'])),
     },
   };
@@ -129,7 +142,7 @@ function sensorWithKeys(saved: SoilSensorConfig, current: SoilSensorConfig | und
 
 /** Lo que queda en la app al restaurar: todo lo de la copia, salvo las claves, que son las de este teléfono. */
 export function restoredData({ data }: Backup, current: Settings, defaults: Settings): UserData {
-  const { settings, state, history, irrigations, rainOverrides, care } = data;
+  const { settings, state, history, irrigations, rainOverrides, care, progress } = data;
   const { dmcAuth, agromet, soilSensor } = current;
   return {
     settings: {
@@ -145,5 +158,6 @@ export function restoredData({ data }: Backup, current: Settings, defaults: Sett
     irrigations,
     rainOverrides,
     care,
+    progress,
   };
 }

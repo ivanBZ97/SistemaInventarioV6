@@ -12,6 +12,10 @@ export const STORAGE = {
   rainOverrides: 'rainOverrides',
   /** Cortes y abonos del pasto. */
   care: 'care',
+  /** Racha y logros. */
+  progress: 'progress',
+  /** Logros que el pasto ya celebró. */
+  celebrated: 'celebrated',
   weatherCache: 'weatherCache',
   /** Lecturas de la estación DMC elegida y de la de respaldo. */
   dmcStore: 'dmcStore',
