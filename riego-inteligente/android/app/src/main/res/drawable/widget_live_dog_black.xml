@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/widget-motion.ts). No editar a mano. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/widget_dog_black">
+    <target android:name="tail">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="-15" android:valueTo="15" android:duration="240" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="eyes">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="1" android:valueTo="0.08" android:duration="2400" android:repeatCount="infinite" android:repeatMode="reverse">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.955 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="earNear">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="-7" android:duration="1200" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tongue">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="1" android:valueTo="0.8" android:duration="300" android:repeatCount="infinite" android:repeatMode="reverse" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="walk">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.36 0L0.5 -300L0.56 -300L0.65 -140L0.77 -140L0.84 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="face">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueType="floatType" android:valueFrom="1" android:valueTo="-1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.545 0L0.552 1L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="leg0">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.36 0L0.3635 -16.97056L0.367 -24L0.3705 -16.97056L0.374 0L0.3775 16.97056L0.381 24L0.3845 16.97056L0.388 0L0.3915 -16.97056L0.395 -24L0.3985 -16.97056L0.402 0L0.4055 16.97056L0.409 24L0.4125 16.97056L0.416 0L0.4195 -16.97056L0.423 -24L0.4265 -16.97056L0.43 0L0.4335 16.97056L0.437 24L0.4405 16.97056L0.444 0L0.4475 -16.97056L0.451 -24L0.4545 -16.97056L0.458 0L0.4615 16.97056L0.465 24L0.4685 16.97056L0.472 0L0.4755 -16.97056L0.479 -24L0.4825 -16.97056L0.486 0L0.4895 16.97056L0.493 24L0.4965 16.97056L0.5 0L0.56 0L0.56375 -16.97056L0.5675 -24L0.57125 -16.97056L0.575 0L0.57875 16.97056L0.5825 24L0.58625 16.97056L0.59 0L0.59375 -16.97056L0.5975 -24L0.60125 -16.97056L0.605 0L0.60875 16.97056L0.6125 24L0.61625 16.97056L0.62 0L0.62375 -16.97056L0.6275 -24L0.63125 -16.97056L0.635 0L0.63875 16.97056L0.6425 24L0.64625 16.97056L0.65 0L0.77 0L0.77292 -16.97056L0.77583 -24L0.77875 -16.97056L0.78167 0L0.78458 16.97056L0.7875 24L0.79042 16.97056L0.79333 0L0.79625 -16.97056L0.79917 -24L0.80208 -16.97056L0.805 0L0.80792 16.97056L0.81083 24L0.81375 16.97056L0.81667 0L0.81958 -16.97056L0.8225 -24L0.82542 -16.97056L0.82833 0L0.83125 16.97056L0.83417 24L0.83708 16.97056L0.84 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="leg1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.36 0L0.3635 16.97056L0.367 24L0.3705 16.97056L0.374 0L0.3775 -16.97056L0.381 -24L0.3845 -16.97056L0.388 0L0.3915 16.97056L0.395 24L0.3985 16.97056L0.402 0L0.4055 -16.97056L0.409 -24L0.4125 -16.97056L0.416 0L0.4195 16.97056L0.423 24L0.4265 16.97056L0.43 0L0.4335 -16.97056L0.437 -24L0.4405 -16.97056L0.444 0L0.4475 16.97056L0.451 24L0.4545 16.97056L0.458 0L0.4615 -16.97056L0.465 -24L0.4685 -16.97056L0.472 0L0.4755 16.97056L0.479 24L0.4825 16.97056L0.486 0L0.4895 -16.97056L0.493 -24L0.4965 -16.97056L0.5 0L0.56 0L0.56375 16.97056L0.5675 24L0.57125 16.97056L0.575 0L0.57875 -16.97056L0.5825 -24L0.58625 -16.97056L0.59 0L0.59375 16.97056L0.5975 24L0.60125 16.97056L0.605 0L0.60875 -16.97056L0.6125 -24L0.61625 -16.97056L0.62 0L0.62375 16.97056L0.6275 24L0.63125 16.97056L0.635 0L0.63875 -16.97056L0.6425 -24L0.64625 -16.97056L0.65 0L0.77 0L0.77292 16.97056L0.77583 24L0.77875 16.97056L0.78167 0L0.78458 -16.97056L0.7875 -24L0.79042 -16.97056L0.79333 0L0.79625 16.97056L0.79917 24L0.80208 16.97056L0.805 0L0.80792 -16.97056L0.81083 -24L0.81375 -16.97056L0.81667 0L0.81958 16.97056L0.8225 24L0.82542 16.97056L0.82833 0L0.83125 -16.97056L0.83417 -24L0.83708 -16.97056L0.84 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="leg2">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.36 0L0.3635 16.97056L0.367 24L0.3705 16.97056L0.374 0L0.3775 -16.97056L0.381 -24L0.3845 -16.97056L0.388 0L0.3915 16.97056L0.395 24L0.3985 16.97056L0.402 0L0.4055 -16.97056L0.409 -24L0.4125 -16.97056L0.416 0L0.4195 16.97056L0.423 24L0.4265 16.97056L0.43 0L0.4335 -16.97056L0.437 -24L0.4405 -16.97056L0.444 0L0.4475 16.97056L0.451 24L0.4545 16.97056L0.458 0L0.4615 -16.97056L0.465 -24L0.4685 -16.97056L0.472 0L0.4755 16.97056L0.479 24L0.4825 16.97056L0.486 0L0.4895 -16.97056L0.493 -24L0.4965 -16.97056L0.5 0L0.56 0L0.56375 16.97056L0.5675 24L0.57125 16.97056L0.575 0L0.57875 -16.97056L0.5825 -24L0.58625 -16.97056L0.59 0L0.59375 16.97056L0.5975 24L0.60125 16.97056L0.605 0L0.60875 -16.97056L0.6125 -24L0.61625 -16.97056L0.62 0L0.62375 16.97056L0.6275 24L0.63125 16.97056L0.635 0L0.63875 -16.97056L0.6425 -24L0.64625 -16.97056L0.65 0L0.77 0L0.77292 16.97056L0.77583 24L0.77875 16.97056L0.78167 0L0.78458 -16.97056L0.7875 -24L0.79042 -16.97056L0.79333 0L0.79625 16.97056L0.79917 24L0.80208 16.97056L0.805 0L0.80792 -16.97056L0.81083 -24L0.81375 -16.97056L0.81667 0L0.81958 16.97056L0.8225 24L0.82542 16.97056L0.82833 0L0.83125 -16.97056L0.83417 -24L0.83708 -16.97056L0.84 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="leg3">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.36 0L0.3635 -16.97056L0.367 -24L0.3705 -16.97056L0.374 0L0.3775 16.97056L0.381 24L0.3845 16.97056L0.388 0L0.3915 -16.97056L0.395 -24L0.3985 -16.97056L0.402 0L0.4055 16.97056L0.409 24L0.4125 16.97056L0.416 0L0.4195 -16.97056L0.423 -24L0.4265 -16.97056L0.43 0L0.4335 16.97056L0.437 24L0.4405 16.97056L0.444 0L0.4475 -16.97056L0.451 -24L0.4545 -16.97056L0.458 0L0.4615 16.97056L0.465 24L0.4685 16.97056L0.472 0L0.4755 -16.97056L0.479 -24L0.4825 -16.97056L0.486 0L0.4895 16.97056L0.493 24L0.4965 16.97056L0.5 0L0.56 0L0.56375 -16.97056L0.5675 -24L0.57125 -16.97056L0.575 0L0.57875 16.97056L0.5825 24L0.58625 16.97056L0.59 0L0.59375 -16.97056L0.5975 -24L0.60125 -16.97056L0.605 0L0.60875 16.97056L0.6125 24L0.61625 16.97056L0.62 0L0.62375 -16.97056L0.6275 -24L0.63125 -16.97056L0.635 0L0.63875 16.97056L0.6425 24L0.64625 16.97056L0.65 0L0.77 0L0.77292 -16.97056L0.77583 -24L0.77875 -16.97056L0.78167 0L0.78458 16.97056L0.7875 24L0.79042 16.97056L0.79333 0L0.79625 -16.97056L0.79917 -24L0.80208 -16.97056L0.805 0L0.80792 16.97056L0.81083 24L0.81375 16.97056L0.81667 0L0.81958 -16.97056L0.8225 -24L0.82542 -16.97056L0.82833 0L0.83125 16.97056L0.83417 24L0.83708 16.97056L0.84 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bob">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.36 0L0.3635 -1.76777L0.367 -2.5L0.3705 -1.76777L0.374 0L0.3775 -1.76777L0.381 -2.5L0.3845 -1.76777L0.388 0L0.3915 -1.76777L0.395 -2.5L0.3985 -1.76777L0.402 0L0.4055 -1.76777L0.409 -2.5L0.4125 -1.76777L0.416 0L0.4195 -1.76777L0.423 -2.5L0.4265 -1.76777L0.43 0L0.4335 -1.76777L0.437 -2.5L0.4405 -1.76777L0.444 0L0.4475 -1.76777L0.451 -2.5L0.4545 -1.76777L0.458 0L0.4615 -1.76777L0.465 -2.5L0.4685 -1.76777L0.472 0L0.4755 -1.76777L0.479 -2.5L0.4825 -1.76777L0.486 0L0.4895 -1.76777L0.493 -2.5L0.4965 -1.76777L0.5 0L0.56 0L0.56375 -1.76777L0.5675 -2.5L0.57125 -1.76777L0.575 0L0.57875 -1.76777L0.5825 -2.5L0.58625 -1.76777L0.59 0L0.59375 -1.76777L0.5975 -2.5L0.60125 -1.76777L0.605 0L0.60875 -1.76777L0.6125 -2.5L0.61625 -1.76777L0.62 0L0.62375 -1.76777L0.6275 -2.5L0.63125 -1.76777L0.635 0L0.63875 -1.76777L0.6425 -2.5L0.64625 -1.76777L0.65 0L0.77 0L0.77292 -1.76777L0.77583 -2.5L0.77875 -1.76777L0.78167 0L0.78458 -1.76777L0.7875 -2.5L0.79042 -1.76777L0.79333 0L0.79625 -1.76777L0.79917 -2.5L0.80208 -1.76777L0.805 0L0.80792 -1.76777L0.81083 -2.5L0.81375 -1.76777L0.81667 0L0.81958 -1.76777L0.8225 -2.5L0.82542 -1.76777L0.82833 0L0.83125 -1.76777L0.83417 -2.5L0.83708 -1.76777L0.84 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="head">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="24000" android:repeatCount="infinite" android:repeatMode="restart">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M0 0L0.1 0L0.11 9L0.19 9L0.2 0L0.5 0L0.51 -20L0.52 -13L0.53 -20L0.545 0L0.66 0L0.67 9L0.74 9L0.75 0L1 1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

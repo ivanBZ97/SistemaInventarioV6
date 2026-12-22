@@ -3,7 +3,8 @@
 // Camila.") y el pasto mascota con su ánimo. Funciones puras: las usan la app y el worker en segundo plano, y el
 // widget nativo (android/.../widget) solo dibuja lo que reciba.
 import { alertId } from './alerts';
-import type { Evaluation, IrrigationEvent, ISODate, Settings, WaterState } from './models';
+import { dogLines, dogOf } from './dog';
+import type { DogCoat, Evaluation, IrrigationEvent, ISODate, Settings, WaterState } from './models';
 import type { NextIrrigation } from './irrigation-core';
 import { humidityPct, minutesFor, round1 } from './irrigation-core';
 import { addDays, diffDays, weekdayEs } from './dates';
@@ -39,6 +40,8 @@ export interface WidgetFrame {
   touch?: string[];
   /** Si toca regar: lo que hace falta para empezar el cronómetro con el botón «Regar» del widget, sin abrir la app. */
   start?: WidgetStart;
+  /** El perrito y lo que contesta al tocarlo; falta si se quitó en Ajustes. */
+  dog?: { coat: DogCoat; touch: string[] };
 }
 
 export interface WidgetStart {
@@ -73,7 +76,7 @@ export interface WidgetInput {
   state: Pick<WaterState, 'snoozedDate'>;
   /** Riegos anotados: el día que se regó, el pasto agradece. */
   irrigations: Pick<IrrigationEvent, 'date'>[];
-  settings: Pick<Settings, 'exposure' | 'sprinklerRateMmMin' | 'userName' | 'waterByParts' | 'zones'> & ThresholdSettings;
+  settings: Pick<Settings, 'dog' | 'exposure' | 'sprinklerRateMmMin' | 'userName' | 'waterByParts' | 'zones'> & ThresholdSettings;
   today: ISODate;
   now: Date;
 }
@@ -309,9 +312,16 @@ function timerFrames(name: string): WidgetData['timer'] {
   };
 }
 
-function withTouch(frame: WidgetFrame, name: string): WidgetFrame {
-  if (frame.mascot === 'sleep') return frame;
-  return { ...frame, touch: TOUCH[frame.mascot].map((t) => t.replace('{n}', name ? `, ${name}` : '')) };
+/** Lo que contestan el pasto y el perrito al tocarlos. */
+function withTouch(frame: WidgetFrame, name: string, settings: Pick<Settings, 'dog'>): WidgetFrame {
+  const pet = dogOf(settings);
+  const asleep = frame.mascot === 'sleep';
+  const dog = pet && { coat: pet.coat, touch: asleep ? [] : dogLines(pet) };
+  return {
+    ...frame,
+    ...(frame.mascot === 'sleep' ? {} : { touch: TOUCH[frame.mascot].map((t) => t.replace('{n}', name ? `, ${name}` : '')) }),
+    ...(dog ? { dog } : {}),
+  };
 }
 
 /** Lo que se le entrega al widget: hoy, mañana (si se puede prever) y el cuadro de reserva. */
@@ -323,15 +333,16 @@ export function widgetData(input: WidgetInput): WidgetData {
   if (ev && today.tone === 'water' && ev.minutes > 0) today.start = startOf(ev.date, ev.minutes, ev.deficitMm, input.settings);
   const tomorrow = tomorrowFrame(input, name);
   const timer = timerFrames(name);
+  const alive = (frame: WidgetFrame) => withTouch(frame, name, input.settings);
   return {
     v: WIDGET_DATA_VERSION,
     at: input.now.getTime(),
-    frames: (tomorrow ? [today, tomorrow] : [today]).map((f) => withTouch(f, name)),
-    idle: idleFrame(name),
+    frames: (tomorrow ? [today, tomorrow] : [today]).map(alive),
+    idle: alive(idleFrame(name)),
     timer: {
-      running: withTouch(timer.running, name),
-      paused: withTouch(timer.paused, name),
-      done: withTouch(timer.done, name),
+      running: alive(timer.running),
+      paused: alive(timer.paused),
+      done: alive(timer.done),
     },
   };
 }

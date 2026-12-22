@@ -5,12 +5,15 @@ import { BackgroundService } from '../../core/background.service';
 import { MORNING } from '../../core/alerts';
 import { DEFAULT_SETTINGS, THRESHOLD_MAX_MM, THRESHOLD_MIN_MM, clamp, minutesFor } from '../../core/irrigation-core';
 import { pad2 } from '../../core/format';
+import { DEFAULT_COAT, dogOf } from '../../core/dog';
 import { calibrationPoints } from '../../core/soil-sensor';
 import { DEFAULT_STAGE, type ThresholdSettings, baseThreshold } from '../../core/soil-water';
 import type {
   AgrometConfig,
   DmcAuth,
   DmcConfig,
+  DogCoat,
+  DogSettings,
   Exposure,
   LawnStage,
   LawnZone,
@@ -135,6 +138,11 @@ export class SettingsForm {
   /** Cómo te llama el pasto en el widget ("Tic tac, Camila."). */
   readonly userName = signal('');
 
+  // ───────────── Perrito ─────────────
+  readonly dogOn = signal(true);
+  readonly dogName = signal('');
+  readonly dogCoat = signal<DogCoat>(DEFAULT_COAT);
+
   /** Ajustes en uso (los últimos guardados). */
   get saved(): Settings {
     return this.engine.snapshot()?.settings ?? DEFAULT_SETTINGS;
@@ -176,6 +184,10 @@ export class SettingsForm {
     this.logReminder.set(s.logReminder !== false);
     this.weatherAlerts.set(s.weatherAlerts !== false);
     this.userName.set(s.userName ?? '');
+    this.dogOn.set(!s.dog?.hidden);
+    const dog = dogOf({ dog: { ...s.dog, hidden: false } });
+    this.dogName.set(dog?.name ?? '');
+    this.dogCoat.set(dog?.coat ?? DEFAULT_COAT);
   }
 
   /** Fija la ubicación del jardín (GPS o búsqueda). La altura se vuelve a conocer con el próximo pronóstico. */
@@ -222,6 +234,7 @@ export class SettingsForm {
       logReminder: this.logReminder() ? undefined : false,
       weatherAlerts: this.weatherAlerts() ? undefined : false,
       userName: this.userName().trim() || undefined,
+      dog: this.dog(),
     });
     this.snackbar.show('Ajustes guardados');
   }
@@ -232,6 +245,17 @@ export class SettingsForm {
    */
   saveSensor(): Promise<void> {
     return this.apply({ soilSensor: this.sensor() });
+  }
+
+  /** Solo lo que cambia respecto del perrito de siempre: bulldog francés y sin nombre. */
+  private dog(): DogSettings | undefined {
+    const [name, coat] = [this.dogName().trim(), this.dogCoat()];
+    const dog: DogSettings = {
+      ...(this.dogOn() ? {} : { hidden: true }),
+      ...(name ? { name } : {}),
+      ...(coat === DEFAULT_COAT ? {} : { coat }),
+    };
+    return Object.keys(dog).length ? dog : undefined;
   }
 
   private async apply(settings: Partial<Settings>): Promise<void> {

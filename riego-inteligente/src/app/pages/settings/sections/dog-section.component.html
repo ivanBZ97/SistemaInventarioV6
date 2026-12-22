@@ -1,0 +1,41 @@
+<h2 class="section md-title-medium">Tu perrito</h2>
+<div class="card">
+  <div class="row">
+    <app-dog class="preview" [dog]="dog()" [asleep]="!form.dogOn()" [still]="true" />
+    <div class="li-text">
+      <span class="md-body-large">Perrito en el jardín</span>
+      <span class="md-body-medium md-variant">Pasea por el pasto, aquí y en el widget, y contesta si lo tocas</span>
+    </div>
+    <ion-toggle [checked]="form.dogOn()" (ionChange)="form.dogOn.set(checked($event))" aria-label="Perrito en el jardín" />
+  </div>
+  @if (form.dogOn()) {
+    <div class="chips plain" role="radiogroup" aria-label="Raza o color del perrito">
+      @for (c of coats; track c.value) {
+        <button
+          type="button"
+          class="chip"
+          role="radio"
+          [class.on]="form.dogCoat() === c.value"
+          [attr.aria-checked]="form.dogCoat() === c.value"
+          (click)="form.dogCoat.set(c.value)"
+        >
+          @if (form.dogCoat() === c.value) {
+            <ion-icon name="checkmark-outline" />
+          }
+          {{ c.label }}
+        </button>
+      }
+    </div>
+    <div class="field">
+      <ion-input
+        fill="outline"
+        label="Cómo se llama (opcional)"
+        labelPlacement="floating"
+        autocapitalize="words"
+        [maxlength]="nameMax"
+        [value]="form.dogName()"
+        (ionInput)="form.dogName.set(text($event))"
+      />
+    </div>
+  }
+</div>

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, type OnDestroy, computed, effect, input, signal } from '@angular/core';
+import type { Dog } from '../../core/dog';
 import type { Mood, Scene } from '../../core/lawn-mood';
 import type { FlowerKind } from '../../core/progress';
+import { DogComponent } from '../dog/dog.component';
 import { FlowerComponent } from '../flower/flower.component';
 import { GluePipe } from '../glue.pipe';
 import { GrassComponent } from '../landscape/grass.component';
@@ -50,7 +52,7 @@ const FLOWERS: { kind: FlowerKind; x: number; y: number; s: number }[] = [
  */
 @Component({
   selector: 'app-lawn-hero',
-  imports: [FlowerComponent, GluePipe, GrassComponent, HorizonComponent, MascotComponent],
+  imports: [DogComponent, FlowerComponent, GluePipe, GrassComponent, HorizonComponent, MascotComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-horizon [scene]="scene()" />
@@ -71,10 +73,13 @@ const FLOWERS: { kind: FlowerKind; x: number; y: number; s: number }[] = [
             }
           </svg>
         }
+        @if (dog(); as d) {
+          <app-dog [dog]="d" [asleep]="shownMood() === 'sleep'" (poked)="wakeDog()" (talking)="dogTalks.set($event)" />
+        }
         <app-mascot [mood]="shownMood()" [watering]="watering()" [night]="night()" (poked)="poke()" />
         <div role="status">
           @for (m of [message()]; track m) {
-            @if (m) {
+            @if (m && !dogTalks()) {
               <div class="bubble">{{ m | glue }}</div>
             }
           }
@@ -103,6 +108,8 @@ export class LawnHeroComponent implements OnDestroy {
   readonly messages = input<string[]>([]);
   /** Flores que nacieron con la racha. */
   readonly flowers = input<FlowerKind[]>([]);
+  /** El perrito que pasea, si hay. */
+  readonly dog = input<Dog | null>(null);
   /** De noche, si está bien, el pasto duerme. */
   readonly night = input(false);
   /** Más bajo, para las hojas inferiores. */
@@ -114,6 +121,8 @@ export class LawnHeroComponent implements OnDestroy {
   /** Unos segundos de agua, al anotar un riego. */
   private readonly splash = signal(false);
   private readonly awake = signal(false);
+  /** Mientras habla el perrito, el pasto calla. */
+  protected readonly dogTalks = signal(false);
   protected readonly watering = computed(() => this.sprinkling() || this.splash());
 
   protected readonly shownMood = computed<MascotMood>(() => {
@@ -158,6 +167,11 @@ export class LawnHeroComponent implements OnDestroy {
     this.awake.set(true);
     clearTimeout(this.awakeTimer);
     this.awakeTimer = setTimeout(() => this.awake.set(false), AWAKE_MS);
+  }
+
+  /** Tocar al perrito dormido despierta a los dos. */
+  protected wakeDog(): void {
+    if (this.shownMood() === 'sleep') this.poke();
   }
 
   /** Celebra un riego recién anotado: agua, arcoíris y el pasto feliz. */

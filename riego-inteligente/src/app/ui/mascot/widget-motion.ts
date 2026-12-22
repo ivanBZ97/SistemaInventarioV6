@@ -18,7 +18,7 @@ export const REACTIONS: Reaction[] = ['jump', 'wiggle'];
  */
 export const LOOP_MS = 4800;
 
-interface Move {
+export interface Move {
   target: string;
   prop: 'rotation' | 'scaleX' | 'scaleY' | 'translateX' | 'translateY' | 'fillAlpha' | 'strokeAlpha';
   from: number;
@@ -30,6 +30,8 @@ interface Move {
   loop?: 'reverse' | 'restart';
   /** Curva: por defecto parte y termina suave. */
   curve?: 'linear' | 'in' | 'out' | 'blink';
+  /** Una curva a medida, en vez de `curve`. */
+  path?: string;
 }
 
 const CURVES: Record<NonNullable<Move['curve']>, string> = {
@@ -41,7 +43,14 @@ const CURVES: Record<NonNullable<Move['curve']>, string> = {
 };
 
 /** Vaivén parejo entre −`a` y `a`. */
-const sway = (target: string, prop: Move['prop'], a: number, ms: number): Move => ({ target, prop, from: -a, to: a, ms, loop: 'reverse' });
+export const sway = (target: string, prop: Move['prop'], a: number, ms: number): Move => ({
+  target,
+  prop,
+  from: -a,
+  to: a,
+  ms,
+  loop: 'reverse',
+});
 
 // ───────────── La mascota, tranquila ─────────────
 
@@ -94,7 +103,7 @@ export const SPARKS = [
 ] as const;
 
 /** Una propiedad que pasa por varios valores: [valor, ms, curva], partiendo de `start` en el momento `at`. */
-function steps(
+export function steps(
   target: string,
   prop: Move['prop'],
   start: number,
@@ -253,11 +262,12 @@ function animator(m: Move, indent: string): string {
   if (m.at) attrs.push(`android:startOffset="${m.at}"`);
   if (m.loop) attrs.push('android:repeatCount="infinite"', `android:repeatMode="${m.loop}"`);
   const open = `${indent}<objectAnimator ${attrs.join(' ')}`;
-  if (!m.curve) return `${open} />`;
+  const path = m.path ?? (m.curve && CURVES[m.curve]);
+  if (!path) return `${open} />`;
   return [
     `${open}>`,
     `${indent}    <aapt:attr name="android:interpolator">`,
-    `${indent}        <pathInterpolator android:pathData="${CURVES[m.curve]}" />`,
+    `${indent}        <pathInterpolator android:pathData="${path}" />`,
     `${indent}    </aapt:attr>`,
     `${indent}</objectAnimator>`,
   ].join('\n');
@@ -373,4 +383,10 @@ export const mascotLayout = (drawable: string) =>
       drawable,
       'android:layout_width="@dimen/widget_mascot_width"\nandroid:layout_height="@dimen/widget_mascot_height"',
     ),
+  );
+
+/** El perrito: el widget fija el tamaño de su franja. */
+export const dogLayout = (drawable: string) =>
+  file(
+    live('widget_dog_live', drawable, 'android:layout_width="@dimen/widget_dog_width"\nandroid:layout_height="@dimen/widget_dog_height"'),
   );

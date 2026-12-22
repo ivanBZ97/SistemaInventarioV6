@@ -1,0 +1,222 @@
+:host {
+  display: block;
+  --dog-w: 88px;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+// Mide lo que puede avanzar: moverlo un 100 % de su ancho lo deja en la otra orilla.
+.track {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(100% - var(--dog-w));
+  height: 76px;
+  pointer-events: none;
+  transition: transform 0s linear;
+  will-change: transform;
+}
+.dog {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--dog-w);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 96%;
+  &:focus-visible {
+    outline: 3px solid #ffffff;
+  }
+  &.hop {
+    animation: hop 0.9s cubic-bezier(0.3, 0, 0.3, 1);
+  }
+}
+.shadow {
+  position: absolute;
+  left: 12%;
+  right: 10%;
+  bottom: -1px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(8, 42, 22, 0.3);
+}
+.side {
+  position: relative;
+  display: block;
+  transition: transform 0.18s;
+  &.right {
+    transform: scaleX(-1);
+  }
+}
+
+// ───────── Sus piezas (los nombres vienen de dog-art.ts) ─────────
+.dog .p-tail {
+  animation: wag 0.28s ease-in-out infinite alternate;
+}
+.dog .p-eyes {
+  animation: blink 4.7s ease-in-out infinite;
+}
+.dog .p-earNear {
+  animation: ear 3.1s ease-in-out infinite;
+}
+.walking {
+  .p-leg0,
+  .p-leg3 {
+    animation: step 0.32s ease-in-out infinite alternate;
+  }
+  .p-leg1,
+  .p-leg2 {
+    animation: step 0.32s ease-in-out infinite alternate-reverse;
+  }
+  .p-bob {
+    animation: trot 0.32s ease-in-out infinite;
+  }
+}
+:host(.asleep) .dog {
+  // De noche, con la misma luz que la mascota.
+  filter: brightness(0.72);
+  .p-eyes,
+  .p-earNear {
+    animation: none;
+  }
+  .p-bob {
+    animation: breathe 2.4s ease-in-out infinite alternate;
+  }
+}
+
+.says {
+  position: absolute;
+  left: calc(var(--dog-w) / 2);
+  bottom: 96px;
+  translate: -62% 0;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #17342a;
+  font: 700 14px/18px var(--md-font);
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(8, 40, 60, 0.2);
+  animation: pop 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  &::after {
+    content: '';
+    position: absolute;
+    left: 58%;
+    bottom: -5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: inherit;
+    transform: rotate(45deg);
+    z-index: -1;
+  }
+}
+.heart {
+  position: absolute;
+  left: 6px;
+  bottom: 62px;
+  font: normal 18px/1 var(--md-font);
+  animation: float-up 0.9s ease-out forwards;
+}
+
+@keyframes wag {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes ear {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  80% {
+    transform: rotate(-9deg);
+  }
+}
+@keyframes step {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+@keyframes trot {
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes breathe {
+  to {
+    transform: scaleY(1.035);
+  }
+}
+@keyframes hop {
+  0% {
+    transform: scale(1.08, 0.86);
+  }
+  22% {
+    transform: translateY(-24px) rotate(6deg);
+  }
+  45% {
+    transform: scale(1.06, 0.92);
+  }
+  64% {
+    transform: translateY(-12px);
+  }
+  82% {
+    transform: scale(1.03, 0.96);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+@keyframes float-up {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-12px, -34px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -11,6 +11,8 @@ import { MAX_PARTS } from '../src/app/core/watering-timer.ts';
 import * as w from '../src/app/core/widget.ts';
 import * as art from '../src/app/ui/mascot/android-art.ts';
 import { MASCOT_BOX, layoutHair } from '../src/app/ui/mascot/mascot-art.ts';
+import { DOG_COATS } from '../src/app/core/dog.ts';
+import { DOG_REACTIONS } from '../src/app/ui/dog/dog-motion.ts';
 import * as motion from '../src/app/ui/mascot/widget-motion.ts';
 import { FRONT_BOX, RAINFALL_BOX, RAIN_FALL, SCENES } from '../src/app/ui/mascot/widget-scene.ts';
 
@@ -217,8 +219,13 @@ test('los dibujos de Android están al día con el generador (npm run android:ar
   const files = art.androidDrawables();
   // Lo animado: cielo, pasto y su vista por color; mascota tranquila y sus dos reacciones; nubes, lluvia y estrellas; y al regar.
   const live = art.WIDGET_TONES.length * 3 + (art.WIDGET_MASCOTS.length + motion.TOUCH_MOODS.length * motion.REACTIONS.length) * 2 + 3 + 2;
+  // El perrito, en cada color: de pie y dormido, y con su vista: paseando, dormido y sus reacciones.
+  const dogs = DOG_COATS.length * (2 + 2 * (2 + DOG_REACTIONS.length));
   // El widget (cielo y capas del paisaje por color), y además el fondo, la mascota y la silueta del ícono, y la pantalla de inicio.
-  assert.equal(Object.keys(files).length, art.WIDGET_TONES.length * 6 + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4 + live);
+  assert.equal(
+    Object.keys(files).length,
+    art.WIDGET_TONES.length * 6 + art.WIDGET_ICONS.length + art.WIDGET_MASCOTS.length + 4 + live + dogs,
+  );
   for (const [file, xml] of Object.entries(files)) {
     let current = null;
     try {
@@ -284,7 +291,7 @@ test('las animaciones mueven piezas que existen y calzan con lo que supone el wi
         assert.equal(prop.endsWith('Alpha') ? 'path' : 'group', kind[1] ?? kind[2], `${file}: ${name}.${prop}`);
     }
   }
-  assert.equal(checked, art.WIDGET_TONES.length + art.WIDGET_MASCOTS.length + 8);
+  assert.equal(checked, art.WIDGET_TONES.length + art.WIDGET_MASCOTS.length + 8 + DOG_COATS.length * (2 + DOG_REACTIONS.length));
 
   // Los vaivenes dan vueltas enteras en LOOP_MS y toda reacción termina antes: volver a la calma no se nota.
   for (const mood of art.WIDGET_MASCOTS)

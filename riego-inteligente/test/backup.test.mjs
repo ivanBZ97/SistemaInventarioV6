@@ -15,6 +15,7 @@ const user = () => ({
     sprinklerRateMmMin: 0.93,
     lawnAreaM2: 24,
     userName: 'Camila',
+    dog: { name: 'Luna', coat: 'black' },
     dmcAuth: { user: 'usuario-dmc', token: 'token-dmc' },
     dmcRain: { stationId: '330160', stationName: 'El Milagro', distanceKm: 3 },
     agromet: { apiKey: 'clave-inia', stationId: '7', stationName: 'Buin', distanceKm: 5, rainVariableId: '12' },
@@ -56,6 +57,7 @@ test('la copia lleva todo menos las claves y los avisos de este teléfono', () =
     { settings: null, state, history, irrigations, rainOverrides, care, progress, sensorHistory: samples },
   );
   assert.equal(data.settings.userName, 'Camila');
+  assert.deepEqual(data.settings.dog, { name: 'Luna', coat: 'black' });
   assert.equal(data.settings.soilSensor.wetPct, 80);
   assert.equal(data.settings.dmcRain.stationName, 'El Milagro');
 });

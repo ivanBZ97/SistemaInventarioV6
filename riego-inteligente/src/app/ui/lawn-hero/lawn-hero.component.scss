@@ -39,6 +39,15 @@ app-mascot {
   bottom: 14px;
   width: var(--mascot-w);
 }
+// Pasea del borde derecho hasta asomarse por detrás de la mascota.
+app-dog {
+  position: absolute;
+  left: calc(12px + var(--mascot-w) - 46px);
+  right: 10px;
+  bottom: 12px;
+  height: 76px;
+  pointer-events: none;
+}
 .bubble {
   position: absolute;
   left: calc(var(--mascot-w) + 8px);

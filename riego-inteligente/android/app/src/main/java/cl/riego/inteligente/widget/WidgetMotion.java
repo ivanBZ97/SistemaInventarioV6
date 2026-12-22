@@ -22,12 +22,19 @@ final class WidgetMotion {
     /** Tocaron a la mascota. */
     static final String ACTION_TOUCH = "cl.riego.inteligente.widget.TOUCH";
 
+    /** Tocaron al perrito. */
+    static final String ACTION_TOUCH_DOG = "cl.riego.inteligente.widget.TOUCH_DOG";
+
     /** Una vuelta completa de los vaivenes (LOOP_MS en widget-motion.ts): ahí se puede redibujar sin que salte. */
     static final long LOOP_MS = 4800;
 
     /** El lienzo de la mascota (MASCOT_VIEW en android-art.ts): con espacio para saltar. */
     static final float VIEW_W = 236;
     static final float VIEW_H = 218;
+
+    /** La franja por donde pasea el perrito (DOG_LANE en dog-motion.ts). */
+    static final float LANE_W = 440;
+    static final float LANE_H = 150;
 
     /** El pasto de adelante (FRONT_BOX en widget-scene.ts), en dp. */
     private static final float GRASS_W = 340;
@@ -67,8 +74,36 @@ final class WidgetMotion {
         mascot.setViewLayoutHeight(R.id.widget_mascot_live, unit * VIEW_H, TypedValue.COMPLEX_UNIT_DIP);
         put(views, R.id.widget_live_mascot, R.id.widget_mascot, mascot, reacts ? touch + 1 : layout);
         // Dormida no juega: un toque abre la app (hay que decirlo, porque la vista conserva lo de antes).
-        PendingIntent tap = frame.touch.length > 0 ? touchIntent(context) : RiegoWidget.openApp(context);
+        PendingIntent tap = frame.touch.length > 0 ? touchIntent(context, ACTION_TOUCH) : RiegoWidget.openApp(context);
         views.setOnClickPendingIntent(R.id.widget_live_mascot, tap);
+    }
+
+    /** El perrito, paseando por una franja de `laneDp` de ancho (0: no se ve), o su reacción a un toque. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    static void dog(Context context, RemoteViews views, WidgetFrames.Frame frame, int touch, float laneDp) {
+        views.setViewVisibility(R.id.widget_dog, View.GONE);
+        views.removeAllViews(R.id.widget_live_dog);
+        views.setViewVisibility(R.id.widget_live_dog, laneDp > 0 ? View.VISIBLE : View.GONE);
+        if (laneDp <= 0) return;
+        boolean asleep = frame.dogTouch.length == 0;
+        int layout = touch >= 0 ? dogReaction(frame.dog, touch % 2 == 0) : asleep ? dogAsleep(frame.dog) : dog(frame.dog);
+        RemoteViews dog = new RemoteViews(context.getPackageName(), layout);
+        dog.setViewLayoutWidth(R.id.widget_dog_live, laneDp, TypedValue.COMPLEX_UNIT_DIP);
+        dog.setViewLayoutHeight(R.id.widget_dog_live, laneDp * LANE_H / LANE_W, TypedValue.COMPLEX_UNIT_DIP);
+        views.addStableView(R.id.widget_live_dog, dog, touch >= 0 ? touch + 1 : layout);
+        views.setOnClickPendingIntent(R.id.widget_live_dog, asleep ? RiegoWidget.openApp(context) : touchIntent(context, ACTION_TOUCH_DOG));
+    }
+
+    /** El perrito quieto en su puesto. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    static void stillDog(RemoteViews views, WidgetFrames.Frame frame, float laneDp) {
+        views.removeAllViews(R.id.widget_live_dog);
+        views.setViewVisibility(R.id.widget_live_dog, View.GONE);
+        views.setViewVisibility(R.id.widget_dog, laneDp > 0 ? View.VISIBLE : View.GONE);
+        if (laneDp <= 0) return;
+        views.setImageViewResource(R.id.widget_dog, stillDog(frame.dog, frame.dogTouch.length == 0));
+        views.setViewLayoutWidth(R.id.widget_dog, laneDp, TypedValue.COMPLEX_UNIT_DIP);
+        views.setViewLayoutHeight(R.id.widget_dog, laneDp * LANE_H / LANE_W, TypedValue.COMPLEX_UNIT_DIP);
     }
 
     /** Vuelve a los dibujos fijos: la pantalla de inicio reutiliza las vistas y pueden venir de un cuadro animado. */
@@ -89,8 +124,8 @@ final class WidgetMotion {
         views.addStableView(box, live, id);
     }
 
-    private static PendingIntent touchIntent(Context context) {
-        Intent intent = new Intent(context, RiegoWidget.class).setAction(ACTION_TOUCH).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+    private static PendingIntent touchIntent(Context context, String action) {
+        Intent intent = new Intent(context, RiegoWidget.class).setAction(action).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         return PendingIntent.getBroadcast(context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -150,6 +185,75 @@ final class WidgetMotion {
                 return jump ? R.layout.widget_live_wilted_jump : R.layout.widget_live_wilted_wiggle;
             default:
                 return jump ? R.layout.widget_live_content_jump : R.layout.widget_live_content_wiggle;
+        }
+    }
+
+    private static int dog(String coat) {
+        switch (coat) {
+            case "golden":
+                return R.layout.widget_live_dog_golden;
+            case "black":
+                return R.layout.widget_live_dog_black;
+            case "white":
+                return R.layout.widget_live_dog_white;
+            case "spotted":
+                return R.layout.widget_live_dog_spotted;
+            case "brown":
+                return R.layout.widget_live_dog_brown;
+            default:
+                return R.layout.widget_live_dog_bulldog;
+        }
+    }
+
+    private static int dogAsleep(String coat) {
+        switch (coat) {
+            case "golden":
+                return R.layout.widget_live_dog_golden_sleep;
+            case "black":
+                return R.layout.widget_live_dog_black_sleep;
+            case "white":
+                return R.layout.widget_live_dog_white_sleep;
+            case "spotted":
+                return R.layout.widget_live_dog_spotted_sleep;
+            case "brown":
+                return R.layout.widget_live_dog_brown_sleep;
+            default:
+                return R.layout.widget_live_dog_bulldog_sleep;
+        }
+    }
+
+    /** Un toque salta, el siguiente persigue su cola. */
+    private static int dogReaction(String coat, boolean jump) {
+        switch (coat) {
+            case "golden":
+                return jump ? R.layout.widget_live_dog_golden_jump : R.layout.widget_live_dog_golden_spin;
+            case "black":
+                return jump ? R.layout.widget_live_dog_black_jump : R.layout.widget_live_dog_black_spin;
+            case "white":
+                return jump ? R.layout.widget_live_dog_white_jump : R.layout.widget_live_dog_white_spin;
+            case "spotted":
+                return jump ? R.layout.widget_live_dog_spotted_jump : R.layout.widget_live_dog_spotted_spin;
+            case "brown":
+                return jump ? R.layout.widget_live_dog_brown_jump : R.layout.widget_live_dog_brown_spin;
+            default:
+                return jump ? R.layout.widget_live_dog_bulldog_jump : R.layout.widget_live_dog_bulldog_spin;
+        }
+    }
+
+    private static int stillDog(String coat, boolean asleep) {
+        switch (coat) {
+            case "golden":
+                return asleep ? R.drawable.widget_dog_golden_sleep : R.drawable.widget_dog_golden;
+            case "black":
+                return asleep ? R.drawable.widget_dog_black_sleep : R.drawable.widget_dog_black;
+            case "white":
+                return asleep ? R.drawable.widget_dog_white_sleep : R.drawable.widget_dog_white;
+            case "spotted":
+                return asleep ? R.drawable.widget_dog_spotted_sleep : R.drawable.widget_dog_spotted;
+            case "brown":
+                return asleep ? R.drawable.widget_dog_brown_sleep : R.drawable.widget_dog_brown;
+            default:
+                return asleep ? R.drawable.widget_dog_bulldog_sleep : R.drawable.widget_dog_bulldog;
         }
     }
 }

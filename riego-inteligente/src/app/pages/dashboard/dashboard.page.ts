@@ -44,6 +44,7 @@ import { lawnMessages } from '../../core/lawn-mood';
 import { lawnWeatherView } from '../../core/lawn-weather';
 import { LocationService } from '../../core/location.service';
 import type { CareKind, OverseedArea } from '../../core/models';
+import { dogOf } from '../../core/dog';
 import { flowersFor, progressView } from '../../core/progress';
 import { deficitOf, humidityOf, normalThresholdOf, thresholdOf } from '../../core/soil-status';
 import { APK_URL } from '../../core/update';
@@ -215,6 +216,10 @@ export class DashboardPage implements OnInit, OnDestroy {
     return s && progressView(s.progress, { ...s, thresholdMm: normalThresholdOf(s) });
   });
   /** Las flores de la racha. */
+  readonly dog = computed(() => {
+    const snap = this.snap();
+    return snap && dogOf(snap.settings);
+  });
   readonly flowers = computed(() => flowersFor(this.streak()?.days ?? 0));
 
   // ───────────── Tarjetas ─────────────

@@ -28,6 +28,8 @@ No tiene servidor: los datos y las claves se guardan en el teléfono.
 - **Widget de la pantalla de inicio**: los minutos de riego de hoy en grande, una frase del pasto con tu nombre
   ("Tic tac, Camila.") y el pasto mascota con su ánimo; se mantiene al día con la app cerrada.
 - **Racha y logros**: los días seguidos sin que el pasto pase sed hacen nacer flores nuevas en el jardín.
+- **Un perrito** que pasea por el jardín, en la app y en el widget, y contesta al tocarlo. Su nombre y su color se eligen
+  en Ajustes → Tu perrito, donde también se quita.
 - **Copia de seguridad** en un archivo, para no perder los datos al cambiar de teléfono.
 
 ## Arquitectura
@@ -144,6 +146,10 @@ o titilan las estrellas. Al tocar a la mascota salta o se ríe y contesta; dormi
 puede correr código en la pantalla de inicio, son dibujos que se animan solos (`ui/mascot/widget-motion.ts` genera los
 `AnimatedVectorDrawable` y sus vistas; `WidgetMotion.java` los pone). Android los pausa cuando la pantalla de inicio no
 se ve, y quedan quietos con el ahorro de batería o si se quitaron las animaciones en Accesibilidad.
+
+**El perrito** (`core/dog.ts`, `ui/dog/`) es otro dibujo animado, detrás de la mascota: cada 24 s cruza el jardín, husmea,
+se asoma y vuelve a su puesto. Al tocarlo salta o persigue su cola, alternando. Si no cabe (widgets muy bajos), no sale; en
+Android 11 o anterior, tampoco. Con ahorro de batería se queda quieto.
 
 **Regar sin abrir la app:** el día que toca, el botón «Regar» empieza el cronómetro. El widget muestra lo que falta y se
 puede pausar y seguir; avisa cuándo cambiar de parte y cerrar la llave, y el riego se anota solo al abrir la app. Es el

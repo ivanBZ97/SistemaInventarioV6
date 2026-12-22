@@ -60,6 +60,26 @@
                 android:src="@drawable/widget_back_water" />
 
             <ImageView
+                android:id="@+id/widget_dog"
+                android:layout_width="@dimen/widget_dog_width"
+                android:layout_height="@dimen/widget_dog_height"
+                android:layout_gravity="bottom|end"
+                android:layout_marginBottom="@dimen/widget_dog_margin"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_dog_bulldog"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/widget_live_dog"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_marginBottom="@dimen/widget_dog_margin"
+                android:contentDescription="@string/widget_touch_dog"
+                android:visibility="gone" />
+
+            <ImageView
                 android:id="@+id/widget_mascot"
                 android:layout_width="wrap_content"
                 android:layout_height="@dimen/widget_mascot_height"

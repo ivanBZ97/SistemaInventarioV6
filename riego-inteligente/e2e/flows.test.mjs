@@ -102,6 +102,28 @@ test('ajustes: el nombre para las frases del widget se guarda limpio; en la web 
   await app.close();
 });
 
+test('el perrito: contesta al tocarlo, y en Ajustes se le pone nombre y color o se quita', async () => {
+  const app = await open('/settings', { height: 5600 });
+  const { page } = app;
+  await page.getByRole('radio', { name: 'Negro' }).click();
+  await page.locator('ion-input[label="Cómo se llama (opcional)"] input').fill('Luna');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await app.settle();
+  const settings = await app.stored('settings');
+  assert.deepEqual(settings.dog, { name: 'Luna', coat: 'black' });
+  await app.close();
+
+  const home = await open('/dashboard', { data: { ...seed(), settings } });
+  const dog = home.page.getByRole('button', { name: 'Luna, tu perrito' });
+  await dog.click({ force: true });
+  assert.match(await home.page.locator('app-dog .says').innerText(), /Guau/);
+  await home.close();
+
+  const off = await open('/dashboard', { data: { ...seed(), settings: { ...settings, dog: { hidden: true } } } });
+  assert.equal(await off.page.locator('app-dog').count(), 0);
+  await off.close();
+});
+
 test('ajustes: la calculadora del balde propone la tasa y una latitud vacía no se guarda', async () => {
   const app = await open('/settings', { height: 5200 });
   const { page, data } = app;

@@ -2,7 +2,11 @@
 // Funciones puras que producen SVG (para mirarlos y para los PNG) y VectorDrawables de Android con la misma geometría de
 // la app (mascot-art.ts). `npm run android:art` escribe los archivos en android/app/src/main/res y una prueba avisa si
 // quedaron desactualizados.
+import { DOG_COATS } from '../../core/dog';
+import type { DogCoat } from '../../core/models';
 import type { WidgetIcon, WidgetMascot, WidgetTone } from '../../core/widget';
+import { dogTree } from '../dog/dog-art';
+import { DOG_HOME, DOG_LANE, DOG_REACTIONS, dogIdleMoves, dogReactionMoves, dogSleepMoves } from '../dog/dog-motion';
 import {
   ARM_ANGLE,
   ARM_AT,
@@ -23,6 +27,7 @@ import {
   SPARKS,
   TOUCH_MOODS,
   animatedVector,
+  dogLayout,
   frontLayout,
   grassMoves,
   idleMoves,
@@ -372,7 +377,7 @@ const splashTree = (): Group => ({
 // ───────────── SVG ─────────────
 
 /** Convierte un árbol en SVG; los degradados se juntan en `defs`. */
-function svgOf(tree: Group, view: { x: number; y: number; w: number; h: number }, id: string, extra = ''): string {
+export function svgOf(tree: Group, view: { x: number; y: number; w: number; h: number }, id: string, extra = ''): string {
   const defs: string[] = [];
   const stopsOf = (stops: Stop[]) =>
     stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a === undefined ? '' : ` stop-opacity="${a}"`}/>`).join('');
@@ -508,6 +513,12 @@ export function iconVector(icon: WidgetIcon): string {
   return vector(24, 24, { x: 0, y: 0, w: 512, h: 512 }, iconTree(icon));
 }
 
+/** El perrito en su puesto, dentro de la franja por donde pasea (el widget fija el tamaño). */
+export function dogVector(coat: DogCoat, asleep: boolean): string {
+  const tree: Group = { translate: [DOG_HOME.x, DOG_HOME.y], children: [dogTree(coat, { asleep, hearts: !asleep })] };
+  return vector(DOG_LANE.w / 2.5, DOG_LANE.h / 2.5, { x: 0, y: 0, ...DOG_LANE }, tree);
+}
+
 /** Hasta dónde llega el cielo que va detrás de los textos (del alto de la tarjeta). */
 export const SKY_MID = 0.56;
 
@@ -581,6 +592,18 @@ export function androidDrawables(): Record<string, string> {
   };
   for (const m of WIDGET_MASCOTS) mascot(m, m, idleMoves(m));
   for (const m of TOUCH_MOODS) for (const r of REACTIONS) mascot(`${m}_${r}`, m, reactionMoves(m, r));
+  // El perrito: quieto, paseando, dormido y sus dos reacciones, en cada color.
+  for (const { value: coat } of DOG_COATS) {
+    out[`drawable/widget_dog_${coat}.xml`] = dogVector(coat, false);
+    out[`drawable/widget_dog_${coat}_sleep.xml`] = dogVector(coat, true);
+    const dog = (name: string, drawable: string, moves: ReturnType<typeof idleMoves>) => {
+      out[`drawable/widget_live_dog_${name}.xml`] = animatedVector(drawable, moves);
+      out[`layout/widget_live_dog_${name}.xml`] = dogLayout(`widget_live_dog_${name}`);
+    };
+    dog(coat, `widget_dog_${coat}`, dogIdleMoves());
+    dog(`${coat}_sleep`, `widget_dog_${coat}_sleep`, dogSleepMoves());
+    for (const r of DOG_REACTIONS) dog(`${coat}_${r}`, `widget_dog_${coat}`, dogReactionMoves(r));
+  }
   const icon = { x: 0, y: 0, w: ICON_SIZE, h: ICON_SIZE };
   out['drawable/ic_launcher_background.xml'] = vector(ICON_SIZE, ICON_SIZE, icon, launcherBackground());
   out['drawable/ic_launcher_foreground.xml'] = vector(ICON_SIZE, ICON_SIZE, icon, launcherForeground());

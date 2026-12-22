@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `npm run android:art` (src/app/ui/mascot/widget-motion.ts). No editar a mano. -->
+<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_dog_live"
+    style="@style/WidgetLive"
+    android:layout_width="@dimen/widget_dog_width"
+    android:layout_height="@dimen/widget_dog_height"
+    android:indeterminateDrawable="@drawable/widget_live_dog_black_jump" />

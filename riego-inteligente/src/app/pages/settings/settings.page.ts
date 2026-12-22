@@ -4,6 +4,7 @@ import { GardenService } from '../../ui/garden.service';
 import { PageSceneComponent } from '../../ui/page-header/page-scene.component';
 import { SettingsForm } from './settings-form';
 import { BackupSectionComponent } from './sections/backup-section.component';
+import { DogSectionComponent } from './sections/dog-section.component';
 import { IrrigationSectionComponent } from './sections/irrigation-section.component';
 import { LocationSectionComponent } from './sections/location-section.component';
 import { NotificationsSectionComponent } from './sections/notifications-section.component';
@@ -28,6 +29,7 @@ import { WidgetSectionComponent } from './sections/widget-section.component';
     IonTitle,
     IonToolbar,
     BackupSectionComponent,
+    DogSectionComponent,
     IrrigationSectionComponent,
     LocationSectionComponent,
     NotificationsSectionComponent,

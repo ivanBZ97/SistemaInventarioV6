@@ -51,6 +51,18 @@ export interface Settings {
   locationSet: boolean;
   /** Cómo llamarte en las frases del widget de la pantalla de inicio ("Tic tac, Camila."). Opcional. */
   userName?: string;
+  /** El perrito que pasea por el jardín (sin dato: bulldog francés y sin nombre). */
+  dog?: DogSettings;
+}
+
+/** Raza o pelaje del perrito. */
+export type DogCoat = 'bulldog' | 'brown' | 'golden' | 'black' | 'white' | 'spotted';
+
+export interface DogSettings {
+  /** true: sin perrito. */
+  hidden?: boolean;
+  name?: string;
+  coat?: DogCoat;
 }
 
 export interface LawnZone {
