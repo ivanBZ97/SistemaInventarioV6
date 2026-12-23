@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { hex, hmacSha256, sha256, utf8 } from '../src/app/core/sha256.ts';
+import { consumedShare } from '../src/app/core/water-balance.ts';
 import * as tuya from '../src/app/core/tuya.ts';
 import * as soil from '../src/app/core/soil-sensor.ts';
 
@@ -161,6 +162,7 @@ test('la lectura del sensor reemplaza al balance solo si está activado, es reci
   const used = soil.applySensorReading(state, cfg, { soilPct: 80, at: now - H }, 8, '2026-11-09', now);
   assert.deepEqual(used, {
     ...{ deficitMm: 4, asOf: '2026-11-08', source: 'sensor', resetDate: '2026-11-09', resetAt: now - H },
+    usedShare: consumedShare('2026-11-09', now - H),
     fixed: { date: '2026-11-09', at: now - H, mm: 4 },
   });
   // Sin activar, sin lectura, lectura vieja o anterior al último riego: el balance no cambia.

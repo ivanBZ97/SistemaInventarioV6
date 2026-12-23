@@ -36,8 +36,34 @@
       }
 
       @if (mode() === 'log') {
-        <p class="md-body-medium md-variant">¿Qué día regaste y cuántos minutos?</p>
+        <p class="md-body-medium md-variant">¿Cuándo regaste y cuántos minutos?</p>
         <app-day-picker [date]="date()" [today]="today()" [back]="daysBack" label="Día del riego" (picked)="setDate($event)" />
+        <div class="times" role="radiogroup" aria-label="Hora del riego">
+          @if (isToday()) {
+            <button type="button" class="chip" role="radio" [class.on]="!time()" [attr.aria-checked]="!time()" (click)="setTime(null)">
+              Recién
+            </button>
+          }
+          @for (t of times(); track t.time) {
+            <button
+              type="button"
+              class="chip"
+              role="radio"
+              [class.on]="time() === t.time"
+              [attr.aria-checked]="time() === t.time"
+              (click)="setTime(t.time)"
+            >
+              {{ t.label }}
+            </button>
+          }
+          <label class="chip clock">
+            a las
+            <input #clock type="time" aria-label="Hora exacta" [value]="time() ?? ''" (change)="setTime(clock.value || null)" />
+          </label>
+        </div>
+        @if (timeNote(); as note) {
+          <p class="md-body-small md-variant time-note" [class.warn]="tooLate()">{{ note | glue }}</p>
+        }
       } @else {
         <p class="md-body-medium md-variant">El cronómetro te avisa cuándo cerrar la llave y el riego se anota solo.</p>
       }
@@ -99,7 +125,7 @@
 
       <div class="sheet-actions">
         <ion-button fill="clear" (click)="isOpen.set(false)">Cancelar</ion-button>
-        <ion-button (click)="confirm()" [disabled]="saving()">{{ mode() === 'log' ? 'Registrar' : 'Empezar' }}</ion-button>
+        <ion-button (click)="confirm()" [disabled]="saving() || tooLate()">{{ mode() === 'log' ? 'Registrar' : 'Empezar' }}</ion-button>
       </div>
     </ion-content>
   </ng-template>

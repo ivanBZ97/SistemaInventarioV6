@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as b from '../src/app/core/water-balance.ts';
+import { DEFAULT_SETTINGS, evaluate, forecastNextIrrigation } from '../src/app/core/irrigation-core.ts';
 import { addDays, atTime } from '../src/app/core/dates.ts';
 import { forecastIsFresh, forecastUrl } from '../src/app/core/open-meteo.ts';
 import { addMeasured, measuredFor } from '../src/app/core/measured-days.ts';
@@ -26,7 +27,8 @@ const wx = (n, o = {}) => ({
 });
 /** Clima desde `from` hasta el pronóstico; `rain`: mm de lluvia por día (contando desde hoy). */
 const weather = (from, rain = {}) => Array.from({ length: 7 - from }, (_, i) => wx(from + i, { precipitationMm: rain[from + i] ?? 0 }));
-const watered = (n, mm, hour) => ({ date: D(n), at: new Date(at(n, hour)).toISOString(), mm, source: 'manual' });
+// Sin hora: antes de que salga el sol, cuando el pasto aún no gasta agua.
+const watered = (n, mm, hour = 6) => ({ date: D(n), at: new Date(at(n, hour)).toISOString(), mm, source: 'manual' });
 /** Balance de hace `-n` días, recién empezado ese día con `mm` de déficit. */
 const start = (n, mm, o = {}) => ({
   state: { deficitMm: mm, startMm: mm, asOf: D(n), source: 'model', ...o },
@@ -115,7 +117,58 @@ test('un riego de otro día rehace el balance desde ese día, y borrarlo lo deja
 test('los riegos de hoy descuentan uno tras otro; un resto de redondeo cuenta como repuesto', () => {
   const ledger = start(0, 8.04);
   assert.equal(settle({ ...ledger, irrigations: [watered(0, 8)] }).state.deficitMm, 0);
-  near(settle({ ...ledger, irrigations: [watered(0, 3), watered(0, 2.04, 9)] }).state.deficitMm, 3);
+  near(settle({ ...ledger, irrigations: [watered(0, 3, 5), watered(0, 2.04)] }).state.deficitMm, 3);
+});
+
+// ───────────── La hora del riego ─────────────
+
+test('el pasto gasta agua con el sol: nada antes de amanecer, la mitad a mediodía y todo al anochecer', () => {
+  const share = (date, hour, minute = 0) => b.consumedShare(date, atTime(date, { hour, minute }).getTime());
+  assert.deepEqual([share(TODAY, 0), share(TODAY, 6), share(TODAY, 22), share(TODAY, 23, 59)], [0, 0, 1, 1]);
+  assert.ok(share(TODAY, 8) < 0.05 && share(TODAY, 10) < 0.2 && share(TODAY, 18) > 0.85);
+  near(Math.round(share(TODAY, 13, 43) * 100), 50); // mediodía solar
+  // En invierno el día es más corto y va una hora antes en el reloj.
+  assert.equal(share('2026-06-21', 18), 1);
+  assert.ok(share('2026-12-21', 18) < 0.92);
+  assert.equal(b.consumedShare(TODAY, at(-1, 22)), 0);
+  assert.equal(b.consumedShare(TODAY, at(1, 7)), 1);
+});
+
+test('regar a las 22:00 repone también lo que gastó ese día: al otro día amanece lleno', () => {
+  // Ayer amaneció con 6 mm menos y gastó 4: a las 22:00 le faltaban 10.
+  const night = settle({ ...start(-1, 6), irrigations: [watered(-1, 10, 22)] });
+  assert.equal(night.state.deficitMm, 0);
+  // Con la misma agua al amanecer, 4 mm no cabían y después gastó los 4 del día.
+  near(settle({ ...start(-1, 6), irrigations: [watered(-1, 10)] }).state.deficitMm, 4);
+  // Si no sobra agua, la hora no cambia nada.
+  near(settle({ ...start(-1, 6), irrigations: [watered(-1, 5, 22)] }).state.deficitMm, 5);
+  near(settle({ ...start(-1, 6), irrigations: [watered(-1, 5)] }).state.deficitMm, 5);
+  // Lo que faltaba, según la hora.
+  const { history } = settle(start(-1, 6));
+  near(b.pastDeficit(history, [], D(-1), at(-1, 6)), 6);
+  near(b.pastDeficit(history, [], D(-1), at(-1, 22)), 10);
+  // Anotado sin hora: como al amanecer.
+  near(settle({ ...start(-1, 6), irrigations: [{ ...watered(-1, 10, 22), dayOnly: true }] }).state.deficitMm, 4);
+});
+
+test('la evaluación de ahora suma lo gastado hoy, pero no adelanta el día de riego', () => {
+  const settings = { ...DEFAULT_SETTINGS, thresholdMm: 8, sprinklerRateMmMin: 1 };
+  const ev = (ledger, hour) => evaluate(ledger.state, weather(-1), settings, TODAY, hour === undefined ? undefined : new Date(at(0, hour)));
+  const dry = settle(start(0, 6));
+  assert.deepEqual([ev(dry, 6).deficitMm, ev(dry, 22).deficitMm, ev(dry, 22).minutes], [6, 10, 10]);
+  assert.deepEqual([ev(dry, 22).status, ev(dry, 22).dawnDeficitMm], ['ok', 6]);
+  near(ev(dry, 22).projectedDeficitMm, ev(dry).projectedDeficitMm);
+  assert.equal(ev(dry, 22).etcLeftMm, 0);
+  // Regado del todo a las 22:00: mañana amanece lleno; a las 6:00, con lo de un día.
+  const night = settle({ ...start(0, 6), irrigations: [watered(0, 10, 22)] });
+  assert.deepEqual([ev(night, 23).deficitMm, ev(night, 23).projectedDeficitMm, ev(night, 23).status], [0, 0, 'ok']);
+  near(ev(settle({ ...start(0, 6), irrigations: [watered(0, 6)] }), 23).projectedDeficitMm, 4);
+  const nextOf = (l) => forecastNextIrrigation(l.state, weather(-1), settings, TODAY);
+  assert.equal(nextOf(night).daysAhead - nextOf(settle({ ...start(0, 6), irrigations: [watered(0, 6)] })).daysAhead, 1);
+  // Un riego corto de noche no hace que toque regar esa misma noche.
+  const short = settle({ ...start(0, 6), irrigations: [watered(0, 1, 22)] });
+  assert.deepEqual([ev(short, 23).deficitMm, ev(short, 23).status], [9, 'ok']);
+  assert.equal(nextOf(short).daysAhead, 1);
 });
 
 // ───────────── Correcciones ─────────────
@@ -152,9 +205,11 @@ test('ajuste a mano: reemplaza lo de ese día; la lluvia y los riegos de antes y
   assert.deepEqual(state.fixed, { date: TODAY, at: at(0, 12), mm: 7, rainMm: 6 });
   // El riego de las 07:00 ya estaba en el ajuste; el de las 15:00 no.
   const adjusted = settle({ state, history: now.history, irrigations });
-  near(adjusted.state.deficitMm, 5);
+  const noon = b.consumedShare(TODAY, at(0, 12));
+  const afternoon = b.consumedShare(TODAY, at(0, 15));
+  near(adjusted.state.deficitMm, 5 + 4 * (afternoon - noon)); // y lo que gastó entre las 12:00 y las 15:00
   assert.equal(adjusted.state.source, 'manual');
-  // Al cerrar el día llovieron 10 mm: 6 estaban incluidos y los otros 4 aportan 3,2. 5 + 4 − 3,2 = 5,8.
+  // Al cerrar el día llovieron 10 mm: 6 estaban incluidos y los otros 4 aportan 3,2. 5 + lo que gastó desde las 12:00 − 3,2.
   const tomorrow = b.settleBalance({
     ...adjusted,
     weather: [wx(0, { precipitationMm: 10 }), wx(1)],
@@ -163,7 +218,7 @@ test('ajuste a mano: reemplaza lo de ese día; la lluvia y los riegos de antes y
     capMm: 22.5,
     weatherFrom: D(1),
   });
-  near(tomorrow.state.deficitMm, 5.8);
+  near(tomorrow.state.deficitMm, 5 + 4 * (1 - noon) - 3.2);
   assert.equal(tomorrow.state.source, 'model'); // desde ahí vuelve a ser un cálculo
   assert.equal(tomorrow.state.fixed, undefined);
   assert.deepEqual(tomorrow.history.at(-1).fixed, { at: at(0, 12), mm: 7, rainMm: 6 });
@@ -223,7 +278,7 @@ test('al actualizar la app el déficit de hoy no cambia, y los días pasados se 
   // Como lo guardaba la versión anterior: sin el déficit con que empezó cada día.
   const day = (n, rain = 0) => ({ date: D(n), etcMm: 4, effectiveRainMm: rain });
   const old = {
-    state: { deficitMm: 9, asOf: TODAY, source: 'manual', resetDate: D(-3), resetAt: at(-3) },
+    state: { deficitMm: 9, asOf: TODAY, source: 'manual', resetDate: D(-3), resetAt: at(-3, 6) },
     history: [day(-5), day(-4), day(-3), day(-2, 3), day(-1)],
     irrigations: [watered(-3, 11)],
   };
@@ -248,11 +303,14 @@ test('al actualizar: un ajuste a mano reciente se respeta y lo anterior a él no
     irrigations: [],
   });
   near(adjusted.state.deficitMm, 10);
+  // 10 ← 6 ← lo que marcaba a las 18:00: esa tarde ya casi no gastó más.
+  const mm = 6 - 4 * (1 - b.consumedShare(D(-2), at(-2, 18)));
+  assert.ok(mm > 5.5 && mm < 6, String(mm));
   assert.deepEqual(
     adjusted.history.map((h) => h.startMm),
-    [undefined, undefined, 2, 6],
+    [undefined, undefined, mm, 6],
   );
-  assert.deepEqual(adjusted.history[2].fixed, { at: at(-2, 18), mm: 2 });
+  assert.deepEqual(adjusted.history[2].fixed, { at: at(-2, 18), mm });
   // Un ajuste de hoy mismo.
   const today = settle({
     state: { deficitMm: 7, asOf: TODAY, source: 'manual', resetDate: TODAY, resetAt: at(0, 7) },

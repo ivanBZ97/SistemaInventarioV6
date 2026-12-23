@@ -17,6 +17,27 @@ export interface Edition {
 
 export const EDITIONS: readonly Edition[] = [
   {
+    id: 6,
+    title: 'La hora del riego cuenta',
+    notes: [
+      {
+        icon: '🌙',
+        title: 'Regar de noche se calcula bien',
+        text: 'El pasto gasta agua con el sol. Si riegas a las 22:00, lo de ese día ya se gastó: al otro día no se descuenta de nuevo.',
+      },
+      {
+        icon: '🕙',
+        title: 'Anota la hora',
+        text: 'En «Ya regué» elige Temprano, Mediodía, Tarde, Noche o la hora exacta, también de ayer.',
+      },
+      {
+        icon: '💧',
+        title: 'Minutos al momento',
+        text: 'Lo recomendado incluye lo que el pasto ya gastó hoy: en la noche son más minutos que en la mañana.',
+      },
+    ],
+  },
+  {
     id: 5,
     title: 'Actualizar con un toque',
     notes: [

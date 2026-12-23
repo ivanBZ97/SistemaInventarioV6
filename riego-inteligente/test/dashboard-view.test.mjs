@@ -28,6 +28,7 @@ const evaluation = (o = {}) => ({
   thresholdMm: 8,
   effectiveRainTodayMm: 0,
   etcTodayMm: 3.7,
+  etcLeftMm: 3.2,
   projectedDeficitMm: 12.1,
   windMaxKmh: 14,
   windWarning: false,

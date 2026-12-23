@@ -42,6 +42,22 @@ test('lo recomendado: hoy, el déficit actual; otro día, el que tenía ese día
   assert.equal(log.recommendedMinutes(snap({ irrigations: [event('2026-11-08', 5)] }), '2026-11-08'), null);
 });
 
+test('la hora del riego: lo que faltaba a esa hora y por qué', () => {
+  // Hoy a las 21:00: amaneció con 8,4 mm y ya gastó los 4 del día.
+  const night = snap({ evaluation: { deficitMm: 12.4, etcTodayMm: 4, etcLeftMm: 0 } });
+  const missing = (date, time) => log.missingOn(night, date, log.instantOf(date, time));
+  assert.equal(log.missingOn(night, '2026-11-09'), 12.4);
+  assert.ok(Math.abs(missing('2026-11-09', '06:00') - 8.4) < 1e-9);
+  assert.equal(missing('2026-11-08', '06:00'), 5);
+  assert.ok(Math.abs(missing('2026-11-08', '22:00') - 8.4) < 1e-9);
+  assert.equal(log.recommendedMinutes(night, '2026-11-08', log.instantOf('2026-11-08', '22:00')), 9);
+  const note = (date, time) => log.consumedNote(night, date, log.instantOf(date, time));
+  assert.match(note('2026-11-08', '22:00'), /ya había gastado toda el agua de ese día \(3,4 mm\)/);
+  assert.match(note('2026-11-09', '07:00'), /aún no gastaba agua: el consumo de hoy se descuenta después/);
+  assert.match(note('2026-11-08', '13:00'), /ya había gastado 1,\d de los 3,4 mm/);
+  assert.equal(note('2026-10-01', '13:00'), null);
+});
+
 test('vista previa: agua en mm y litros, y cómo queda el suelo', () => {
   const full = log.irrigationPreview(snap(), '2026-11-09', 9, true);
   assert.equal(full.water, '≈ 8,4 mm de agua · 202 L'); // el déficit exacto, no los minutos redondeados

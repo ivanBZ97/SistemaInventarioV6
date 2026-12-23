@@ -36,6 +36,9 @@ export class GardenService {
   /** Ánimo del pasto con un déficit dado (por defecto, el actual). */
   moodAt(deficitMm = deficitOf(this.snap())) {
     const snap = this.snap();
-    return lawnMood(deficitMm, normalThresholdOf(snap), snap?.evaluation?.status ?? 'ok');
+    // Lo que gastó hoy no lo pone triste: se repone en la mañana.
+    const ev = snap?.evaluation;
+    const spentToday = ev ? ev.deficitMm - ev.dawnDeficitMm : 0;
+    return lawnMood(Math.max(0, deficitMm - spentToday), normalThresholdOf(snap), snap?.evaluation?.status ?? 'ok');
   }
 }

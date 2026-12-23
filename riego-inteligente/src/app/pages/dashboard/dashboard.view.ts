@@ -431,7 +431,7 @@ export function tomorrowView(ev: Evaluation | null | undefined): { value: string
   if (!ev) return null;
   return {
     value: `${fmt(ev.projectedDeficitMm)} mm`,
-    note: `Hoy consume ${fmt(ev.etcTodayMm)} mm y la lluvia aporta ${fmt(ev.effectiveRainTodayMm)} mm`,
+    note: `Hoy aún consumirá ${fmt(ev.etcLeftMm)} mm y la lluvia aporta ${fmt(ev.effectiveRainTodayMm)} mm`,
   };
 }
 

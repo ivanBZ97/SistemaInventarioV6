@@ -6,6 +6,7 @@ import { rainChancePct, scaleMembers } from './rain-chance';
 import { DEFAULT_USEFUL_MM, baseThreshold, deficitCap, usefulWaterMm } from './soil-water';
 import {
   EFFECTIVE_RAIN_FACTOR,
+  consumedShare,
   dayRain,
   effectiveRain,
   etc,
@@ -144,7 +145,29 @@ export function humidityPct(deficitMm: number, usefulMm = DEFAULT_USEFUL_MM): nu
   return clamp(100 * (1 - deficitMm / usefulMm), 0, 100);
 }
 
-export function evaluate(state: WaterState, weather: DailyWeather[], settings: Settings, date: ISODate): Evaluation | null {
+/**
+ * El día en curso visto desde el amanecer. `dawnMm`: el déficit con que se decide si toca regar, sin lo que el pasto
+ * consumió desde entonces (se riega temprano: lo de hoy se repone mañana). `aheadMm`: lo que se suma desde ahí hasta la
+ * noche. Tras un ajuste a mano o del sensor se decide con ese valor. Para otros días, `startMm` y el consumo completo.
+ */
+function fromDawn(
+  state: WaterState,
+  date: ISODate,
+  startMm: number,
+  etcMm: number,
+): { dawnMm: number; aheadMm: number; usedShare: number } {
+  if (date !== state.asOf || !state.usedShare) return { dawnMm: startMm, aheadMm: etcMm, usedShare: 0 };
+  const { usedShare, fixed } = state;
+  const base = fixed?.date === date ? consumedShare(date, fixed.at) : 0;
+  const dawnMm = Math.max(0, startMm - etcMm * Math.max(0, usedShare - base));
+  return { dawnMm, aheadMm: startMm + etcMm * (1 - usedShare) - dawnMm, usedShare };
+}
+
+/**
+ * Evalúa un día. Con `now` (solo hoy), el déficit, los minutos y la humedad son los de este momento: incluyen lo que el
+ * pasto ya consumió hoy. La decisión de regar no cambia con la hora.
+ */
+export function evaluate(state: WaterState, weather: DailyWeather[], settings: Settings, date: ISODate, now?: Date): Evaluation | null {
   const today = weather.find((w) => w.date === date);
   if (!today) return null;
   const factor = exposureFactor(settings);
@@ -153,27 +176,33 @@ export function evaluate(state: WaterState, weather: DailyWeather[], settings: S
   const start = projectDeficit(state, weather, date, factor, capMm);
   const m = measuredRain(state, today);
   // La lluvia que ya cayó hoy está en el suelo: baja el déficit actual y el riego que corresponde.
-  const deficit = Math.max(0, start - effectiveRain(m.sinceFixed));
   const etcToday = etc(today.et0Mm, date, factor);
+  const { dawnMm, aheadMm, usedShare } = fromDawn(state, date, start, etcToday);
+  const rainFallen = effectiveRain(m.sinceFixed);
+  const deficit = Math.max(0, dawnMm - rainFallen);
+  const nowShare = now ? Math.max(usedShare, consumedShare(date, now.getTime())) : usedShare;
+  const deficitNow = now ? Math.min(capMm, Math.max(0, start + etcToday * (nowShare - usedShare) - rainFallen)) : deficit;
+  const minutes = minutesFor(deficitNow, wateringRate(settings));
   const threshold = thresholdFor(state, settings, date, etcToday);
   const left = forecastLeft(today);
   const todayForecast = forecastToday(today);
-  const forecastBlock = forecastPauses(todayForecast, deficit, threshold, etcToday);
+  const forecastBlock = forecastPauses(todayForecast, deficit, threshold, aheadMm);
   const measuredBlock = (m.measured ?? 0) >= RAIN_SUM_BLOCK_MM;
   const needs = deficit >= threshold;
   const tomorrow = weather.find((w) => w.date === addDays(date, 1));
   // Mañana llueve lo suficiente: hoy no se riega (salvo siembra de todo el jardín: la semilla no puede secarse).
   const seedbed = overseedActive(state, date) && overseedArea(state) === 'full';
   const waitBlock =
-    needs && !forecastBlock && !measuredBlock && !m.rainingNow && !seedbed && rainTomorrowCovers(deficit, etcToday, tomorrow, threshold);
+    needs && !forecastBlock && !measuredBlock && !m.rainingNow && !seedbed && rainTomorrowCovers(deficit, aheadMm, tomorrow, threshold);
   const rainBlock = forecastBlock || measuredBlock || m.rainingNow || waitBlock;
   // Para mañana cuenta la lluvia de todo el día, salvo la caída antes de un ajuste de hoy.
   const rainToday = effectiveRain(Math.max(0, dayRain(today) - m.beforeFixed));
   return {
     date,
     status: !needs ? 'ok' : rainBlock ? 'paused_rain' : 'irrigate',
-    deficitMm: deficit,
-    minutes: minutesFor(deficit, wateringRate(settings)),
+    deficitMm: deficitNow,
+    dawnDeficitMm: deficit,
+    minutes,
     etcYesterdayMm: yesterday ? etc(yesterday.et0Mm, yesterday.date, factor) : 0,
     kc: kcForDate(date),
     tempMaxC: today.tempMaxC,
@@ -186,19 +215,20 @@ export function evaluate(state: WaterState, weather: DailyWeather[], settings: S
     rainUsefulProbPct: rainChancePct(todayForecast, RAIN_SUM_BLOCK_MM),
     rainTomorrowMm: tomorrow?.precipitationMm ?? 0,
     rainTomorrowProbPct: tomorrow?.precipitationProbMax ?? 0,
-    rainTomorrowCoverProbPct: rainChancePct(tomorrow, coverNeedMm(deficit + etcToday, threshold)),
+    rainTomorrowCoverProbPct: rainChancePct(tomorrow, coverNeedMm(deficit + aheadMm, threshold)),
     overseed: overseedActive(state, date) ? overseedArea(state) : null,
     thresholdMm: threshold,
     baseThresholdMm: baseThreshold(settings, etcToday),
     effectiveRainTodayMm: rainToday,
     etcTodayMm: etcToday,
+    etcLeftMm: etcToday * (1 - nowShare),
     exposureFactor: factor,
-    zones: zoneText(settings, minutesFor(deficit, wateringRate(settings))),
-    projectedDeficitMm: nextDeficit(start, etcToday, rainToday, capMm),
+    zones: zoneText(settings, minutes),
+    projectedDeficitMm: nextDeficit(dawnMm, aheadMm, rainToday, capMm),
     windMaxKmh: today.windMaxKmh,
     windWarning: today.windMaxKmh > WIND_WARN_KMH,
     rainBlock,
-    humidityPct: humidityPct(deficit, usefulWaterMm(settings)),
+    humidityPct: humidityPct(deficitNow, usefulWaterMm(settings)),
   };
 }
 
@@ -263,14 +293,15 @@ export function forecastNextIrrigation(
     const m = w.date === today ? measuredRain(state, w) : null;
     const snoozed = state.snoozedDate === w.date;
     const rainMm = m ? Math.max(0, dayRain(w) - m.beforeFixed) : w.precipitationMm;
-    const current = m ? Math.max(0, deficit - effectiveRain(m.sinceFixed)) : deficit;
     const etcMm = etc(w.et0Mm, w.date, factor);
+    const { dawnMm, aheadMm } = fromDawn(state, w.date, deficit, etcMm);
+    const current = m ? Math.max(0, dawnMm - effectiveRain(m.sinceFixed)) : dawnMm;
     const threshold = thresholdFor(state, settings, w.date, etcMm);
     const dayForecast = m ? forecastToday(w) : w;
     let rainBlock =
-      forecastPauses(dayForecast, current, threshold, etcMm) || (!!m && ((m.measured ?? 0) >= RAIN_SUM_BLOCK_MM || m.rainingNow));
+      forecastPauses(dayForecast, current, threshold, aheadMm) || (!!m && ((m.measured ?? 0) >= RAIN_SUM_BLOCK_MM || m.rainingNow));
     const seedbed = overseedActive(state, w.date) && overseedArea(state) === 'full';
-    const waitForRain = !rainBlock && !seedbed && current >= threshold && rainTomorrowCovers(current, etcMm, future[i + 1], threshold);
+    const waitForRain = !rainBlock && !seedbed && current >= threshold && rainTomorrowCovers(current, aheadMm, future[i + 1], threshold);
     rainBlock ||= waitForRain;
     const day: ForecastDay = {
       date: w.date,
@@ -289,7 +320,7 @@ export function forecastNextIrrigation(
     if (!found && !delayedByRain && day.effectiveRainMm > 0) delayedByRain = w.date;
     timeline.push(day);
     // Ese día se riega: se repone todo el déficit que haya en ese momento.
-    deficit = nextDeficit(day.irrigate ? deficit - current : deficit, day.etcMm, day.effectiveRainMm, capMm);
+    deficit = nextDeficit(day.irrigate ? dawnMm - current : dawnMm, aheadMm, day.effectiveRainMm, capMm);
   }
 
   if (found) {

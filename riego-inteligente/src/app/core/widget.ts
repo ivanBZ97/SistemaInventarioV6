@@ -223,7 +223,7 @@ function rainFrame(ev: Evaluation, mood: Mood, name: string): WidgetFrame {
 function todayFrame(input: WidgetInput, name: string): WidgetFrame {
   const { evaluation: ev, next, state, irrigations, now } = input;
   if (!ev) return { ...idleFrame(name), date: input.today };
-  const mood = lawnMood(ev.deficitMm, ev.baseThresholdMm, ev.status);
+  const mood = lawnMood(ev.dawnDeficitMm, ev.baseThresholdMm, ev.status);
   if (ev.rainingNow || ev.status === 'paused_rain') return rainFrame(ev, mood, name);
   if (ev.status === 'irrigate') {
     const label = `Hoy toca regar: ${ev.minutes} minutos.`;

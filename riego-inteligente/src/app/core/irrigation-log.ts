@@ -5,7 +5,7 @@ import { capitalize, clock, fmt, pad2 } from './format';
 import { litersFor, minutesFor, round1 } from './irrigation-core';
 import type { Snapshot } from './irrigation-engine.service';
 import type { IrrigationEvent, Settings } from './models';
-import { pastDeficit } from './water-balance';
+import { consumedShare, pastDeficit } from './water-balance';
 import { wateringArea, wateringRate } from './zones';
 
 // ───────────── Anotar un riego ─────────────
@@ -20,7 +20,7 @@ export interface IrrigationInput {
   minutes?: number;
   /** Agua aplicada, si ya se calculó (la que recomendó el aviso). */
   mm?: number;
-  /** Instante en que terminó (ms), si se conoce (cronómetro). */
+  /** Instante en que terminó (ms), si se conoce (cronómetro o la hora elegida). Sin él: hoy, recién. */
   at?: number;
   source?: IrrigationEvent['source'];
 }
@@ -75,16 +75,51 @@ export function maxMinutesFor(recommendedMinutes: number | null): number {
   return Math.max(MAX_IRRIGATION_MINUTES, Math.ceil((recommendedMinutes ?? 0) / 10) * 10);
 }
 
-/** Agua (mm) que faltaba reponer ese día: hoy, el déficit actual; otro día, el que tenía. null si no se sabe. */
-export function missingOn(snap: Snapshot | null, date: ISODate): number | null {
+/** Horas para elegir con un toque. */
+export const LOG_TIMES = [
+  { label: 'Temprano', time: '07:00' },
+  { label: 'Mediodía', time: '13:00' },
+  { label: 'Tarde', time: '19:00' },
+  { label: 'Noche', time: '22:00' },
+] as const;
+
+/** Instante (ms) de una hora "22:00" de ese día. */
+export function instantOf(date: ISODate, time: string): number {
+  const [hour, minute] = time.split(':').map(Number);
+  return atTime(date, { hour, minute }).getTime();
+}
+
+/**
+ * Agua (mm) que faltaba reponer ese día a esa hora (`at`, ms; sin ella: hoy, ahora; otro día, al amanecer). Mientras más
+ * tarde, más alcanzó a consumir el pasto. null si no se sabe.
+ */
+export function missingOn(snap: Snapshot | null, date: ISODate, at?: number): number | null {
   if (!snap) return null;
-  if (date === snap.today) return snap.evaluation?.deficitMm ?? snap.state.deficitMm;
-  return pastDeficit(snap.history, snap.irrigations, date);
+  if (date !== snap.today) return pastDeficit(snap.history, snap.irrigations, date, at);
+  const ev = snap.evaluation;
+  if (!ev) return snap.state.deficitMm;
+  if (at === undefined) return ev.deficitMm;
+  // El déficit de ahora, sin lo que se consumió después de esa hora.
+  const usedBy = ev.etcTodayMm * Math.max(snap.state.usedShare ?? 0, consumedShare(date, at));
+  return Math.max(0, ev.deficitMm - Math.max(0, ev.etcTodayMm - ev.etcLeftMm - usedBy));
+}
+
+/** "A esa hora el pasto ya había gastado 4,9 de los 5,1 mm de ese día": por qué importa la hora. null si no se sabe. */
+export function consumedNote(snap: Snapshot | null, date: ISODate, at: number): string | null {
+  const today = date === snap?.today;
+  const etcMm = today ? snap?.evaluation?.etcTodayMm : snap?.history.find((h) => h.date === date)?.etcMm;
+  if (!etcMm || etcMm < 0.5) return null;
+  const share = consumedShare(date, at);
+  const day = today ? 'hoy' : 'ese día';
+  if (share < 0.05) return `A esa hora el pasto aún no gastaba agua: el consumo de ${day} se descuenta después del riego.`;
+  if (share > 0.95)
+    return `A esa hora el pasto ya había gastado toda el agua de ${day} (${fmt(etcMm)} mm): después del riego no se descuenta más.`;
+  return `A esa hora el pasto ya había gastado ${fmt(etcMm * share)} de los ${fmt(etcMm)} mm de ${day}: después del riego se descuenta solo el resto.`;
 }
 
 /** Minutos que reponen lo que faltaba ese día; null si no faltaba nada o no se sabe. */
-export function recommendedMinutes(snap: Snapshot | null, date: ISODate): number | null {
-  const missing = missingOn(snap, date);
+export function recommendedMinutes(snap: Snapshot | null, date: ISODate, at?: number): number | null {
+  const missing = missingOn(snap, date, at);
   const minutes = snap && missing !== null ? minutesFor(missing, wateringRate(snap.settings)) : 0;
   return minutes > 0 ? minutes : null;
 }
@@ -95,8 +130,8 @@ export interface IrrigationPreview {
 }
 
 /** Cuánta agua es el riego que se va a anotar y cómo queda el suelo. */
-export function irrigationPreview(snap: Snapshot | null, date: ISODate, minutes: number, full: boolean): IrrigationPreview {
-  const missing = missingOn(snap, date);
+export function irrigationPreview(snap: Snapshot | null, date: ISODate, minutes: number, full: boolean, at?: number): IrrigationPreview {
+  const missing = missingOn(snap, date, at);
   const mm = full && missing !== null ? missing : minutes * (snap ? wateringRate(snap.settings) : 0);
   const liters = litersFor(mm, snap ? wateringArea(snap.settings) : undefined);
   const water = `≈ ${fmt(mm)} mm de agua${liters ? ` · ${fmt(liters, 0)} L` : ''}`;

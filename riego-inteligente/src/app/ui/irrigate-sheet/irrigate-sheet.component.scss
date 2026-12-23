@@ -49,3 +49,24 @@
   flex: 1;
   min-width: 0;
 }
+
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.clock {
+  color: var(--md-on-surface-variant);
+  input {
+    min-width: 62px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--md-on-surface);
+    font: inherit;
+  }
+}
+.sheet p.time-note {
+  margin: 10px 0 0;
+}

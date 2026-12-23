@@ -26,6 +26,28 @@ export function etc(et0Mm: number, date: ISODate, factor = 1): number {
   return et0Mm * kcForDate(date) * factor;
 }
 
+/** Chile central: con esta latitud y longitud se calcula cuándo sale y se pone el sol (de ahí sale el consumo por hora). */
+const SUN_LAT = (-33.7 * Math.PI) / 180;
+const SUN_LON = -70.8;
+
+/**
+ * Parte del consumo del día (0–1) que el pasto ya gastó en un instante. Lo mueve el sol: nada antes de amanecer, casi
+ * todo entre media mañana y media tarde, y todo al anochecer. Por eso un riego de la noche repone el día completo y uno
+ * del amanecer no. Un instante de otro día vale 0 (antes) o 1 (después).
+ */
+export function consumedShare(date: ISODate, at: number): number {
+  const midnight = atTime(date, { hour: 0, minute: 0 });
+  const hour = (at - midnight.getTime()) / 3_600_000;
+  if (hour <= 0) return 0;
+  if (hour >= 24) return 1;
+  const dayOfYear = diffDays(date, `${date.slice(0, 4)}-01-01`) + 1;
+  const declination = ((23.44 * Math.PI) / 180) * Math.sin((2 * Math.PI * (284 + dayOfYear)) / 365);
+  const halfDay = (Math.acos(-Math.tan(SUN_LAT) * Math.tan(declination)) * 12) / Math.PI;
+  const noon = 12 - midnight.getTimezoneOffset() / 60 - SUN_LON / 15;
+  const t = Math.min(1, Math.max(0, (hour - (noon - halfDay)) / (2 * halfDay)));
+  return (1 - Math.cos(Math.PI * t)) / 2;
+}
+
 /** 80 % de la lluvia si supera 2 mm; lluvias menores se descuentan como 0. */
 export function effectiveRain(precipitationMm: number): number {
   return precipitationMm > MIN_EFFECTIVE_RAIN_MM ? precipitationMm * EFFECTIVE_RAIN_FACTOR : 0;
@@ -126,9 +148,16 @@ export function projectDeficit(state: WaterState, weather: DailyWeather[], date:
   let deficit = Math.min(capMm, state.deficitMm);
   for (let d = state.asOf; d < date; d = addDays(d, 1)) {
     const w = byDate.get(d);
+    // Del día en curso falta solo lo que se consume después del último riego o ajuste.
+    const left = d === state.asOf ? 1 - (state.usedShare ?? 0) : 1;
     deficit = w
-      ? nextDeficit(deficit, etc(w.et0Mm, d, factor), effectiveRain(Math.max(0, dayRain(w) - measuredRain(state, w).beforeFixed)), capMm)
-      : nextDeficit(deficit, average, 0, capMm);
+      ? nextDeficit(
+          deficit,
+          left * etc(w.et0Mm, d, factor),
+          effectiveRain(Math.max(0, dayRain(w) - measuredRain(state, w).beforeFixed)),
+          capMm,
+        )
+      : nextDeficit(deficit, left * average, 0, capMm);
   }
   return deficit;
 }
@@ -148,18 +177,41 @@ export interface Ledger {
   irrigations: IrrigationEvent[];
 }
 
+/** Un día tras sus riegos: el déficit que quedó y qué parte del consumo del día ya viene incluida en él. */
+export interface DayBalance {
+  mm: number;
+  usedShare: number;
+}
+
+/** Con qué parte el día: su déficit inicial, el ajuste (si hubo) y sus riegos en orden. */
+interface DayInput {
+  date: ISODate;
+  startMm: number;
+  fixed: FixedDeficit | undefined;
+  irrigations?: IrrigationEvent[];
+  /** Consumo del día completo (mm). */
+  etcMm: number;
+  capMm?: number;
+}
+
 /**
  * Déficit de un día tras sus riegos: parte del inicial o, si ese día se fijó (a mano o con el sensor), del valor
- * fijado; en ese caso los riegos de antes ya vienen incluidos.
+ * fijado; en ese caso los riegos de antes ya vienen incluidos. Cada riego repone también lo que el pasto alcanzó a
+ * consumir ese día hasta esa hora.
  */
-export function dayDeficit(startMm: number, fixed: FixedDeficit | undefined, irrigations: IrrigationEvent[] = []): number {
+export function dayBalance({ date, startMm, fixed, irrigations = [], etcMm, capMm = Infinity }: DayInput): DayBalance {
   let mm = fixed ? fixed.mm : startMm;
+  let usedShare = fixed ? consumedShare(date, fixed.at) : 0;
   for (const e of irrigations) {
-    if (fixed && Date.parse(e.at) <= fixed.at) continue;
-    mm -= e.mm;
+    const at = Date.parse(e.at);
+    if (fixed && at <= fixed.at) continue;
+    // Sin hora conocida cuenta como regado al amanecer.
+    const share = Math.max(usedShare, e.dayOnly ? 0 : consumedShare(date, at));
+    mm = Math.min(capMm, mm + etcMm * (share - usedShare)) - e.mm;
+    usedShare = share;
     if (mm < ROUNDING_MM) mm = 0;
   }
-  return mm;
+  return { mm, usedShare };
 }
 
 /**
@@ -177,6 +229,7 @@ export function fixDeficit(
   return {
     ...state,
     deficitMm: mm,
+    usedShare: consumedShare(date, at),
     fixed: { date, at, mm, ...(rainMm > 0 ? { rainMm } : {}) },
     source,
     resetDate: date,
@@ -207,23 +260,27 @@ export function replayBalance({ state, history, irrigations }: Ledger, capMm: nu
       days.push(rec);
       continue;
     }
-    const mm = dayDeficit(startMm, rec.fixed, byDay.get(rec.date));
-    next = { date: addDays(rec.date, 1), mm: nextDeficit(mm, rec.etcMm, countedRain(rec), capMm) };
+    const { mm, usedShare } = dayBalance({ ...rec, startMm, fixed: rec.fixed, irrigations: byDay.get(rec.date), capMm });
+    next = { date: addDays(rec.date, 1), mm: nextDeficit(mm, rec.etcMm * (1 - usedShare), countedRain(rec), capMm) };
     days.push(startMm === rec.startMm ? rec : { ...rec, startMm });
   }
 
   // El día en curso. Sin clima no se cierran días: lo que se registre después de `asOf` también cuenta.
   const startMm = next?.date === state.asOf ? next.mm : (state.startMm ?? state.deficitMm);
   const fixed = state.fixed && state.fixed.date >= state.asOf ? state.fixed : undefined;
-  const deficitMm = Math.min(
+  const { mm, usedShare } = dayBalance({
+    date: state.asOf,
+    startMm,
+    fixed,
+    irrigations: irrigations.filter((e) => e.date >= state.asOf),
+    etcMm: state.etcMm ?? 0,
     capMm,
-    dayDeficit(
-      startMm,
-      fixed,
-      irrigations.filter((e) => e.date >= state.asOf),
-    ),
-  );
-  return { state: { ...state, startMm, deficitMm, ...lastChange(state, history, irrigations) }, history: days, irrigations };
+  });
+  return {
+    state: { ...state, startMm, deficitMm: Math.min(capMm, mm), usedShare, ...lastChange(state, history, irrigations) },
+    history: days,
+    irrigations,
+  };
 }
 
 /** Día e instante del último riego o ajuste: una lectura del sensor anterior a él describe el suelo de antes. */
@@ -265,8 +322,10 @@ function withDayStarts(ledger: Ledger): Ledger {
   let date = addDays(state.asOf, -1);
   for (let i = days.length - 1; i >= 0 && days[i].date === date; i--) {
     const rec = days[i];
-    const mm = Math.max(0, startMm > 0 ? startMm - rec.etcMm + rec.effectiveRainMm : rec.effectiveRainMm - rec.etcMm);
-    if (Math.abs(nextDeficit(mm, rec.etcMm, rec.effectiveRainMm) - startMm) > ROUNDING_MM) break;
+    // Tras un ajuste solo faltaba el consumo de ahí en adelante.
+    const etcMm = rec.etcMm * (rec.date === fixedOn ? 1 - consumedShare(rec.date, fixedAt) : 1);
+    const mm = Math.max(0, startMm > 0 ? startMm - etcMm + rec.effectiveRainMm : rec.effectiveRainMm - etcMm);
+    if (Math.abs(nextDeficit(mm, etcMm, rec.effectiveRainMm) - startMm) > ROUNDING_MM) break;
     if (rec.date === fixedOn) {
       days[i] = { ...rec, startMm: mm, fixed: { at: fixedAt, mm } };
       break;
@@ -384,8 +443,10 @@ export function settleBalance(input: SettleInput): Ledger & { changed: boolean }
     history = [...history.filter((h) => h.date < state.asOf), ...closed];
     const fixed = state.fixed && state.fixed.date >= today ? state.fixed : undefined;
     // Un ajuste de otro día ya está en su registro: desde ahí, el déficit vuelve a ser el calculado.
-    state = { ...state, asOf: today, fixed, source: fixed ? state.source : 'model' };
+    state = { ...state, asOf: today, etcMm: undefined, fixed, source: fixed ? state.source : 'model' };
   }
+  const current = byDate.get(state.asOf);
+  if (current) state = { ...state, etcMm: etc(current.et0Mm, state.asOf, factor) };
   const from = addDays(today, -HISTORY_DAYS);
   history = history.filter((h) => h.date >= from);
 
@@ -394,15 +455,20 @@ export function settleBalance(input: SettleInput): Ledger & { changed: boolean }
   return { ...done, changed };
 }
 
-/** Déficit (mm) de un día ya cerrado, tras los riegos anotados ese día; null si no se sabe. */
-export function pastDeficit(history: DayRecord[], irrigations: IrrigationEvent[], date: ISODate): number | null {
+/**
+ * Déficit (mm) de un día ya cerrado, tras los riegos anotados ese día; null si no se sabe. Con `at` (ms), suma lo que el
+ * pasto alcanzó a consumir hasta esa hora.
+ */
+export function pastDeficit(history: DayRecord[], irrigations: IrrigationEvent[], date: ISODate, at?: number): number | null {
   const rec = history.find((h) => h.date === date);
   if (rec?.startMm === undefined) return null;
-  return dayDeficit(
-    rec.startMm,
-    rec.fixed,
-    irrigations.filter((e) => e.date === date),
-  );
+  const { mm, usedShare } = dayBalance({
+    ...rec,
+    startMm: rec.startMm,
+    fixed: rec.fixed,
+    irrigations: irrigations.filter((e) => e.date === date),
+  });
+  return at === undefined ? mm : mm + rec.etcMm * Math.max(0, consumedShare(date, at) - usedShare);
 }
 
 /** Los riegos en orden, del más antiguo al más nuevo (el balance los descuenta uno tras otro). */

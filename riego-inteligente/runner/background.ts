@@ -199,7 +199,7 @@ function saveWidget(
   now: Date,
 ): void {
   try {
-    const evaluation = evaluate(state, weather, settings, today);
+    const evaluation = evaluate(state, weather, settings, today, now);
     const next = forecastNextIrrigation(state, weather, settings, today);
     kvSet(RUNNER_KV.widget, widgetData({ evaluation, next, state, irrigations, settings, today, now }));
   } catch {

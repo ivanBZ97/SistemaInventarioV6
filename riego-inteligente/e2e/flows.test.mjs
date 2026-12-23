@@ -7,7 +7,7 @@ import { open, origin } from './harness.mjs';
 test('panel: muestra la respuesta del día, el agua del suelo y la lluvia medida', async () => {
   const app = await open('/dashboard', { height: 3400 });
   const text = await app.text();
-  assert.match(text, /57\s*%/); // 6,4 mm de déficit menos la lluvia de hoy
+  assert.match(text, /54\s*%/); // 6,4 mm de déficit y lo gastado hasta las 10:00, menos la lluvia de hoy
   assert.match(text, /Hoy no hace falta regar\s+Mañana\s+toca regar: unos \d+ min, entre 06:30 y 08:30/);
   assert.match(text, /Hoy ya llovieron 0,6 mm en El Milagro/);
   assert.match(text, /Sensor: 92 % \(hace 20 min\) · solo informativo/);
@@ -28,7 +28,7 @@ test('panel: una llovizna probable ya no pausa el riego (ensambles); sin ellos, 
   };
   const app = await open('/dashboard', { height: 3400, data: drizzle(), ensemble: { 0: [10, 5], 2: [80, 8] } });
   const text = await app.text();
-  assert.match(text, /Hoy toca regar\s+16\s+min\s+≈ 228 litros · entre 06:30 y 08:30/);
+  assert.match(text, /Hoy toca regar\s+17\s+min\s+≈ 239 litros · entre 06:30 y 08:30/);
   assert.match(text, /10 % de prob\. de 4 mm o más/);
   assert.ok((await app.stored('weatherCache')).ensemble?.rain[TODAY], 'guarda los escenarios de lluvia');
   await app.close();
@@ -249,11 +249,11 @@ test('novedades: se cuentan una vez al estrenar la versión y quedan en Ajustes'
   delete data.newsSeen;
   const app = await open('/dashboard', { data });
   const sheet = app.page.locator('ion-modal.show-modal');
-  assert.match(await sheet.innerText(), /Novedades[\s\S]*Actualizar con un toque/);
+  assert.match(await sheet.innerText(), /Novedades[\s\S]*La hora del riego cuenta/);
   assert.doesNotMatch(await sheet.innerText(), /Diseño nuevo/, 'solo lo último');
   await sheet.getByRole('button', { name: 'Entendido' }).click();
   await app.settle();
-  assert.ok((await app.stored('newsSeen')) >= 5);
+  assert.ok((await app.stored('newsSeen')) >= 6);
   await app.page.goto(`${origin}/#/settings`);
   await app.settle();
   await app.page.getByRole('button', { name: 'Novedades' }).click();

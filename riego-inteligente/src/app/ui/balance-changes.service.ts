@@ -38,7 +38,7 @@ export class BalanceChangesService {
     const today = toISODate(new Date());
     const message =
       event.date === today
-        ? `Riego de ${event.minutes} min registrado. ${deficitMm >= 0.05 ? `Quedan ${fmt(deficitMm)} mm de déficit.` : 'El suelo quedó húmedo.'}`
+        ? `Riego de ${event.minutes} min registrado. ${deficitMm >= 0.5 ? `Quedan ${fmt(deficitMm)} mm de déficit.` : 'El suelo quedó húmedo.'}`
         : `Riego ${ofDay(event.date, today)} registrado (${event.minutes} min). Hoy el déficit es de ${fmt(deficitMm)} mm.`;
     await this.done(message, async () => {
       if (await this.engine.undoIrrigation()) await this.done('Riego deshecho');

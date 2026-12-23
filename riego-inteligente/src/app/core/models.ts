@@ -152,9 +152,13 @@ export interface FixedDeficit {
 }
 
 export interface WaterState {
-  /** Déficit hídrico (mm) del día `asOf`: con el que empezó, menos lo regado ese día (o el último ajuste). */
+  /** Déficit hídrico (mm) del día `asOf`: con el que empezó o, si se regó o se ajustó, el que quedó en ese momento. */
   deficitMm: number;
   asOf: ISODate;
+  /** Parte del consumo de `asOf` (0–1) que ya viene en `deficitMm`: la gastada hasta el último riego o ajuste. */
+  usedShare?: number;
+  /** Consumo previsto del pasto en `asOf`, el día completo (mm). */
+  etcMm?: number;
   /** Déficit (mm) con que empezó `asOf`, antes de riegos y ajustes (falta en los guardados por versiones antiguas). */
   startMm?: number;
   /** Déficit fijado a mano o con el sensor durante el día en curso. */
@@ -278,8 +282,10 @@ export type IrrigationStatus = 'ok' | 'irrigate' | 'paused_rain';
 export interface Evaluation {
   date: ISODate;
   status: IrrigationStatus;
-  /** Déficit actual: el del inicio del día menos la lluvia útil ya medida hoy por la estación. */
+  /** Déficit actual, con lo que el pasto ya consumió hoy y sin la lluvia útil que ya midió la estación. */
   deficitMm: number;
+  /** El mismo, sin lo consumido hoy: con él se decide si toca regar y se mide el ánimo del pasto (no cambia con la hora). */
+  dawnDeficitMm: number;
   minutes: number;
   etcYesterdayMm: number;
   kc: number;
@@ -310,6 +316,8 @@ export interface Evaluation {
   /** Lluvia efectiva prevista hoy (80 % si > 2 mm); se descuenta del balance mañana. */
   effectiveRainTodayMm: number;
   etcTodayMm: number;
+  /** Lo que falta consumir hoy (mm). */
+  etcLeftMm: number;
   /** Factor de exposición aplicado al consumo (1 = pleno sol; menos a la sombra). */
   exposureFactor: number;
   /** Minutos de cada zona: "Sol 8 min · Sombra 4 min" (null: se riega todo por igual). */

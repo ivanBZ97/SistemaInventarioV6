@@ -7,7 +7,7 @@ import type { StationSource } from './dmc';
 import { tuyaErrorText } from './tuya';
 import { applySensorReading } from './soil-sensor';
 import { baseThreshold, deficitCap } from './soil-water';
-import { type IrrigationInput, eventFrom } from './irrigation-log';
+import { type IrrigationInput, eventFrom, missingOn } from './irrigation-log';
 import { LocationService } from './location.service';
 import { SOIL_SENSOR_PROVIDER } from './soil-sensor.provider';
 import { type Plan, planNotifications } from './alerts';
@@ -30,7 +30,6 @@ import {
   type RainOverrides,
   applyRainOverrides,
   fixDeficit,
-  pastDeficit,
   replayBalance,
   settleBalance,
   sortIrrigations,
@@ -191,17 +190,16 @@ export class IrrigationEngineService {
   registerIrrigation(input: IrrigationInput = {}): Promise<IrrigationResult> {
     return this.exclusive(async () => {
       const snap = await this.recalculate();
-      const { settings, state, history, irrigations } = await this.load();
+      const { settings, state, irrigations } = await this.load();
       // Un riego con su hora ya anotado (la app se cerró justo al terminar el cronómetro) no se repite.
-      const repeated = irrigations.find((e) => Date.parse(e.at) === input.at);
+      const repeated = input.source === 'timer' && irrigations.find((e) => Date.parse(e.at) === input.at);
       if (repeated) return { event: repeated, deficitMm: deficitNow(snap) };
 
       const now = new Date();
       const today = toISODate(now);
       const date = input.date && input.date < today ? input.date : today;
-      // Lo que faltaba reponer: hoy, el déficit actual (ya descuenta la lluvia caída); otro día, el que tenía.
-      const missing =
-        date === today ? (snap.evaluation?.deficitMm ?? state.deficitMm) : (pastDeficit(history, irrigations, date) ?? state.deficitMm);
+      // Lo que faltaba reponer a esa hora.
+      const missing = missingOn(snap, date, input.at) ?? state.deficitMm;
       const rate = wateringRate(settings);
       const mm = round1(input.mm ?? (input.minutes === undefined ? missing : Math.max(0, input.minutes) * rate));
       if (mm <= 0) return { event: null, deficitMm: missing };
@@ -475,7 +473,7 @@ export class IrrigationEngineService {
       settings,
       state,
       today,
-      evaluation: days.length ? evaluate(state, days, settings, today) : null,
+      evaluation: days.length ? evaluate(state, days, settings, today, new Date()) : null,
       weather: days,
       rainOverrides,
       next: days.length ? forecastNextIrrigation(state, days, settings, today) : null,

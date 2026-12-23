@@ -5,7 +5,10 @@ import { fmt } from '../../core/format';
 import { IrrigationEngineService } from '../../core/irrigation-engine.service';
 import {
   LOG_DAYS_BACK,
+  LOG_TIMES,
   alreadyWatered,
+  consumedNote,
+  instantOf,
   irrigationOptions,
   irrigationPreview,
   maxMinutesFor,
@@ -65,10 +68,27 @@ export class IrrigateSheetComponent {
   readonly today = computed(() => this.snap()?.today ?? toISODate(new Date()));
   readonly isToday = computed(() => this.date() === this.today());
 
-  readonly recommended = computed(() => recommendedMinutes(this.snap(), this.date()));
+  /** Hora del riego que se anota ("22:00"), o null: recién. */
+  readonly time = signal<string | null>(null);
+  /** Las horas de un toque; hoy, solo las que ya pasaron. */
+  readonly times = computed(() => LOG_TIMES.filter((t) => !this.isToday() || instantOf(this.date(), t.time) <= Date.now()));
+  /** La hora elegida, en ms (undefined: ahora). */
+  private readonly at = computed(() => {
+    const time = this.time();
+    return this.mode() === 'log' && time ? instantOf(this.date(), time) : undefined;
+  });
+  /** Esa hora todavía no llega. */
+  readonly tooLate = computed(() => (this.at() ?? 0) > Date.now());
+  readonly timeNote = computed(() => {
+    const at = this.at();
+    if (this.tooLate()) return 'Esa hora todavía no llega.';
+    return at === undefined ? null : consumedNote(this.snap(), this.date(), at);
+  });
+
+  readonly recommended = computed(() => recommendedMinutes(this.snap(), this.date(), this.at()));
   readonly max = computed(() => maxMinutesFor(this.recommended()));
   readonly options = computed(() => irrigationOptions(this.recommended(), this.isToday()));
-  readonly preview = computed(() => irrigationPreview(this.snap(), this.date(), this.minutes(), this.full()));
+  readonly preview = computed(() => irrigationPreview(this.snap(), this.date(), this.minutes(), this.full(), this.at()));
   readonly already = computed(() => alreadyWatered(this.snap(), this.date()));
   readonly partLength = computed(() => durationText(this.minutes() / HAND_PARTS));
   /** "Sol 8 min · Sombra 4 min", si el pasto tiene zonas. */
@@ -92,6 +112,12 @@ export class IrrigateSheetComponent {
   /** Elige el día y propone lo que faltaba reponer ese día. */
   setDate(date: ISODate): void {
     this.date.set(date);
+    this.setTime(date === this.today() ? null : LOG_TIMES[0].time);
+  }
+
+  /** Elige la hora y propone lo que faltaba reponer a esa hora. */
+  setTime(time: string | null): void {
+    this.time.set(time);
     this.pick(this.recommended() ?? DEFAULT_MINUTES, this.recommended() !== null);
   }
 
@@ -106,7 +132,7 @@ export class IrrigateSheetComponent {
   }
 
   async confirm(): Promise<void> {
-    if (this.saving()) return;
+    if (this.saving() || this.tooLate()) return;
     this.saving.set(true);
     try {
       this.isOpen.set(false);
@@ -119,7 +145,7 @@ export class IrrigateSheetComponent {
 
   private async log(): Promise<void> {
     if (this.isToday()) this.loggedToday.emit();
-    await this.changes.log({ date: this.date(), minutes: this.full() ? undefined : this.minutes() });
+    await this.changes.log({ date: this.date(), at: this.at(), minutes: this.full() ? undefined : this.minutes() });
   }
 
   private async start(): Promise<void> {

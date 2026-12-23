@@ -29,12 +29,43 @@ test('anotar el riego de ayer rehace el cálculo desde ese día y se puede desha
   await app.settle();
   const last = (await app.stored('irrigations')).at(-1);
   assert.deepEqual([last.date, last.mm, last.minutes], [day(-1), 5, 8]);
-  assert.equal((await app.stored('state')).deficitMm, 3.4); // solo lo que se consumió después de ese riego
+  const left = (await app.stored('state')).deficitMm;
+  assert.ok(left > 3.39 && left <= 3.4, String(left)); // solo lo que se consumió después de ese riego
   assert.match(await app.text(), /Hoy no hace falta regar/);
 
   await app.undo();
   assert.deepEqual(await app.stored('irrigations'), data.irrigations);
   assert.equal((await app.stored('state')).deficitMm, 8.4);
+  await app.close();
+});
+
+test('anotar un riego de anoche: repone también lo que el pasto gastó ese día y hoy no se descuenta', async () => {
+  const app = await open('/dashboard', { data: dryLawn() });
+  const { page } = app;
+  await page.getByText('Registrar riego').click();
+  await app.settle();
+  const sheet = page.locator('ion-modal.show-modal');
+  // Son las 10:00: hoy solo se ofrecen las horas que ya pasaron.
+  assert.equal(await sheet.getByRole('radio', { name: 'Noche' }).count(), 0);
+  await sheet.getByRole('radio', { name: 'Ayer', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'Noche' }).click();
+  await app.settle();
+  const text = await sheet.innerText();
+  assert.match(text, /ya había gastado toda el agua de ese día/);
+  assert.match(text, /14 min\s+≈ 8,4 mm de agua/);
+  await sheet.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await app.settle();
+  const last = (await app.stored('irrigations')).at(-1);
+  assert.deepEqual([last.date, last.mm, last.dayOnly, new Date(last.at).getTime()], [day(-1), 8.4, undefined, NOW - 12 * 60 * MINUTE]);
+  assert.equal((await app.stored('state')).deficitMm, 0);
+
+  // Una hora de hoy que todavía no llega no se puede anotar.
+  await page.getByText('Registrar riego').click();
+  await app.settle();
+  await sheet.getByLabel('Hora exacta').fill('23:00');
+  await sheet.getByLabel('Hora exacta').dispatchEvent('change');
+  assert.match(await sheet.innerText(), /Esa hora todavía no llega/);
+  assert.equal(await sheet.locator('ion-button[disabled], ion-button.button-disabled').count(), 1);
   await app.close();
 });
 
@@ -46,20 +77,21 @@ test('cronómetro: al completarse, el riego se anota solo', async () => {
   await page.getByRole('tab', { name: 'Regar ahora' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await app.settle();
-  assert.match(await app.text('app-watering-bar'), /^13:5\d\s+Termina a las 10:14\s+Terminar/);
-  assert.match(await app.text(), /Regando ahora\s+14\s+min\s+para cerrar la llave/);
+  assert.match(await app.text('app-watering-bar'), /^14:5\d\s+Termina a las 10:15\s+Terminar/);
+  assert.match(await app.text(), /Regando ahora\s+15\s+min\s+para cerrar la llave/);
 
   await page.getByRole('button', { name: 'Pausar' }).click();
   const paused = await app.text('[role="timer"]');
   await app.skip(5 * MINUTE);
   assert.equal(await app.text('[role="timer"]'), paused); // en pausa no corre
   await page.getByRole('button', { name: 'Seguir regando' }).click();
-  await app.skip(14 * MINUTE);
+  await app.skip(15 * MINUTE);
   assert.equal(await page.getByRole('timer').count(), 0);
   const irrigations = await app.stored('irrigations');
   assert.equal(irrigations.length, data.irrigations.length + 1);
-  assert.equal(irrigations.at(-1).minutes, 14);
-  assert.equal((await app.stored('state')).deficitMm, 0);
+  assert.equal(irrigations.at(-1).minutes, 15);
+  const left = (await app.stored('state')).deficitMm;
+  assert.ok(left < 0.3, String(left)); // apenas lo gastado mientras se regaba
   assert.equal(await app.stored('timer'), null);
   await app.close();
 });
