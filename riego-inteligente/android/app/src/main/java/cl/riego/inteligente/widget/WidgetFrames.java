@@ -5,7 +5,9 @@ import android.content.SharedPreferences;
 import cl.riego.inteligente.R;
 import cl.riego.inteligente.RiegoApplication;
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.Iterator;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -23,6 +25,10 @@ final class WidgetFrames {
     static final String KEY = "widget";
     /** Versión del formato (WIDGET_DATA_VERSION en widget.ts): otras se ignoran. */
     static final int VERSION = 1;
+
+    /** Cuándo es de noche, en horas locales con fracción (NIGHT_FROM y DAWN_FROM en sky-theme.ts). */
+    static final float NIGHT_FROM = 21f;
+    static final float NIGHT_TO = 6.5f;
 
     private WidgetFrames() {}
 
@@ -132,11 +138,34 @@ final class WidgetFrames {
         if (frames != null) {
             for (int i = 0; i < frames.length(); i++) {
                 JSONObject frame = frames.optJSONObject(i);
-                if (frame != null && today.equals(frame.optString("date"))) return Frame.from(frame);
+                if (frame != null && today.equals(frame.optString("date"))) return Frame.from(night() ? nightly(frame) : frame);
             }
         }
         JSONObject idle = data.optJSONObject("idle");
         return idle != null ? Frame.from(idle) : firstRun(context);
+    }
+
+    private static boolean night() {
+        Calendar now = Calendar.getInstance();
+        now.setTimeInMillis(WidgetTimer.now());
+        float hour = now.get(Calendar.HOUR_OF_DAY) + now.get(Calendar.MINUTE) / 60f;
+        return hour >= NIGHT_FROM || hour < NIGHT_TO;
+    }
+
+    /** El cuadro con lo que cambia de noche (WidgetFrame.night en widget.ts) puesto encima. */
+    private static JSONObject nightly(JSONObject frame) {
+        JSONObject night = frame.optJSONObject("night");
+        if (night == null) return frame;
+        try {
+            JSONObject merged = new JSONObject(frame.toString());
+            for (Iterator<String> keys = night.keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                merged.put(key, night.get(key));
+            }
+            return merged;
+        } catch (JSONException e) {
+            return frame;
+        }
     }
 
     private static String day(Date date) {

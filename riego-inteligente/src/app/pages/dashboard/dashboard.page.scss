@@ -67,33 +67,14 @@ ion-content {
   align-items: center;
   gap: 12px;
   margin: 4px 16px 0;
-  padding: 12px 16px;
+  padding: 9px 14px;
   border-radius: 20px;
-  background: #ffffff;
-  color: #17342a;
+  background: rgba(8, 28, 60, 0.36);
+  color: #ffffff;
   font: 600 14px/19px var(--md-font);
-  text-decoration: none;
-  box-shadow: 0 6px 20px rgba(8, 40, 60, 0.18);
   ion-icon {
     flex: none;
-    font-size: 24px;
-    color: #1f66b8;
-  }
-  b {
-    display: block;
-    font-size: 15px;
-    font-weight: 800;
-  }
-  // Un aviso, no algo para tocar.
-  &.glass {
-    padding: 9px 14px;
-    background: rgba(8, 28, 60, 0.36);
-    color: #ffffff;
-    box-shadow: none;
-    ion-icon {
-      color: inherit;
-      font-size: 22px;
-    }
+    font-size: 22px;
   }
 }
 

@@ -81,7 +81,7 @@ export const SCENES: Record<WidgetTone, SceneColors> = {
     tree: '#2a5c44',
     grass: ['#3c7f51', '#2c6a45', '#62a56a', '#2b6643'],
   },
-  // Noche: sin datos recientes, el pasto duerme.
+  // Noche: también cuando no hay datos recientes y el pasto duerme.
   idle: {
     sky: { top: '#0a1233', mid: '#16245a', low: '#3f5f9c' },
     rock: ['#34477a', '#27345f'],
@@ -154,6 +154,11 @@ const rainClouds = (): Group[] => [cloud(1, 60, -44, 0.86, 0.09), cloud(0, 196, 
 /** El cielo de lluvia sin las gotas: en el widget animado caen aparte. */
 export const rainCloudsTree = (): Group => ({ children: rainClouds() });
 
+const MOON = { x: 190, y: 71, r: 9 } as const;
+/** Luna creciente: el borde iluminado, a la izquierda en el hemisferio sur. */
+const crescent = ({ x, y, r }: typeof MOON): string =>
+  `M${x + r * 0.35} ${y - r}a${r} ${r} 0 1 0 ${r * 0.5} ${r * 1.6}a${r * 0.86} ${r * 0.86} 0 0 1 ${-r * 0.5} ${-r * 1.6}z`;
+
 export function skyTree(tone: WidgetTone): Group {
   switch (tone) {
     case 'water':
@@ -166,7 +171,8 @@ export function skyTree(tone: WidgetTone): Group {
     case 'rain':
       return { children: [...rainClouds(), rain(46)] };
     case 'idle':
-      return { children: [starField(38, 5, 0.6)] };
+      // La luna, donde se ve el sol en los otros cielos: bajo los textos.
+      return { children: [starField(38, 5, 0.6), glow(MOON.x, MOON.y, 24, '#c9d8ff', 0.45), { d: crescent(MOON), fill: '#fff4d2' }] };
   }
 }
 

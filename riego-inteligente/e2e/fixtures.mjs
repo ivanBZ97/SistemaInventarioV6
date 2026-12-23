@@ -90,6 +90,8 @@ export function seed() {
       source: 'manual',
     })),
     rainOverrides: {},
+    // Las novedades ya se vieron: su hoja no tapa la pantalla.
+    newsSeen: 999,
     weatherCache: {
       fetchedAt: new Date(NOW - 10 * 60_000).toISOString(),
       lat: settings.latitude,

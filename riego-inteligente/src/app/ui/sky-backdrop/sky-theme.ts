@@ -5,11 +5,11 @@ import type { Scene } from '../../core/lawn-mood';
 /** Momento del día. En Chile central, en primavera, amanece cerca de las 6:30 y anochece cerca de las 20:30. */
 export type DayPhase = 'night' | 'dawn' | 'day' | 'dusk';
 
-/** Límites de cada tramo, en horas locales (con fracción). */
-const DAWN_FROM = 6.5;
+/** Límites de cada tramo, en horas locales (con fracción). La noche es la misma del widget (WidgetFrames.java). */
+export const DAWN_FROM = 6.5;
 const DAY_FROM = 8;
 const DUSK_FROM = 19.5;
-const NIGHT_FROM = 21;
+export const NIGHT_FROM = 21;
 
 /** Momento del día para una hora local con fracción (13,5 = 13:30). */
 export function dayPhase(hour: number): DayPhase {

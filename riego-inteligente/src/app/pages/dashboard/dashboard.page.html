@@ -22,23 +22,10 @@
 <ion-content>
   <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content /></ion-refresher>
 
-  @if (updates.available()) {
-    <a class="banner" [href]="apkUrl">
-      <ion-icon name="download-outline" />
-      <span>
-        <b
-          >Hay una versión nueva
-          @if (updates.release()?.run) {
-            (build {{ updates.release()?.run }})
-          }
-        </b>
-        Toca para descargarla e instálala encima: conserva tus datos.
-      </span>
-    </a>
-  }
+  <app-update-banner />
   @if (snap(); as s) {
     @if (s.staleWeather || s.error) {
-      <div class="banner glass" role="status">
+      <div class="banner" role="status">
         <ion-icon name="cloud-offline-outline" />
         <span>{{ s.error ?? 'Sin conexión. Se muestra el último pronóstico guardado.' }}</span>
       </div>

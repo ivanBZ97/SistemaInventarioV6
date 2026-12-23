@@ -8,13 +8,15 @@ import { NotificationService } from './core/notification.service';
 import { UpdateService } from './core/update.service';
 import { WidgetService } from './core/widget.service';
 import { BalanceChangesService } from './ui/balance-changes.service';
+import { NewsSheetComponent } from './ui/news-sheet/news-sheet.component';
+import { NewsService } from './ui/news-sheet/news.service';
 import { SystemBarsService } from './ui/system-bars.service';
 import { WateringService } from './ui/watering-bar/watering.service';
 
 @Component({
   selector: 'app-root',
-  imports: [IonApp, IonRouterOutlet],
-  template: `<ion-app><ion-router-outlet /></ion-app>`,
+  imports: [IonApp, IonRouterOutlet, NewsSheetComponent],
+  template: `<ion-app><ion-router-outlet /><app-news-sheet /></ion-app>`,
 })
 export class AppComponent implements OnInit {
   private engine = inject(IrrigationEngineService);
@@ -25,6 +27,7 @@ export class AppComponent implements OnInit {
   private updates = inject(UpdateService);
   private widget = inject(WidgetService);
   private systemBars = inject(SystemBarsService);
+  private news = inject(NewsService);
 
   /**
    * Arranque: el balance (es lo que se ve) y, con él listo, los avisos y el worker. Cada paso es independiente:
@@ -43,6 +46,7 @@ export class AppComponent implements OnInit {
     }
     await this.step('calcular el balance', () => this.engine.ready());
     await this.step('retomar el riego en curso', () => this.watering.check());
+    await this.step('contar las novedades', () => this.news.showUnseen(!this.engine.snapshot()?.irrigations.length));
     await this.background.collectMeasured();
     await notificationsReady;
     await this.step('programar los avisos', () => this.changes.sync());

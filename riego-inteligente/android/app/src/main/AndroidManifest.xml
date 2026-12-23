@@ -56,6 +56,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Instalar la versión nueva desde la app (update/RiegoUpdatePlugin): Android igual pide permitirlo y confirmar -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Notificaciones (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Alertas a su hora. Desde Android 13 se concede solo; en Android 12 se puede quitar en los ajustes del sistema -->

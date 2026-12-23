@@ -1,0 +1,42 @@
+.hero {
+  width: 132px;
+  margin: 8px auto 0;
+}
+h2,
+.sheet h2 + p {
+  text-align: center;
+}
+h3 {
+  margin: 22px 0 6px;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  gap: 14px;
+  padding: 9px 0;
+  > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  b {
+    font-weight: 700;
+  }
+}
+.icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--md-shape-md);
+  background: var(--md-secondary-container);
+  font-size: 22px;
+}
+ion-button {
+  margin: 20px 0 calc(20px + env(safe-area-inset-bottom));
+}

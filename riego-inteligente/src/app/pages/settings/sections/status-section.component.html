@@ -30,11 +30,10 @@
       <span class="md-body-medium md-variant">{{ updateText() }}</span>
     </div>
   </div>
+  <app-update-banner />
   <div class="chips">
     <button type="button" class="chip" (click)="testNotification()"><ion-icon name="notifications-outline" />Probar aviso</button>
-    <button type="button" class="chip" [disabled]="loading()" (click)="load(true)"><ion-icon name="sync-outline" />Actualizar</button>
-    @if (updates.available()) {
-      <a class="chip" [href]="apkUrl"><ion-icon name="download-outline" />Descargar la versión nueva</a>
-    }
+    <button type="button" class="chip" [disabled]="loading()" (click)="load(true)"><ion-icon name="sync-outline" />Revisar de nuevo</button>
+    <button type="button" class="chip" (click)="news.showAll()"><ion-icon name="sparkles-outline" />Novedades</button>
   </div>
 </div>

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DAWN_FROM, NIGHT_FROM } from '../src/app/ui/sky-backdrop/sky-theme.ts';
 import * as c from '../src/app/core/irrigation-core.ts';
 import { CHANNEL, TIMER_ALERT_ID } from '../src/app/core/alerts.ts';
 import { RUNNER_KV } from '../src/app/core/runner-protocol.ts';
@@ -272,6 +273,19 @@ test('al tocarlo contesta según su ánimo, corto y con el nombre; dormido no: u
     for (const f of data(st({ deficitMm }), days(7)).frames) for (const t of f.touch) assert.ok(t.length <= 22, t);
   const none = w.widgetData({ evaluation: null, next: null, state: st(), irrigations: [], settings: S, today: TODAY, now: at(9) });
   assert.equal(none.frames[0].touch, undefined);
+});
+
+test('de noche: cielo con luna y todos duermen; con sed sigue despierto y pide agua temprano', () => {
+  const night = (deficitMm, extra) => data(st({ deficitMm }), days(7), extra).frames[0];
+  const calm = { ...night(0), ...night(0).night };
+  assert.deepEqual([calm.tone, calm.mascot, calm.touch, calm.dog.touch, calm.dog.sad], ['idle', 'sleep', [], [], false]);
+  assert.match(calm.phrase, /^(Buenas noches|Dulces sueños), Camila\.$/);
+  assert.equal(calm.value, night(0).value, 'el número es el mismo');
+  const dry = night(13);
+  assert.deepEqual(dry.night, { tone: 'idle', phrase: 'Riégame tempranito, Camila.' });
+  const native = readFileSync(join(process.cwd(), 'android/app/src/main/java/cl/riego/inteligente/widget/WidgetFrames.java'), 'utf8');
+  assert.match(native, new RegExp(`NIGHT_FROM = ${NIGHT_FROM}f`));
+  assert.match(native, new RegExp(`NIGHT_TO = ${DAWN_FROM}f`));
 });
 
 test('las animaciones mueven piezas que existen y calzan con lo que supone el widget nativo', () => {

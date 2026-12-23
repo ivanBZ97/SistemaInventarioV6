@@ -1,0 +1,45 @@
+a,
+button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 32px);
+  margin: 4px 16px 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #17342a;
+  font: 600 14px/19px var(--md-font);
+  text-align: left;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(8, 40, 60, 0.18);
+}
+ion-icon {
+  flex: none;
+  font-size: 24px;
+  color: #1f66b8;
+}
+span {
+  flex: 1;
+}
+b {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+.bar {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: #dbe7f5;
+  overflow: hidden;
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #2f80ed;
+    transition: width 0.2s;
+  }
+}

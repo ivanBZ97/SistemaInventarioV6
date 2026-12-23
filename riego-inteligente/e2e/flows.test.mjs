@@ -243,3 +243,21 @@ test('sensor dañado: "solo mide temperatura" lo saca del riego y el historial m
   assert.doesNotMatch(history, /toca regar/);
   await app.close();
 });
+
+test('novedades: se cuentan una vez al estrenar la versión y quedan en Ajustes', async () => {
+  const data = seed();
+  delete data.newsSeen;
+  const app = await open('/dashboard', { data });
+  const sheet = app.page.locator('ion-modal.show-modal');
+  assert.match(await sheet.innerText(), /Novedades[\s\S]*Actualizar con un toque/);
+  assert.doesNotMatch(await sheet.innerText(), /Diseño nuevo/, 'solo lo último');
+  await sheet.getByRole('button', { name: 'Entendido' }).click();
+  await app.settle();
+  assert.ok((await app.stored('newsSeen')) >= 5);
+  await app.page.goto(`${origin}/#/settings`);
+  await app.settle();
+  await app.page.getByRole('button', { name: 'Novedades' }).click();
+  await app.settle();
+  assert.match(await sheet.innerText(), /Diseño nuevo/);
+  await app.close();
+});

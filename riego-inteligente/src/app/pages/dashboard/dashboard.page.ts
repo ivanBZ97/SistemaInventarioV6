@@ -20,7 +20,6 @@ import {
   cloudOfflineOutline,
   createOutline,
   cutOutline,
-  downloadOutline,
   flowerOutline,
   leafOutline,
   location,
@@ -47,8 +46,6 @@ import type { CareKind, OverseedArea } from '../../core/models';
 import { dogOf } from '../../core/dog';
 import { flowersFor, progressView } from '../../core/progress';
 import { deficitOf, humidityOf, normalThresholdOf, thresholdOf } from '../../core/soil-status';
-import { APK_URL } from '../../core/update';
-import { UpdateService } from '../../core/update.service';
 import { wateringRate } from '../../core/zones';
 import { AchievementsService } from '../../ui/achievements.service';
 import { BalanceChangesService } from '../../ui/balance-changes.service';
@@ -65,6 +62,7 @@ import { SnackbarService } from '../../ui/snackbar.service';
 import { SoilTankComponent } from '../../ui/soil-tank/soil-tank.component';
 import { WateringBarComponent } from '../../ui/watering-bar/watering-bar.component';
 import { WateringService } from '../../ui/watering-bar/watering.service';
+import { UpdateBannerComponent } from '../../ui/update-banner/update-banner.component';
 import { AdjustSheetComponent } from './adjust-sheet/adjust-sheet.component';
 import { BalanceCardComponent } from './cards/balance-card.component';
 import { ForecastCardComponent } from './cards/forecast-card.component';
@@ -101,6 +99,7 @@ const LIVE_REFRESH_MS = 10 * 60_000;
 @Component({
   selector: 'app-dashboard',
   imports: [
+    UpdateBannerComponent,
     RouterLink,
     IonHeader,
     IonToolbar,
@@ -143,13 +142,11 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   /** El cielo, el clima y el reloj de la pantalla. */
   readonly garden = inject(GardenService);
-  readonly updates = inject(UpdateService);
   /** Riego en curso con el cronómetro. */
   readonly watering = inject(WateringService);
   readonly snap = this.engine.snapshot;
   readonly hero = viewChild(LawnHeroComponent);
   private readonly content = viewChild(IonContent);
-  readonly apkUrl = APK_URL;
   readonly round = Math.round;
 
   private readonly now = this.garden.now;
@@ -163,7 +160,6 @@ export class DashboardPage implements OnInit, OnDestroy {
       cloudOfflineOutline,
       createOutline,
       cutOutline,
-      downloadOutline,
       flowerOutline,
       leafOutline,
       location,

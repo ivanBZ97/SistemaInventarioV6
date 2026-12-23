@@ -23,4 +23,6 @@ export const STORAGE = {
   sensorHistory: 'sensorHistory',
   tuyaToken: 'tuyaToken',
   updateCheck: 'updateCheck',
+  /** Última entrega cuyas novedades se mostraron (changelog.ts). */
+  newsSeen: 'newsSeen',
 } as const;

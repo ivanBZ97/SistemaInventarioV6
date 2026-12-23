@@ -42,6 +42,8 @@ export interface WidgetFrame {
   start?: WidgetStart;
   /** El perrito y lo que contesta al tocarlo; falta si se quitó en Ajustes. */
   dog?: { coat: DogCoat; sad: boolean; touch: string[] };
+  /** Lo que cambia de noche (NIGHT_FROM en sky-theme.ts): el widget lo pone encima cuando oscurece y lo quita al amanecer. */
+  night?: Partial<Pick<WidgetFrame, 'tone' | 'phrase' | 'mascot' | 'touch' | 'dog'>>;
 }
 
 export interface WidgetStart {
@@ -98,6 +100,8 @@ const LINES = {
   watered: ['¡Qué rico{n}!', '¡Gracias por el agua{n}!'],
   okFar: ['Todo verde{n}.', 'Estoy feliz{n}.'],
   idle: ['Toca para despertarme{n}.'],
+  night: ['Buenas noches{n}.', 'Dulces sueños{n}.'],
+  nightThirsty: ['Riégame tempranito{n}.'],
   running: ['¡Qué rica el agua{n}!'],
   paused: ['¿Seguimos{n}?'],
   done: ['¡Gracias{n}! Cierra la llave.'],
@@ -312,6 +316,21 @@ function timerFrames(name: string): WidgetData['timer'] {
   };
 }
 
+/**
+ * El mismo cuadro de noche, como en la app: cielo con luna y, si está bien, todos duermen (un toque abre la app). Con sed
+ * sigue despierto, pero ya no apura: se riega al amanecer. La lluvia conserva su cielo y su frase.
+ */
+function nightOf(frame: WidgetFrame, name: string, settings: Pick<Settings, 'dog'>): WidgetFrame['night'] {
+  const awake = frame.mascot === 'thirsty' || frame.mascot === 'wilted';
+  const pet = dogOf(settings);
+  const phrase = line(awake ? LINES.nightThirsty : LINES.night, frame.date, name);
+  return {
+    // Pospuesto ya dice «Mañana sin falta».
+    ...(frame.tone === 'rain' ? {} : { tone: 'idle', ...(frame.icon === 'clock' ? {} : { phrase }) }),
+    ...(awake ? {} : { mascot: 'sleep', touch: [], ...(pet ? { dog: { coat: pet.coat, sad: false, touch: [] } } : {}) }),
+  };
+}
+
 /** Lo que contestan el pasto y el perrito al tocarlos. */
 function withTouch(frame: WidgetFrame, name: string, settings: Pick<Settings, 'dog'>): WidgetFrame {
   const pet = dogOf(settings);
@@ -337,7 +356,7 @@ export function widgetData(input: WidgetInput): WidgetData {
   return {
     v: WIDGET_DATA_VERSION,
     at: input.now.getTime(),
-    frames: (tomorrow ? [today, tomorrow] : [today]).map(alive),
+    frames: (tomorrow ? [today, tomorrow] : [today]).map((f) => ({ ...alive(f), night: nightOf(f, name, input.settings) })),
     idle: alive(idleFrame(name)),
     timer: {
       running: alive(timer.running),

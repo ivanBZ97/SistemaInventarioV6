@@ -1,7 +1,7 @@
 import { Component, type OnInit, computed, inject, signal } from '@angular/core';
 import { IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { alarmOutline, downloadOutline, informationCircleOutline, notificationsOutline, syncOutline } from 'ionicons/icons';
+import { alarmOutline, informationCircleOutline, notificationsOutline, sparklesOutline, syncOutline } from 'ionicons/icons';
 import { BackgroundService } from '../../../core/background.service';
 import { BUILD_INFO } from '../../../core/build-info';
 import { HOUR_MS } from '../../../core/dates';
@@ -9,9 +9,11 @@ import { agoText, whenOf } from '../../../core/format';
 import { IrrigationEngineService } from '../../../core/irrigation-engine.service';
 import { NotificationService, type PermissionStatus } from '../../../core/notification.service';
 import type { PlannedNotification, RunnerStatus } from '../../../core/models';
-import { APK_URL } from '../../../core/update';
+import { versionName } from '../../../core/update';
 import { UpdateService } from '../../../core/update.service';
+import { NewsService } from '../../../ui/news-sheet/news.service';
 import { SnackbarService } from '../../../ui/snackbar.service';
+import { UpdateBannerComponent } from '../../../ui/update-banner/update-banner.component';
 
 /** Semáforo de una fila: al día, con observaciones, con error, sin dato o consultando. */
 type Level = 'live' | 'late' | 'error' | 'stale' | 'checking';
@@ -28,7 +30,7 @@ const RUNNER_LATE_MS = 3 * HOUR_MS;
 /** Ajustes → Estado del sistema: ¿está funcionando todo? Worker, próximo aviso, permisos y versión. */
 @Component({
   selector: 'app-status-section',
-  imports: [IonIcon],
+  imports: [IonIcon, UpdateBannerComponent],
   templateUrl: './status-section.component.html',
   styleUrl: '../../../ui/list.scss',
 })
@@ -38,9 +40,9 @@ export class StatusSectionComponent implements OnInit {
   private background = inject(BackgroundService);
   private snackbar = inject(SnackbarService);
   readonly updates = inject(UpdateService);
+  readonly news = inject(NewsService);
 
-  readonly apkUrl = APK_URL;
-  readonly versionText = BUILD_INFO.run ? `Versión: build ${BUILD_INFO.run} (${BUILD_INFO.sha.slice(0, 7)})` : 'Versión de desarrollo';
+  readonly versionText = versionName(BUILD_INFO.run);
 
   readonly loading = signal(false);
   /** undefined: consultando · null: fuera del teléfono. */
@@ -91,17 +93,14 @@ export class StatusSectionComponent implements OnInit {
   });
 
   readonly updateText = computed(() => {
-    if (this.updates.available()) {
-      const run = this.updates.release()?.run;
-      return `Hay una versión nueva${run ? ` (build ${run})` : ''}: descárgala e instálala encima; conserva tus datos.`;
-    }
+    if (this.updates.available()) return 'Hay una versión más nueva.';
     const checked = this.updates.checked();
     if (!checked) return 'Revisando si hay una versión nueva…';
     return checked.ok ? 'Es la versión más reciente.' : 'No se pudo revisar si hay una versión nueva (sin conexión).';
   });
 
   constructor() {
-    addIcons({ alarmOutline, downloadOutline, informationCircleOutline, notificationsOutline, syncOutline });
+    addIcons({ alarmOutline, informationCircleOutline, notificationsOutline, sparklesOutline, syncOutline });
   }
 
   ngOnInit(): void {

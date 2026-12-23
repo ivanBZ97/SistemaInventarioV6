@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import { StorageService } from './storage.service';
 import { fetchWithTimeout } from './http';
 import { STORAGE } from './storage-keys';
-import { RELEASE_API, type ReleaseInfo, parseRelease, updateAvailable } from './update';
+import { APK_URL, RELEASE_API, type ReleaseInfo, parseRelease, updateAvailable } from './update';
 
 const CHECK_EVERY_MS = 12 * 3_600_000;
 const RETRY_AFTER_FAILURE_MS = 3_600_000;
@@ -15,6 +16,18 @@ interface UpdateCache {
   release: ReleaseInfo | null;
 }
 
+/** Plugin propio (android/.../update/RiegoUpdatePlugin.java): baja el APK, lo comprueba y abre el instalador de Android. */
+interface RiegoUpdatePlugin {
+  download(options: { url: string; sha256: string; run: number }): Promise<void>;
+  install(options: { run: number }): Promise<{ opened: boolean }>;
+  addListener(event: 'progress', listener: (p: { percent: number }) => void): Promise<PluginListenerHandle>;
+}
+
+const RiegoUpdate = registerPlugin<RiegoUpdatePlugin>('RiegoUpdate');
+
+/** En qué va la actualización: bajando (con su %), en manos del instalador de Android, sin permiso o fallida. */
+export type UpdateStep = { step: 'download'; percent: number } | { step: 'install' | 'denied' | 'failed' };
+
 /** Revisa en GitHub si hay un APK más nuevo (como máximo cada 12 h). */
 @Injectable({ providedIn: 'root' })
 export class UpdateService {
@@ -25,7 +38,36 @@ export class UpdateService {
   /** null: aún no se revisa; si no, cuándo fue la última revisión y si resultó. */
   readonly checked = signal<{ at: number; ok: boolean } | null>(null);
 
+  /** null: no se está actualizando. */
+  readonly progress = signal<UpdateStep | null>(null);
+  readonly busy = computed(() => this.progress()?.step === 'download' || this.progress()?.step === 'install');
+  /** Fuera del teléfono, o si falló, queda el camino de siempre: bajar el APK con el navegador. */
+  readonly byBrowser = computed(() => !Capacitor.isNativePlatform() || this.progress()?.step === 'failed');
+
   private inflight: Promise<void> | null = null;
+
+  /** Baja la versión nueva y abre el instalador. Nunca falla: el resultado queda en `progress`. */
+  async install(): Promise<void> {
+    if (this.busy()) return;
+    this.progress.set({ step: 'download', percent: 0 });
+    let listener: PluginListenerHandle | undefined;
+    try {
+      // Lo último publicado, con su huella: pudo salir otra versión desde la revisión anterior.
+      await this.check(true);
+      const release = this.release();
+      if (!release?.run || !release.sha256 || !this.available()) throw new Error('No hay una versión que se pueda comprobar');
+      listener = await RiegoUpdate.addListener('progress', ({ percent }) => this.progress.set({ step: 'download', percent }));
+      await RiegoUpdate.download({ url: APK_URL, sha256: release.sha256, run: release.run });
+      this.progress.set({ step: 'install' });
+      const { opened } = await RiegoUpdate.install({ run: release.run });
+      this.progress.set(opened ? null : { step: 'denied' });
+    } catch (e) {
+      console.warn('No se pudo actualizar', e);
+      this.progress.set({ step: 'failed' });
+    } finally {
+      void listener?.remove();
+    }
+  }
 
   /**
    * Una sola consulta a la vez (la app y Ajustes pueden pedirla juntas); una forzada ("Actualizar") espera a la que

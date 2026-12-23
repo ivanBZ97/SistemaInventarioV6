@@ -69,7 +69,7 @@ riego-inteligente/
 ├── scripts/android-art.mjs     # genera los dibujos de Android: widget, ícono y pantalla de inicio (npm run android:art)
 ├── test/                       # pruebas unitarias (node:test) de todo lo puro
 ├── e2e/                        # pruebas de extremo a extremo (Playwright) sobre la app compilada
-└── android/                    # proyecto nativo; en java/cl/riego/inteligente/: widget/, alerts/ (avisos del worker) y files/
+└── android/                    # proyecto nativo; en java/cl/riego/inteligente/: widget/, alerts/ (avisos del worker), files/ y update/
 ```
 
 Principios:
@@ -152,6 +152,9 @@ se asoma y vuelve a su puesto. Al tocarlo salta o persigue su cola, alternando. 
 tiene sed se pone triste: no pasea ni juega, se queda a su lado y pide agua. Si no cabe (widgets muy bajos), no sale; en
 Android 11 o anterior, tampoco. Con ahorro de batería se queda quieto.
 
+**De noche** (21:00 a 6:30, como en la app) salen la luna y las estrellas y todos duermen; si el pasto tiene sed sigue
+despierto y pide que lo rieguen temprano. `widget.ts` manda lo que cambia (`night`) y el widget lo pone según la hora.
+
 **Regar sin abrir la app:** el día que toca, el botón «Regar» empieza el cronómetro. El widget muestra lo que falta y se
 puede pausar y seguir; avisa cuándo cambiar de parte y cerrar la llave, y el riego se anota solo al abrir la app. Es el
 mismo cronómetro: `WidgetTimer.java` guarda un `WateringTimer` donde lo lee la app, y el worker lo cuenta mientras tanto
@@ -225,7 +228,7 @@ Para publicar en Play Store se usaría otra clave, privada.
 Si se regenera el proyecto nativo (`npx cap add android`) hay que volver a aplicar: los permisos y las reglas de copia
 del manifiesto (abajo; `res/xml*/`), el `flatDir` del background-runner, los bloques `signingConfigs.debug`,
 `versionCode`, `testOptions` y Robolectric de `android/app/build.gradle`, y el código propio (`RiegoApplication`, los
-paquetes `widget/`, `alerts/` y `files/`, los recursos `widget_*` e `ic_stat_riego`, el `receiver` y `android:name` del
+paquetes `widget/`, `alerts/`, `files/` y `update/`, los recursos `widget_*` e `ic_stat_riego`, el `receiver` y `android:name` del
 manifiesto, y los `registerPlugin` de `MainActivity`).
 
 ### Permisos (`android/app/src/main/AndroidManifest.xml`, ya incluidos)
@@ -328,8 +331,14 @@ registrada y la app la consulta con el evento `getStatus`), el próximo aviso, l
 alarmas exactas, y la versión del APK. "Probar aviso" envía una notificación de prueba a los 5 s.
 
 GitHub Actions escribe el commit y el número de build en `src/app/core/build-info.ts` y publica el release como
-"build N". La app revisa ese release como máximo cada 12 h (1 h si falló) y, si hay uno más nuevo, muestra un aviso
-con el enlace de descarga; el APK nuevo se instala encima porque usa la misma clave.
+"build N" (versión 1.0.N). La app revisa ese release como máximo cada 12 h (1 h si falló) y, si hay uno más nuevo,
+muestra un aviso. Al tocarlo baja el APK con su avance, comprueba que su sha256 sea el que informa GitHub y abre el
+instalador de Android (`RiegoUpdatePlugin.java`, permiso `REQUEST_INSTALL_PACKAGES`: la primera vez Android pide
+permitirlo y siempre pide confirmar). Se instala encima porque usa la misma clave. Si algo falla, queda el enlace para
+bajarlo con el navegador.
+
+**Novedades** (`src/app/core/changelog.ts`): en cada entrega se agrega arriba una edición con el número que sigue; la app
+la muestra una vez al estrenarla y quedan todas en Ajustes → Estado del sistema → Novedades.
 
 ## Sensor de suelo (Tuya / Smart Life)
 
