@@ -5,6 +5,7 @@ import { capitalize, clock, fmt, pad2 } from './format';
 import { litersFor, minutesFor, round1 } from './irrigation-core';
 import type { Snapshot } from './irrigation-engine.service';
 import type { IrrigationEvent, Settings } from './models';
+import { usualTime } from './usual-time';
 import { consumedShare, pastDeficit } from './water-balance';
 import { wateringArea, wateringRate } from './zones';
 
@@ -25,13 +26,18 @@ export interface IrrigationInput {
   source?: IrrigationEvent['source'];
 }
 
-/** El riego tal como se guarda. Uno de otro día sin hora conocida queda marcado: solo cuenta el día. */
+/**
+ * El riego tal como se guarda. A uno de otro día sin hora conocida se le pone la habitual; si no hay, queda marcado:
+ * solo cuenta el día.
+ */
 export function eventFrom(input: IrrigationInput, rateMmMin: number, now: Date, events: IrrigationEvent[]): IrrigationEvent {
   const today = toISODate(now);
   const date = input.date ?? today;
   const mm = round1(input.mm ?? (input.minutes ?? 0) * rateMmMin);
-  const dayOnly = date < today && input.at === undefined;
-  const at = input.at ?? (dayOnly ? atTime(date, DAY_ONLY_TIME).getTime() : now.getTime());
+  const unknown = date < today && input.at === undefined;
+  const usual = unknown ? usualTime(events) : null;
+  const dayOnly = unknown && !usual;
+  const at = input.at ?? (unknown ? atTime(date, usual ?? DAY_ONLY_TIME).getTime() : now.getTime());
   return {
     date,
     at: uniqueInstant(events, at),
@@ -39,6 +45,7 @@ export function eventFrom(input: IrrigationInput, rateMmMin: number, now: Date, 
     minutes: Math.max(1, Math.round(input.minutes ?? minutesFor(mm, rateMmMin))),
     source: input.source ?? 'manual',
     ...(dayOnly ? { dayOnly: true } : {}),
+    ...(usual ? { guessed: true } : {}),
   };
 }
 
@@ -51,6 +58,12 @@ function uniqueInstant(events: IrrigationEvent[], ms: number): string {
 
 /** Tope habitual del selector de minutos (sube si lo recomendado es más largo). */
 export const MAX_IRRIGATION_MINUTES = 40;
+
+/** La hora habitual de regar, como "22:00"; sin riegos con hora conocida, null. */
+export function usualClock(events: IrrigationEvent[]): string | null {
+  const t = usualTime(events);
+  return t && `${pad2(t.hour)}:${pad2(t.minute)}`;
+}
 
 /** Hasta cuántos días atrás se puede anotar un riego: los que recuerda el balance. */
 export const LOG_DAYS_BACK = 30;
@@ -245,7 +258,7 @@ const SOURCE_TEXT: Record<IrrigationEvent['source'], string> = {
 function rowOf(e: IrrigationEvent, settings: LogSettings, today: ISODate): IrrigationRow {
   const day =
     e.date === today ? 'Hoy' : e.date === addDays(today, -1) ? 'Ayer' : capitalize(`${weekdayEs(e.date)} ${Number(e.date.slice(8))}`);
-  const when = e.dayOnly ? 'anotado después' : `${clock(Date.parse(e.at))} h`;
+  const when = e.dayOnly ? 'anotado después' : `${e.guessed ? 'cerca de las ' : ''}${clock(Date.parse(e.at))} h`;
   return {
     at: e.at,
     date: e.date,

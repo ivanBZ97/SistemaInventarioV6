@@ -17,6 +17,27 @@ export interface Edition {
 
 export const EDITIONS: readonly Edition[] = [
   {
+    id: 7,
+    title: 'Aprende a qué hora riegas',
+    notes: [
+      {
+        icon: '🔔',
+        title: 'Te avisa a tu hora',
+        text: 'Si sueles regar a las 22:00, el aviso llega a esa hora y con los minutos de ese momento.',
+      },
+      {
+        icon: '💧',
+        title: 'Un toque y se anota solo',
+        text: 'Toca «Regar» en el aviso: corre el cronómetro, te dice cuándo cerrar la llave y anota el riego con su hora.',
+      },
+      {
+        icon: '🕙',
+        title: 'Tu hora de siempre',
+        text: 'Al anotar un riego de ayer, la app propone la hora en que sueles regar.',
+      },
+    ],
+  },
+  {
     id: 6,
     title: 'La hora del riego cuenta',
     notes: [

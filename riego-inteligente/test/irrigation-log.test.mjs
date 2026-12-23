@@ -42,6 +42,17 @@ test('lo recomendado: hoy, el déficit actual; otro día, el que tenía ese día
   assert.equal(log.recommendedMinutes(snap({ irrigations: [event('2026-11-08', 5)] }), '2026-11-08'), null);
 });
 
+test('un riego de otro día sin hora toma la habitual, y se nota en la lista', () => {
+  const now = new Date(2026, 10, 9, 9);
+  const night = event('2026-11-05', 8, { at: new Date(2026, 10, 5, 22).toISOString() });
+  const e = log.eventFrom({ date: '2026-11-08', mm: 8, source: 'notification' }, 1, now, [night]);
+  assert.deepEqual([new Date(e.at).getHours(), e.guessed, e.dayOnly], [22, true, undefined]);
+  assert.equal(log.usualClock([night, e]), '22:00');
+  const none = log.eventFrom({ date: '2026-11-08', mm: 8 }, 1, now, []);
+  assert.deepEqual([none.guessed, none.dayOnly], [undefined, true]);
+  assert.equal(log.usualClock([none]), null);
+});
+
 test('la hora del riego: lo que faltaba a esa hora y por qué', () => {
   // Hoy a las 21:00: amaneció con 8,4 mm y ya gastó los 4 del día.
   const night = snap({ evaluation: { deficitMm: 12.4, etcTodayMm: 4, etcLeftMm: 0 } });

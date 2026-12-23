@@ -249,11 +249,11 @@ test('novedades: se cuentan una vez al estrenar la versión y quedan en Ajustes'
   delete data.newsSeen;
   const app = await open('/dashboard', { data });
   const sheet = app.page.locator('ion-modal.show-modal');
-  assert.match(await sheet.innerText(), /Novedades[\s\S]*La hora del riego cuenta/);
+  assert.match(await sheet.innerText(), /Novedades[\s\S]*Aprende a qué hora riegas/);
   assert.doesNotMatch(await sheet.innerText(), /Diseño nuevo/, 'solo lo último');
   await sheet.getByRole('button', { name: 'Entendido' }).click();
   await app.settle();
-  assert.ok((await app.stored('newsSeen')) >= 6);
+  assert.ok((await app.stored('newsSeen')) >= 7);
   await app.page.goto(`${origin}/#/settings`);
   await app.settle();
   await app.page.getByRole('button', { name: 'Novedades' }).click();

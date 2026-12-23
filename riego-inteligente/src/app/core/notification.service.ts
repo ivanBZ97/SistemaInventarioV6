@@ -13,6 +13,7 @@ export interface PermissionStatus {
   exactAlarms: boolean | null;
 }
 
+const ACTION_WATER = 'regar';
 const ACTION_DONE = 'ya-regue';
 const ACTION_SNOOZE = 'posponer';
 const NOTIF_ID_TEST = 1099;
@@ -21,6 +22,8 @@ const NOTIF_ID_TEST = 1099;
 export class NotificationService {
   private engine = inject(IrrigationEngineService);
   private initialised = false;
+  /** Qué hacer con «Regar»: empezar el cronómetro. Lo pone quien arranca la app, antes de `init`. */
+  onWater: () => Promise<void> = () => Promise.resolve();
 
   /** Canales de alta prioridad, botones de acción, listeners y permisos. */
   async init(): Promise<void> {
@@ -55,7 +58,7 @@ export class NotificationService {
     await LocalNotifications.createChannel({
       id: CHANNEL.reminder,
       name: 'Anotar el riego',
-      description: 'Pregunta de las 20:30 si tocaba regar y no se anotó',
+      description: 'A tu hora de regar o a las 20:30, si tocaba y no se anotó',
       importance: 3,
       visibility: 1,
       vibration: true,
@@ -82,8 +85,9 @@ export class NotificationService {
         {
           id: ACTION_TYPE_ID,
           actions: [
+            { id: ACTION_WATER, title: '💧 Regar' },
             { id: ACTION_DONE, title: '✅ Ya regué' },
-            { id: ACTION_SNOOZE, title: '⏳ Posponer a mañana' },
+            { id: ACTION_SNOOZE, title: '⏳ Posponer' },
           ],
         },
       ],
@@ -100,11 +104,12 @@ export class NotificationService {
 
   /**
    * Botones del aviso de riego (un toque en el cuerpo solo abre la app). El aviso trae su día y el agua que recomendó:
-   * "Ya regué" anota ese riego en ese día, aunque se toque después.
+   * "Ya regué" anota ese riego en ese día, aunque se toque después; "Regar" empieza el cronómetro, que lo anota solo.
    */
   private async onAction(actionId: string, notification: LocalNotificationSchema): Promise<void> {
     const extra = (notification.extra ?? {}) as Partial<AlertExtra>;
     const today = toISODate(new Date());
+    if (actionId === ACTION_WATER) return this.onWater();
     if (actionId === ACTION_DONE) await this.engine.registerIrrigation({ source: 'notification', date: extra.date, mm: extra.mm });
     else if (actionId === ACTION_SNOOZE && (extra.date ?? today) === today) await this.engine.snoozeToday();
     else return;

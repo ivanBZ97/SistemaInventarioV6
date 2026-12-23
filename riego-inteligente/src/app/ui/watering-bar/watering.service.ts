@@ -8,6 +8,7 @@ import {
   type WateringTimer,
   endsAt,
   isDone,
+  partsOf,
   pauseTimer,
   resumeTimer,
   startTimer,
@@ -18,6 +19,8 @@ import {
 import { BalanceChangesService } from '../balance-changes.service';
 
 const END_MARGIN_MS = 200;
+/** Con menos déficit que esto no vale la pena regar. */
+const MIN_WATERING_MM = 0.5;
 
 /**
  * Riego en curso con el cronómetro. Queda guardado en el teléfono: si Android cierra la app, los avisos llegan igual
@@ -34,6 +37,8 @@ export class WateringService {
   readonly timer = signal<WateringTimer | null>(null);
   private atEnd: ReturnType<typeof setTimeout> | undefined;
   private finishing = false;
+  /** Cambia con cada acción sobre el cronómetro: una revisión que empezó antes ya no manda. */
+  private changesMade = 0;
 
   /**
    * Al abrir la app o volver a ella: retoma el riego en curso o, si ya terminó, lo anota. Manda lo guardado, porque el
@@ -42,17 +47,28 @@ export class WateringService {
    */
   async check(): Promise<void> {
     if (this.finishing) return;
+    const before = this.changesMade;
     const done = await this.storage.get<WateringTimer[]>(STORAGE.timersDone, []);
     for (const timer of done) await this.log(timer, Date.now());
     if (done.length) await this.storage.set(STORAGE.timersDone, []);
     const saved = await this.storage.get<WateringTimer | null>(STORAGE.timer, null);
-    if (!saved && !this.timer()) return;
+    if (this.changesMade !== before || (!saved && !this.timer())) return;
     this.use(saved);
     if (saved && isDone(saved, Date.now())) await this.finish();
   }
 
   start(plan: WateringPlan): Promise<void> {
     return this.change(startTimer(Date.now(), plan));
+  }
+
+  /** Empieza el riego que se recomienda en este momento, si no hay otro en curso. */
+  async startRecommended(): Promise<void> {
+    if (this.timer()) return;
+    const snap = await this.engine.refresh();
+    const mm = snap.evaluation?.deficitMm ?? 0;
+    const minutes = snap.evaluation?.minutes ?? 0;
+    if (mm < MIN_WATERING_MM || minutes < 1) return this.changes.done('Al suelo no le falta agua: no hace falta regar.');
+    await this.start({ targetMin: minutes, mm, ...partsOf(snap.settings) });
   }
 
   /** Pausa o sigue. */
@@ -86,6 +102,7 @@ export class WateringService {
   }
 
   private async change(timer: WateringTimer): Promise<void> {
+    this.changesMade++;
     this.use(timer);
     await this.storage.set(STORAGE.timer, timer);
     await this.notifications.setWateringAlerts(wateringAlerts(timer, Date.now()));

@@ -40,6 +40,7 @@ export class AppComponent implements OnInit {
     this.widget.start();
     // Los avisos se preparan en paralelo: si la app se abrió desde el botón "Ya regué" de un aviso, esa acción
     // debe tener quien la reciba cuanto antes (el motor la pone en fila detrás del primer cálculo).
+    this.notifications.onWater = () => this.waterNow();
     const notificationsReady = this.step('preparar los avisos', () => this.notifications.init());
     if (Capacitor.isNativePlatform()) {
       void App.addListener('resume', () => void this.step('refrescar al volver a la app', () => this.onResume()));
@@ -61,6 +62,13 @@ export class AppComponent implements OnInit {
     await this.background.collectMeasured();
     await this.changes.sync();
     await this.followLocation();
+  }
+
+  /** El botón «Regar» de un aviso: el cronómetro empieza con el riego recomendado, y al terminar se anota solo. */
+  private async waterNow(): Promise<void> {
+    await this.engine.ready();
+    await this.watering.check();
+    await this.watering.startRecommended();
   }
 
   private async followLocation(): Promise<void> {

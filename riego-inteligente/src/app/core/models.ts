@@ -261,6 +261,8 @@ export interface IrrigationEvent {
   minutes?: number;
   /** Se anotó después, sin saber a qué hora fue: solo cuenta el día. */
   dayOnly?: boolean;
+  /** La hora es la habitual, no la que dijo el usuario. */
+  guessed?: boolean;
 }
 
 /** Otros cuidados del pasto: cortarlo y abonarlo. */

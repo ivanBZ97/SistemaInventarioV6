@@ -97,7 +97,7 @@ const best = ({ today }: ProgressInput, progress: Progress) => streakOf(progress
 /** Riegos de madrugada o temprano, con su hora conocida. */
 const isEarly = (e: IrrigationEvent) => {
   const hour = new Date(e.at).getHours();
-  return !e.dayOnly && hour >= 5 && hour < 9;
+  return !e.dayOnly && !e.guessed && hour >= 5 && hour < 9;
 };
 
 const ACHIEVEMENTS: Achievement[] = [

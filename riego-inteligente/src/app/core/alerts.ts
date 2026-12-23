@@ -16,6 +16,7 @@ import {
 } from './irrigation-core';
 import { careReminder } from './lawn-care';
 import { morningAdvice, riskAlert } from './lawn-weather';
+import { eveningTime } from './usual-time';
 import { MIN_EFFECTIVE_RAIN_MM, measuredRain } from './water-balance';
 
 /** Ventana permitida para el aviso de la mañana (nunca riego nocturno). */
@@ -23,7 +24,7 @@ export const MORNING: TimeOfDay = { hour: 6, minute: 30 };
 export const WINDOW_END: TimeOfDay = { hour: 8, minute: 30 };
 /** Riego corto o rociado de mediodía mientras germina la semilla. */
 export const OVERSEED_CHECK: TimeOfDay = { hour: 13, minute: 0 };
-/** Si tocaba regar y no se ha anotado nada, se pregunta a esta hora. */
+/** Si tocaba regar y no se ha anotado nada, se pregunta a esta hora (o se avisa a la hora habitual, si es de tarde). */
 export const LOG_REMINDER: TimeOfDay = { hour: 20, minute: 30 };
 
 /** Helada o calor extremo de mañana: se avisa la noche anterior, a esta hora. */
@@ -48,7 +49,7 @@ export const CHANNEL = {
   timer: 'riego-cronometro',
 } as const;
 
-/** Botones "Ya regué" / "Posponer a mañana" del aviso de riego. */
+/** Botones "Regar" / "Ya regué" / "Posponer" del aviso de riego. */
 export const ACTION_TYPE_ID = 'RIEGO_ACTIONS';
 
 // ───────────────────────── Identificadores ─────────────────────────
@@ -217,14 +218,24 @@ function logReminder(ev: Evaluation): PlannedNotification {
   };
 }
 
+/** A quien riega de tarde o de noche se le avisa a su hora: con «Regar» corre el cronómetro y el riego se anota solo. */
+function usualTimeReminder(ev: Evaluation, at: Date): PlannedNotification {
+  return {
+    ...logReminder(ev),
+    title: `💧 Es tu hora de regar (${ev.minutes} min)`,
+    body: 'Toca «Regar»: te aviso cuándo cerrar la llave y se anota solo, con su hora. Si ya regaste, toca «Ya regué».',
+    at,
+  };
+}
+
 // ───────────────────────── Plan ─────────────────────────
 
 export interface PlanInput {
   state: WaterState;
   weather: DailyWeather[];
   settings: Settings;
-  /** Riegos registrados: el día que ya se regó no se recuerda anotarlo. */
-  irrigations?: Pick<IrrigationEvent, 'date'>[];
+  /** Riegos registrados: el día que ya se regó no se recuerda anotarlo, y de ellos sale la hora habitual. */
+  irrigations?: (Pick<IrrigationEvent, 'date'> & Partial<IrrigationEvent>)[];
   /** Cortes y abonos: si toca alguno, se suma al aviso de la mañana. */
   care?: LawnCare;
   now: Date;
@@ -251,7 +262,7 @@ function morningToday({ state, settings, now }: PlanInput, today: ISODate): Date
  * Qué avisos dejar programados desde hoy, mientras haya pronóstico:
  *  - Mañana (06:30 por defecto): hay que regar y cuánto, espera la lluvia o no hace falta.
  *  - Resiembra (13:00) si el modo está activo y la máxima es ≥ 20 °C: rociar los parches o un riego corto para todo.
- *  - Recordatorio (20:30) los días de riego sin nada anotado.
+ *  - Recordatorio los días de riego sin nada anotado: a la hora habitual, si es de tarde o de noche, o a las 20:30.
  *  - Helada o calor extremo (20:00 del día anterior).
  * Cada día se calcula como si no se hubiera regado: al anotar un riego, todo se vuelve a programar.
  */
@@ -259,6 +270,7 @@ export function planNotifications(input: PlanInput): Plan {
   const { state, weather, settings, irrigations = [], care, now } = input;
   const today = toISODate(now);
   const morning = morningTimeOf(settings);
+  const evening = eveningTime(irrigations);
   const watered = (date: ISODate) => irrigations.some((e) => e.date === date);
   const notifications: PlannedNotification[] = [];
   let morningUntil: ISODate | null = null;
@@ -302,12 +314,15 @@ export function planNotifications(input: PlanInput): Plan {
     }
 
     if (settings.logReminder !== false && ev.status === 'irrigate' && !snoozed && !watered(date)) {
-      const reminder = logReminder(ev);
+      // A su hora, con los minutos de ese momento: incluyen lo que el pasto gastó en el día.
+      const usualAt = evening && atTime(date, evening);
+      const then = usualAt && evaluate(state, weather, settings, date, usualAt);
+      const reminder = then ? usualTimeReminder(then, usualAt) : logReminder(ev);
       if (now < reminder.at) notifications.push(reminder);
     }
 
-    const evening = atTime(date, WEATHER_ALERT);
-    const risk = settings.weatherAlerts !== false && now < evening ? riskAlert(weather, addDays(date, 1)) : null;
+    const night = atTime(date, WEATHER_ALERT);
+    const risk = settings.weatherAlerts !== false && now < night ? riskAlert(weather, addDays(date, 1)) : null;
     if (risk) {
       const { title, body } = risk;
       notifications.push({
@@ -316,7 +331,7 @@ export function planNotifications(input: PlanInput): Plan {
         channelId: CHANNEL.weather,
         title,
         body: body + old,
-        at: evening,
+        at: night,
         actions: false,
       });
     }
@@ -324,18 +339,18 @@ export function planNotifications(input: PlanInput): Plan {
 
   // Los de hoy que ya salieron se dejan en pantalla, salvo que ya no hagan falta.
   const done = state.snoozedDate === today || watered(today);
-  const shown = shownToday(settings, now, today).filter((id) => !done || id === alertId('weather', today));
+  const shown = shownToday(settings, evening ?? LOG_REMINDER, now, today).filter((id) => !done || id === alertId('weather', today));
   const keep = new Set([...notifications.map((n) => n.id), ...shown]);
   const all = Array.from({ length: 7 }, (_, i) => alertIdsOf(addDays(today, i))).flat();
   return { notifications, cancel: [...LEGACY_ALERT_IDS, ...all.filter((id) => !keep.has(id))], morningUntil };
 }
 
 /** Los avisos de hoy cuya hora ya pasó: pueden estar en pantalla. */
-function shownToday(settings: Settings, now: Date, today: ISODate): number[] {
+function shownToday(settings: Settings, reminder: TimeOfDay, now: Date, today: ISODate): number[] {
   const times: Record<AlertKind, TimeOfDay> = {
     morning: morningTimeOf(settings),
     overseed: OVERSEED_CHECK,
-    reminder: LOG_REMINDER,
+    reminder,
     weather: WEATHER_ALERT,
   };
   return (Object.keys(times) as AlertKind[]).filter((kind) => now >= atTime(today, times[kind])).map((kind) => alertId(kind, today));

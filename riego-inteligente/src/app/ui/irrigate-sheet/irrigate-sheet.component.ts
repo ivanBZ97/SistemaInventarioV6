@@ -14,6 +14,7 @@ import {
   maxMinutesFor,
   missingOn,
   recommendedMinutes,
+  usualClock,
 } from '../../core/irrigation-log';
 import { HAND_PARTS, durationText, partsOf } from '../../core/watering-timer';
 import { zoneText } from '../../core/zones';
@@ -70,6 +71,8 @@ export class IrrigateSheetComponent {
 
   /** Hora del riego que se anota ("22:00"), o null: recién. */
   readonly time = signal<string | null>(null);
+  /** La hora a la que se suele regar: se propone sola para otro día. */
+  readonly usual = computed(() => usualClock(this.snap()?.irrigations ?? []));
   /** Las horas de un toque; hoy, solo las que ya pasaron. */
   readonly times = computed(() => LOG_TIMES.filter((t) => !this.isToday() || instantOf(this.date(), t.time) <= Date.now()));
   /** La hora elegida, en ms (undefined: ahora). */
@@ -82,7 +85,9 @@ export class IrrigateSheetComponent {
   readonly timeNote = computed(() => {
     const at = this.at();
     if (this.tooLate()) return 'Esa hora todavía no llega.';
-    return at === undefined ? null : consumedNote(this.snap(), this.date(), at);
+    if (at === undefined) return null;
+    const usual = this.time() === this.usual() ? `${this.time()}: tu hora de siempre. ` : '';
+    return usual + (consumedNote(this.snap(), this.date(), at) ?? '') || null;
   });
 
   readonly recommended = computed(() => recommendedMinutes(this.snap(), this.date(), this.at()));
@@ -112,7 +117,7 @@ export class IrrigateSheetComponent {
   /** Elige el día y propone lo que faltaba reponer ese día. */
   setDate(date: ISODate): void {
     this.date.set(date);
-    this.setTime(date === this.today() ? null : LOG_TIMES[0].time);
+    this.setTime(date === this.today() ? null : (this.usual() ?? LOG_TIMES[0].time));
   }
 
   /** Elige la hora y propone lo que faltaba reponer a esa hora. */

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as a from '../src/app/core/alerts.ts';
 import { DEFAULT_SETTINGS, evaluate, startOverseed } from '../src/app/core/irrigation-core.ts';
+import { usualTime } from '../src/app/core/usual-time.ts';
 import { addDays, atTime } from '../src/app/core/dates.ts';
 
 process.env.TZ = 'America/Santiago';
@@ -107,6 +108,43 @@ test('"¿Regaste hoy?" a las 20:30, solo si tocaba regar y no se anotó nada', (
   assert.ok(!reminders({ ...thirsty, now: at(21) }).some(isToday)); // tarde para preguntar
   assert.equal(reminders({ state: st(), weather: week.slice(0, 3) }).length, 0); // no tocaba
   assert.equal(reminders({ ...thirsty, settings: { ...S, logReminder: false } }).length, 0); // apagado en Ajustes
+});
+
+test('a quien riega de noche se le avisa a su hora, con los minutos de ese momento', () => {
+  const night = (n) => ({ date: D(n), at: atTime(D(n), { hour: 22, minute: 4 }).toISOString(), mm: 8, source: 'timer' });
+  const thirsty = { state: st({ deficitMm: 9, startMm: 9 }), now: at(12), irrigations: [night(-7), night(-4)] };
+  const reminders = (o) => plan({ ...thirsty, ...o }).notifications.filter((n) => n.channelId === a.CHANNEL.reminder);
+  const [today] = reminders();
+  assert.deepEqual([today.date, ...hhmm(today.at), today.actions], [TODAY, 22, 0, true]);
+  assert.equal(today.title, '💧 Es tu hora de regar (21 min)'); // 9 mm y los 3,4 del día
+  assert.ok(Math.abs(today.mm - 12.4) < 1e-9);
+  // A las 21:00 sigue por salir; a las 22:30 puede estar en pantalla y no se quita.
+  assert.equal(reminders({ now: at(21) })[0].date, TODAY);
+  assert.ok(!plan({ ...thirsty, now: at(22, 30) }).cancel.includes(a.alertId('reminder', TODAY)));
+  // Quien riega temprano recibe la pregunta de siempre.
+  const early = { date: D(-2), at: atTime(D(-2), { hour: 7, minute: 0 }).toISOString(), mm: 8, source: 'manual' };
+  assert.deepEqual(hhmm(reminders({ irrigations: [early] })[0].at), [20, 30]);
+});
+
+test('hora habitual: la que más se repite de las últimas, sin contar las que no se saben', () => {
+  const e = (n, hour, minute = 0, o = {}) => ({
+    date: D(n),
+    at: atTime(D(n), { hour, minute }).toISOString(),
+    mm: 5,
+    source: 'manual',
+    ...o,
+  });
+  assert.equal(usualTime([]), null);
+  assert.equal(
+    usualTime([e(-1, 22, 0, { dayOnly: true }), e(-2, 22, 0, { source: 'notification' }), e(-3, 22, 0, { guessed: true })]),
+    null,
+  );
+  assert.deepEqual(usualTime([e(-1, 22, 10)]), { hour: 22, minute: 15 });
+  assert.deepEqual(usualTime([e(-9, 21, 50), e(-6, 22, 20), e(-3, 7), e(-1, 22, 5)]), { hour: 22, minute: 0 });
+  // Cambio de costumbre: manda lo reciente.
+  const moved = [e(-20, 22), e(-18, 22), e(-16, 22), e(-6, 7), e(-4, 7, 10), e(-2, 7, 5), e(-1, 7)];
+  assert.deepEqual(usualTime(moved), { hour: 7, minute: 0 });
+  assert.deepEqual(usualTime([e(-1, 23, 59)]), { hour: 23, minute: 45 });
 });
 
 test('modo resiembra: aviso de las 13:00 solo con 20 °C o más, mientras dure', () => {

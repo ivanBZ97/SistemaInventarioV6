@@ -79,6 +79,11 @@ jobs:
           cat src/app/core/build-info.ts
       - run: npm run build
       - run: npx cap sync android
+      # Android simulado de las pruebas: se guarda, porque el servidor de Maven a veces rechaza la descarga (429).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('riego-inteligente/android/app/build.gradle') }}
       # Las pruebas del código nativo (avisos del worker, guardar archivos) y, si pasan, el APK.
       - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest assembleDebug
         working-directory: riego-inteligente/android

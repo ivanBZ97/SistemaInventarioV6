@@ -33,7 +33,7 @@ test('ajustes: el precio del agua y apagar la pregunta de las 20:30 se guardan',
   const app = await open('/settings', { height: 5600 });
   const { page } = app;
   await page.locator('ion-input[label="Precio del agua (opcional)"] input').fill('1200');
-  await page.locator('ion-toggle[aria-label="Recordarme anotar el riego"]').click();
+  await page.locator('ion-toggle[aria-label="Recordarme regar y anotarlo"]').click();
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await app.settle();
   const { waterPriceM3, logReminder } = await app.stored('settings');
